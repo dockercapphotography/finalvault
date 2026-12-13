@@ -138,6 +138,7 @@ export default function Admin() {
   const [toast, setToast] = useState(null)
   const [tierModal, setTierModal] = useState(null)
   const [search, setSearch] = useState('')
+  const [aiSwitch, setAiSwitch] = useState({}) // photographer id -> AI tag suggestions switched on
 
   useEffect(() => { load() }, [])
 
@@ -156,16 +157,18 @@ export default function Admin() {
       if (!self?.is_admin) { navigate('/'); return }
       setIsAdmin(true)
 
-      const [{ data: photogs }, { data: tierRows }, { data: storageRows }, { data: galleryRows }, { data: imageRows }] = await Promise.all([
+      const [{ data: photogs }, { data: tierRows }, { data: storageRows }, { data: galleryRows }, { data: imageRows }, { data: featureRows }] = await Promise.all([
         supabase.from('photographers').select('id, display_name, created_at, is_admin'),
         supabase.from('storage_tiers').select('*').order('name'),
         supabase.from('photographer_storage').select('*'),
         supabase.from('galleries').select('id, photographer_id'),
         supabase.from('gallery_images').select('gallery_id, file_size, preview_size').is('deleted_at', null),
+        supabase.from('photographer_features').select('photographer_id, enabled').eq('feature', 'ai_tag_suggestions'),
       ])
 
       setPhotographers(photogs || [])
       setTiers(tierRows || [])
+      setAiSwitch(Object.fromEntries((featureRows || []).map(r => [r.photographer_id, r.enabled])))
 
       const galleryToPhotog = {}
       const countMap = {}
@@ -208,6 +211,18 @@ export default function Admin() {
     } catch {
       setToast({ message: 'Failed to update admin status', type: 'error' })
     }
+  }
+
+  // v1.7.0: AI tag suggestions run only with this switch on AND a premium
+  // plan (sql/128). set_photographer_feature refuses anyone but an admin.
+  async function handleToggleAi(photographer) {
+    const next = !aiSwitch[photographer.id]
+    const { error } = await supabase.rpc('set_photographer_feature', {
+      p_photographer_id: photographer.id, p_feature: 'ai_tag_suggestions', p_enabled: next,
+    })
+    if (error) { setToast({ message: 'Failed to change AI tagging', type: 'error' }); return }
+    setAiSwitch(prev => ({ ...prev, [photographer.id]: next }))
+    setToast({ message: `AI tagging ${next ? 'on' : 'off'} for ${photographer.display_name || 'this user'}`, type: 'success' })
   }
 
   async function handleSetTier(photographerId, tierId) {
@@ -393,6 +408,29 @@ export default function Admin() {
                         <option key={t.id} value={t.id}>{t.name} ({t.storage_gb}GB)</option>
                       ))}
                     </select>
+                  </div>
+
+                  {/* Row 3: AI tag suggestions -- needs this switch AND a premium plan (sql/128) */}
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                      AI tag suggestions
+                      {aiSwitch[p.id] && !tier?.allow_premium_features && (
+                        <span style={{ color: '#b45309' }}> · on, but their plan isn't premium, so it won't run</span>
+                      )}
+                    </p>
+                    <button
+                      onClick={() => handleToggleAi(p)}
+                      data-testid={`admin-ai-toggle-${p.id}`}
+                      aria-pressed={!!aiSwitch[p.id]}
+                      aria-label={`AI tag suggestions for ${p.display_name || 'this user'}`}
+                      className="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium"
+                      style={{
+                        background: aiSwitch[p.id] ? 'rgba(99,102,241,0.12)' : 'var(--surface-raised)',
+                        color: aiSwitch[p.id] ? '#6366f1' : 'var(--text-muted)',
+                        cursor: 'pointer', border: 'none',
+                      }}>
+                      {aiSwitch[p.id] ? <><Check size={11} /> On</> : 'Off'}
+                    </button>
                   </div>
                 </div>
               )

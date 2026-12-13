@@ -100,6 +100,19 @@ AS $function$
   SELECT COALESCE(is_admin, false) FROM photographers WHERE id = auth.uid()
 $function$;
 grant execute on function public.is_admin() to anon, authenticated, service_role;
+-- photographer_has_premium_access is defined after photographer_storage below.
+-- v1.7.0 (128): plans. storage_tiers columns and
+-- photographer_has_premium_access() copied from the Dec 13 schema check.
+create table storage_tiers (
+  id uuid primary key default gen_random_uuid(),
+  name text,
+  storage_gb integer,
+  price_monthly numeric,
+  is_active boolean default true,
+  created_at timestamptz default now(),
+  is_default boolean default false,
+  allow_premium_features boolean default false
+);
 create table photographer_storage (
   id uuid primary key default gen_random_uuid(),
   photographer_id uuid not null unique references photographers(id) on delete cascade,
@@ -107,3 +120,19 @@ create table photographer_storage (
   bytes_used bigint default 0,
   updated_at timestamptz default now()
 );
+
+-- v1.7.0 (128): copied from live (Dec 13).
+CREATE OR REPLACE FUNCTION public.photographer_has_premium_access(p_photographer_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  SELECT COALESCE(
+    (SELECT st.allow_premium_features
+     FROM photographer_storage ps
+     JOIN storage_tiers st ON st.id = ps.tier_id
+     WHERE ps.photographer_id = p_photographer_id),
+    false
+  );
+$function$;

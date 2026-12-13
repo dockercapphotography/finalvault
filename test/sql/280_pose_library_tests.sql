@@ -23,7 +23,9 @@ insert into photographers (id, is_admin) values
   ('aaaaaaaa-0000-0000-0000-000000000001', false),
   ('bbbbbbbb-0000-0000-0000-000000000001', false),
   ('cccccccc-0000-0000-0000-000000000001', true);
-insert into photographer_storage (photographer_id, bytes_used) values ('aaaaaaaa-0000-0000-0000-000000000001', 1000);
+-- 128: AI also needs a premium plan, so A is on one.
+insert into storage_tiers (id, name, storage_gb, allow_premium_features) values ('11111111-0000-0000-0000-00000000000a', 'Pro', 100, true);
+insert into photographer_storage (photographer_id, bytes_used, tier_id) values ('aaaaaaaa-0000-0000-0000-000000000001', 1000, '11111111-0000-0000-0000-00000000000a');
 
 \echo '── feature flags: only an admin can turn them on'
 set role authenticated;

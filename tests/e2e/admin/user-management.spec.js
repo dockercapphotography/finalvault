@@ -85,6 +85,35 @@ test.describe('Admin — User Management', () => {
   })
 })
 
+test.describe('Admin — AI tagging switch', () => {
+  // v1.7.0: AI tag suggestions need this switch AND a premium plan (sql/128).
+  test('turning AI tagging on for an account saves it, and it turns off again', async ({ page }) => {
+    const { data: { users } } = await sb().auth.admin.listUsers({ perPage: 1000 })
+    const me = users.find(u => u.email === process.env.PLAYWRIGHT_TEST_EMAIL)
+    const reset = () => sb().from('photographer_features').delete().eq('photographer_id', me.id).eq('feature', 'ai_tag_suggestions')
+    const saved = async () => {
+      const { data } = await sb().from('photographer_features').select('enabled')
+        .eq('photographer_id', me.id).eq('feature', 'ai_tag_suggestions').maybeSingle()
+      return data?.enabled ?? false
+    }
+    await reset()
+    try {
+      await goToAdmin(page)
+      await page.locator('input[placeholder*="Search"]').fill('Test Studio')
+      const toggle = page.getByTestId(`admin-ai-toggle-${me.id}`)
+      await expect(toggle).toHaveText(/Off/)
+      await toggle.click()
+      await expect(toggle).toHaveText(/On/)
+      await expect.poll(saved, { timeout: 10000 }).toBe(true)
+      await toggle.click()
+      await expect(toggle).toHaveText(/Off/)
+      await expect.poll(saved, { timeout: 10000 }).toBe(false)
+    } finally {
+      await reset()
+    }
+  })
+})
+
 test.describe('Admin — Tier Management', () => {
   test('admin page is accessible to admin users', async ({ page }) => {
     await goToAdmin(page)
