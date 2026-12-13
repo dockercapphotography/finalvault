@@ -44,11 +44,12 @@ fresh_db fvtest_d 114_ && run_check fvtest_d 240_session_money_migration_tests.s
 fresh_db fvtest_e && run_check fvtest_e 250_portal_invoice_tests.sql
 fresh_db fvtest_f && run_check fvtest_f 260_invoice_email_tests.sql
 fresh_db fvtest_g && run_check fvtest_g 270_booking_invoice_tests.sql
+fresh_db fvtest_j && run_check fvtest_j 275_admin_flag_tests.sql
 fresh_db fvtest_h && run_check fvtest_h 280_pose_library_tests.sql
 fresh_db fvtest_i && run_check fvtest_i 290_shot_list_tests.sql
 fresh_db fvtest_k && run_check fvtest_k 295_pose_folder_tests.sql
 
-for db in fvtest_a fvtest_b fvtest_c fvtest_d fvtest_e fvtest_f fvtest_g fvtest_h fvtest_i fvtest_k; do dropdb --if-exists "$db" >/dev/null 2>&1; done
+for db in fvtest_a fvtest_b fvtest_c fvtest_d fvtest_e fvtest_f fvtest_g fvtest_h fvtest_i fvtest_j fvtest_k; do dropdb --if-exists "$db" >/dev/null 2>&1; done
 
 if [ "$failures" -gt 0 ]; then echo "$failures test file(s) failed"; exit 1; fi
 echo "All database checks passed"

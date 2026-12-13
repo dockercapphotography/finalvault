@@ -21,7 +21,7 @@
 -- Separate from gallery_folders (galleries, nested, with covers); nothing
 -- here touches it.
 --
--- Run after: 125_shot_list_viewer_rpcs.sql
+-- Run after: 125_protect_admin_flag.sql
 
 begin;
 
