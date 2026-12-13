@@ -1,0 +1,241 @@
+import { useEffect, useRef, useState } from 'react'
+import { X, Check, Folder, FolderPlus, Archive, ArchiveRestore, Trash2, ChevronLeft, ChevronRight, Sparkles, ImageOff } from 'lucide-react'
+import TagInput from '../ui/TagInput.jsx'
+
+// Everything about one pose: its folders, its tags, any suggested tags
+// waiting for a decision, and archive/delete. Used in the panel beside the
+// grid on desktop and inside a full-height bottom sheet on phones.
+
+function SectionLabel({ children }) {
+  return <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--text-secondary)', margin: 0 }}>{children}</p>
+}
+
+function formatBytes(n) {
+  if (!n) return '0 KB'
+  return n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`
+}
+
+function AddToFolderButton({ folders, onPick, onNewFolder }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    const h = e => { if (!ref.current?.contains(e.target)) setOpen(false) }
+    document.addEventListener('mousedown', h)
+    return () => document.removeEventListener('mousedown', h)
+  }, [open])
+
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" onClick={() => setOpen(o => !o)}
+        className="text-xs px-2.5 rounded-lg"
+        style={{ minHeight: 28, border: '1px dashed var(--border-strong)', background: 'var(--surface)', color: '#4f46e5', cursor: 'pointer' }}>
+        Add to folder
+      </button>
+      {open && (
+        <div className="absolute left-0 top-full mt-1 rounded-xl shadow-lg z-30 overflow-hidden"
+          style={{ background: 'var(--surface)', border: '1px solid var(--border)', minWidth: 200, maxHeight: 260, overflowY: 'auto' }}>
+          {folders.length === 0 && (
+            <p className="text-xs px-3 py-2" style={{ color: 'var(--text-muted)', margin: 0 }}>No other folders yet</p>
+          )}
+          {folders.map(f => (
+            <button key={f.id} type="button" onClick={() => { setOpen(false); onPick(f.id) }}
+              className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left"
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text)' }}
+              onMouseEnter={e => e.currentTarget.style.background = 'var(--surface-raised)'}
+              onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
+              <Folder size={14} style={{ color: 'var(--text-muted)' }} />{f.name}
+            </button>
+          ))}
+          <button type="button" onClick={() => { setOpen(false); onNewFolder() }}
+            className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left"
+            style={{ background: 'var(--bg-subtle)', border: 'none', borderTop: '1px solid var(--border)', cursor: 'pointer', color: '#4f46e5' }}>
+            <FolderPlus size={14} />New folder…
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function PoseDetail({
+  pose, previewUrl, previewFailed, folders, allTags, busy,
+  onClose, onPrev, onNext, positionLabel,
+  onChangeTags, onAddToFolder, onRemoveFromFolder, onNewFolder,
+  onAcceptSuggested, onDismissSuggested,
+  onArchive, onUnarchive, onDelete,
+}) {
+  if (!pose) return null
+  const inFolders = folders.filter(f => pose.folderIds.includes(f.id))
+  const otherFolders = folders.filter(f => !pose.folderIds.includes(f.id))
+  const suggested = (pose.suggested_tags || []).filter(t => !pose.tags.includes(t))
+  const suggestedNew = (pose.suggested_new_tags || []).filter(t => !pose.tags.includes(t))
+  const hasSuggestions = suggested.length + suggestedNew.length > 0
+  const added = new Date(pose.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+
+  return (
+    <div className="flex flex-col" data-testid="pose-detail">
+      {/* Top bar: close, and prev/next for stepping through the grid */}
+      <div className="flex items-center gap-1 px-2 py-1.5" style={{ borderBottom: '1px solid var(--border)' }}>
+        <button type="button" onClick={onClose} aria-label="Close pose details"
+          className="flex items-center justify-center rounded-lg"
+          style={{ width: 40, height: 40, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}>
+          <X size={18} />
+        </button>
+        <p className="flex-1 text-center text-sm" style={{ color: 'var(--text-secondary)', margin: 0 }}>{positionLabel}</p>
+        <button type="button" onClick={onPrev} disabled={!onPrev} aria-label="Previous pose"
+          className="flex items-center justify-center rounded-lg disabled:opacity-30"
+          style={{ width: 40, height: 40, background: 'none', border: 'none', cursor: onPrev ? 'pointer' : 'default', color: 'var(--text-secondary)' }}>
+          <ChevronLeft size={18} />
+        </button>
+        <button type="button" onClick={onNext} disabled={!onNext} aria-label="Next pose"
+          className="flex items-center justify-center rounded-lg disabled:opacity-30"
+          style={{ width: 40, height: 40, background: 'none', border: 'none', cursor: onNext ? 'pointer' : 'default', color: 'var(--text-secondary)' }}>
+          <ChevronRight size={18} />
+        </button>
+      </div>
+
+      <div className="flex items-center justify-center" style={{ background: 'var(--surface-raised)', height: 300 }}>
+        {previewUrl ? (
+          <img src={previewUrl} alt="" style={{ maxWidth: '100%', maxHeight: 300, objectFit: 'contain' }} />
+        ) : previewFailed ? (
+          <ImageOff size={24} style={{ color: 'var(--text-muted)' }} />
+        ) : (
+          <div className="w-5 h-5 border-2 border-t-transparent rounded-full animate-spin"
+            style={{ borderColor: 'var(--border-strong)', borderTopColor: 'transparent' }} />
+        )}
+      </div>
+
+      <div className="p-4 space-y-5">
+        <div>
+          <p className="text-sm font-medium truncate" style={{ color: 'var(--text)', margin: 0 }}>{pose.title || `Added ${added}`}</p>
+          <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)', margin: 0 }}>
+            {pose.width && pose.height ? `${pose.width} × ${pose.height} · ` : ''}{formatBytes(pose.file_size)}
+          </p>
+        </div>
+
+        {/* Folders */}
+        <div className="space-y-2">
+          <SectionLabel>In folders</SectionLabel>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {inFolders.map(f => (
+              <span key={f.id} className="inline-flex items-center gap-0.5 text-xs rounded-lg"
+                style={{ padding: '3px 3px 3px 9px', background: 'rgba(99,102,241,0.08)', border: '1px solid #c7d2fe', color: '#3730a3' }}>
+                {f.name}
+                <button type="button" onClick={() => onRemoveFromFolder(f.id)} aria-label={`Remove from ${f.name}`}
+                  className="flex items-center justify-center"
+                  style={{ width: 22, height: 22, background: 'none', border: 'none', cursor: 'pointer', color: '#4338ca' }}>
+                  <X size={11} />
+                </button>
+              </span>
+            ))}
+            {inFolders.length === 0 && (
+              <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Not in a folder</span>
+            )}
+            <AddToFolderButton folders={otherFolders} onPick={onAddToFolder} onNewFolder={onNewFolder} />
+          </div>
+        </div>
+
+        {/* Tags */}
+        <div className="space-y-2">
+          <SectionLabel>Tags</SectionLabel>
+          <TagInput value={pose.tags} onChange={onChangeTags} allTags={allTags} placeholder="Add a tag…" />
+        </div>
+
+        {/* Suggested tags (from the AI, once step 4 is on) */}
+        {hasSuggestions && (
+          <div className="rounded-xl p-3 space-y-2.5" style={{ border: '1px solid #c7d2fe', background: 'rgba(99,102,241,0.05)' }}>
+            <div className="flex items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: '#3730a3', margin: 0 }}>
+                <Sparkles size={13} />Suggested tags
+              </p>
+              <div className="flex gap-1.5">
+                <button type="button" onClick={() => onDismissSuggested(null)}
+                  className="text-xs px-2 rounded-md" style={{ minHeight: 28, border: '1px solid #c7d2fe', background: 'var(--surface)', color: '#3730a3', cursor: 'pointer' }}>
+                  Dismiss
+                </button>
+                <button type="button" onClick={() => onAcceptSuggested([...suggested, ...suggestedNew])}
+                  className="text-xs px-2 rounded-md font-medium" style={{ minHeight: 28, border: 'none', background: '#6366f1', color: '#fff', cursor: 'pointer' }}>
+                  Add all
+                </button>
+              </div>
+            </div>
+            {suggested.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {suggested.map(t => (
+                  <span key={t} className="inline-flex items-center gap-0.5 text-xs rounded-full"
+                    style={{ padding: '2px 2px 2px 9px', border: '1px dashed #818cf8', background: 'var(--surface)', color: '#3730a3' }}>
+                    {t}
+                    <button type="button" onClick={() => onAcceptSuggested([t])} aria-label={`Add ${t}`}
+                      style={{ width: 24, height: 24, background: 'none', border: 'none', cursor: 'pointer', color: '#4338ca', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <Check size={12} />
+                    </button>
+                    <button type="button" onClick={() => onDismissSuggested(t)} aria-label={`Dismiss ${t}`}
+                      style={{ width: 24, height: 24, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <X size={11} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            {suggestedNew.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-xs" style={{ color: 'var(--text-secondary)', margin: 0 }}>Not on your tag list yet:</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {suggestedNew.map(t => (
+                    <span key={t} className="inline-flex items-center gap-0.5 text-xs rounded-full"
+                      style={{ padding: '2px 2px 2px 9px', border: '1px dashed var(--border-strong)', background: 'var(--surface)', color: 'var(--text)' }}>
+                      {t}
+                      <button type="button" onClick={() => onAcceptSuggested([t])} aria-label={`Add ${t}`}
+                        style={{ width: 24, height: 24, background: 'none', border: 'none', cursor: 'pointer', color: '#4338ca', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <Check size={12} />
+                      </button>
+                      <button type="button" onClick={() => onDismissSuggested(t)} aria-label={`Dismiss ${t}`}
+                        style={{ width: 24, height: 24, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <X size={11} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+            {pose.ai_description && (
+              <p className="text-xs" style={{ color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>“{pose.ai_description}”</p>
+            )}
+          </div>
+        )}
+
+        {/* Archive / delete */}
+        <div className="space-y-2 pt-4" style={{ borderTop: '1px solid var(--border)' }}>
+          <div className="flex flex-wrap gap-2">
+            {pose.archived_at ? (
+              <>
+                <button type="button" onClick={onUnarchive} disabled={busy}
+                  className="flex items-center gap-1.5 text-sm px-3 rounded-lg disabled:opacity-40"
+                  style={{ minHeight: 36, border: '1px solid var(--border-strong)', background: 'var(--surface)', color: 'var(--text)', cursor: 'pointer' }}>
+                  <ArchiveRestore size={14} />Restore
+                </button>
+                <button type="button" onClick={onDelete} disabled={busy}
+                  className="flex items-center gap-1.5 text-sm px-3 rounded-lg disabled:opacity-40"
+                  style={{ minHeight: 36, border: '1px solid var(--danger)', background: 'var(--danger-subtle)', color: 'var(--danger)', cursor: 'pointer' }}>
+                  <Trash2 size={14} />Delete permanently
+                </button>
+              </>
+            ) : (
+              <button type="button" onClick={onArchive} disabled={busy}
+                className="flex items-center gap-1.5 text-sm px-3 rounded-lg disabled:opacity-40"
+                style={{ minHeight: 36, border: '1px solid var(--border-strong)', background: 'var(--surface)', color: 'var(--text)', cursor: 'pointer' }}>
+                <Archive size={14} />Archive
+              </button>
+            )}
+          </div>
+          <p className="text-xs" style={{ color: 'var(--text-secondary)', margin: 0 }}>
+            {pose.archived_at
+              ? 'Archived poses are hidden from your library. Poses on a shot list can only stay archived, not be deleted.'
+              : 'Archiving hides a pose from your library. It stays on any shot lists it’s already on.'}
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}

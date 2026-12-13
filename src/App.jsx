@@ -9,6 +9,7 @@ import GallerySettings from './routes/GallerySettings.jsx'
 import GalleryActivity from './routes/GalleryActivity.jsx'
 import Account from './routes/Account.jsx'
 import Bookmarked from './routes/Bookmarked.jsx'
+import PoseLibrary from './routes/PoseLibrary.jsx'
 import Clients from './routes/Clients.jsx'
 import ClientDetail from './routes/ClientDetail.jsx'
 import ContractDetail from './routes/ContractDetail.jsx'
@@ -140,6 +141,11 @@ export default function App() {
       <Route path="/galleries/:id/activity" element={
         <ProtectedRoute session={session}>
           <PageWrapper session={session}><GalleryActivity /></PageWrapper>
+        </ProtectedRoute>
+      } />
+      <Route path="/pose-library" element={
+        <ProtectedRoute session={session}>
+          <PageWrapper session={session}><PoseLibrary /></PageWrapper>
         </ProtectedRoute>
       } />
       <Route path="/bookmarked" element={

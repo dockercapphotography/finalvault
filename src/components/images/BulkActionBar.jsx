@@ -1,16 +1,19 @@
 import { useState, useRef, useEffect } from 'react'
 import { X, Trash2, Download, FolderInput, Droplets, CheckSquare } from 'lucide-react'
 
-export default function BulkActionBar({ count, onClearSelection, onDeleteSelected, onSelectAll, totalCount, sets, onMoveToSet, onDownloadSelected, onWatermarkSelected }) {
+export default function BulkActionBar({ count, onClearSelection, onDeleteSelected, onSelectAll, totalCount, sets, onMoveToSet, onDownloadSelected, onWatermarkSelected, extraActions = [] }) {
   const [showMoveMenu, setShowMoveMenu] = useState(false)
   const [showDownloadMenu, setShowDownloadMenu] = useState(false)
   const moveRef = useRef(null)
   const downloadRef = useRef(null)
+  const [openExtra, setOpenExtra] = useState(null)
+  const extraRef = useRef(null)
 
   useEffect(() => {
     const handler = (e) => {
       if (!moveRef.current?.contains(e.target)) setShowMoveMenu(false)
       if (!downloadRef.current?.contains(e.target)) setShowDownloadMenu(false)
+      if (!extraRef.current?.contains(e.target)) setOpenExtra(null)
     }
     document.addEventListener('mousedown', handler)
     return () => document.removeEventListener('mousedown', handler)
@@ -117,15 +120,47 @@ export default function BulkActionBar({ count, onClearSelection, onDeleteSelecte
         </button>
       )}
 
-      <div className="w-px h-5 shrink-0" style={{ background: 'rgba(255,255,255,0.1)' }} />
+      {/* Page-specific actions (v1.7.0, Pose Library). Each is a button, or a
+          button that opens a small menu above the bar like Move / Download. */}
+      {extraActions.length > 0 && (
+        <div ref={extraRef} className="flex items-center gap-0.5">
+          {extraActions.map(a => (
+            <div key={a.key} className="relative">
+              <button onClick={() => a.menu ? setOpenExtra(k => k === a.key ? null : a.key) : a.onClick()}
+                style={btn()} onMouseEnter={hoverIn} onMouseLeave={hoverOut}
+                title={a.label} aria-label={a.label} data-testid={`bulk-${a.key}`}>
+                <a.icon size={15} />
+                <span className="hidden sm:inline">{a.label}</span>
+              </button>
+              {a.menu && openExtra === a.key && (
+                <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 rounded-xl overflow-hidden shadow-xl"
+                  style={{ background: '#1f2937', border: '1px solid rgba(255,255,255,0.1)', minWidth: 190, maxHeight: 280, overflowY: 'auto' }}>
+                  {a.menu.map(m => (
+                    <button key={m.key} onClick={() => { setOpenExtra(null); m.onClick() }}
+                      className="w-full text-left px-4 py-2.5 text-sm truncate"
+                      style={{ color: m.accent ? '#a5b4fc' : '#fff', background: 'transparent', border: 'none', borderTop: m.divider ? '1px solid rgba(255,255,255,0.1)' : 'none', cursor: 'pointer' }}
+                      onMouseEnter={hoverIn} onMouseLeave={hoverOut}>{m.label}</button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
 
-      {/* Delete */}
-      <button onClick={onDeleteSelected} style={btn('#f87171')}
-        onMouseEnter={e => e.currentTarget.style.background = 'rgba(248,113,113,0.12)'}
-        onMouseLeave={hoverOut} title="Delete selected">
-        <Trash2 size={15} />
-        <span className="hidden sm:inline">Delete</span>
-      </button>
+      {onDeleteSelected && (
+        <>
+          <div className="w-px h-5 shrink-0" style={{ background: 'rgba(255,255,255,0.1)' }} />
+
+          {/* Delete */}
+          <button onClick={onDeleteSelected} style={btn('#f87171')}
+            onMouseEnter={e => e.currentTarget.style.background = 'rgba(248,113,113,0.12)'}
+            onMouseLeave={hoverOut} title="Delete selected">
+            <Trash2 size={15} />
+            <span className="hidden sm:inline">Delete</span>
+          </button>
+        </>
+      )}
     </div>
   )
 }

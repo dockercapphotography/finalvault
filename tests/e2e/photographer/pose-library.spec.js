@@ -1,0 +1,188 @@
+import { photographerState, test, expect } from '../../fixtures/base.js'
+import { sb, getPhotographerId } from '../../fixtures/invoices.js'
+
+/**
+ * v1.7.0 step 3: the Pose Library page (/pose-library).
+ *
+ * Poses are seeded straight into pose_library_images with the service key;
+ * no file is uploaded, so previews show the "no image" icon. Every seeded
+ * key contains /poses/library/pw- and every seeded folder starts with "PW ",
+ * and both are removed after each test. Rows are deleted directly, so no
+ * storage counter is touched (seeding never added to it either).
+ */
+
+test.use({ storageState: photographerState })
+
+let pid
+
+async function cleanup() {
+  await sb().from('pose_folders').delete().eq('photographer_id', pid).like('name', 'PW %')
+  await sb().from('pose_library_images').delete().eq('photographer_id', pid).like('r2_key', '%/poses/library/pw-%')
+}
+
+async function seedPoses(list) {
+  const rows = list.map((p, i) => ({
+    id: crypto.randomUUID(),
+    photographer_id: pid,
+    r2_key: `photographers/${pid}/poses/library/pw-${crypto.randomUUID()}.webp`,
+    file_size: 1000,
+    tags: p.tags || [],
+    suggested_tags: p.suggested_tags || [],
+    suggested_new_tags: p.suggested_new_tags || [],
+    archived_at: p.archived ? new Date().toISOString() : null,
+    // Newest first in the grid: list order = grid order
+    created_at: new Date(Date.now() - i * 60000).toISOString(),
+  }))
+  const { error } = await sb().from('pose_library_images').insert(rows)
+  if (error) throw error
+  return rows
+}
+
+async function seedFolder(name, poseIds = []) {
+  const { data, error } = await sb().from('pose_folders').insert({ photographer_id: pid, name }).select().single()
+  if (error) throw error
+  if (poseIds.length) {
+    const { error: e2 } = await sb().from('pose_folder_items')
+      .insert(poseIds.map(image_id => ({ folder_id: data.id, image_id, photographer_id: pid })))
+    if (e2) throw e2
+  }
+  return data
+}
+
+async function openLibrary(page, query = '') {
+  await page.goto(`/pose-library${query}`)
+  await expect(page.getByRole('heading', { name: 'Pose Library' })).toBeVisible({ timeout: 15000 })
+  await expect(page.locator('[data-testid="pose-library"] .animate-spin').first()).not.toBeAttached({ timeout: 15000 })
+}
+
+test.beforeAll(async () => { pid = await getPhotographerId() })
+test.beforeEach(cleanup)
+test.afterEach(cleanup)
+
+test('Pose Library is in the sidebar and lists poses, flagging untagged ones', async ({ page }) => {
+  await seedPoses([{ tags: ['pw-couple', 'pw-hug'] }, { tags: [] }])
+  await page.goto('/sessions')
+  await page.getByRole('link', { name: 'Pose Library' }).first().click()
+  await expect(page).toHaveURL(/\/pose-library/)
+  await expect(page.getByRole('button', { name: 'Pose: pw-couple, pw-hug' })).toBeVisible({ timeout: 15000 })
+  await expect(page.getByRole('button', { name: 'Untagged pose' })).toBeVisible()
+  await expect(page.getByText('Untagged', { exact: true })).toBeVisible()
+})
+
+test('adding a tag in the detail panel saves it', async ({ page }) => {
+  const [pose] = await seedPoses([{ tags: ['pw-solo'] }])
+  await openLibrary(page)
+  await page.getByRole('button', { name: 'Pose: pw-solo' }).click()
+  const detail = page.getByTestId('pose-detail')
+  await expect(detail).toBeVisible()
+  // The tag box's "Add a tag…" hint only shows while a pose has no tags.
+  const tagBox = detail.getByRole('textbox')
+  await tagBox.fill('pw-standing')
+  await tagBox.press('Enter')
+  await expect.poll(async () => {
+    const { data } = await sb().from('pose_library_images').select('tags').eq('id', pose.id).single()
+    return data.tags
+  }, { timeout: 10000 }).toEqual(['pw-solo', 'pw-standing'])
+})
+
+test('accepting one suggested tag adds it and takes it off the suggestions', async ({ page }) => {
+  const [pose] = await seedPoses([{ tags: ['pw-couple'], suggested_tags: ['pw-dip', 'pw-kiss'] }])
+  await openLibrary(page)
+  await expect(page.getByText('2 suggested')).toBeVisible()
+  await page.getByRole('button', { name: 'Pose: pw-couple' }).click()
+  await page.getByRole('button', { name: 'Add pw-dip' }).click()
+  await expect.poll(async () => {
+    const { data } = await sb().from('pose_library_images').select('tags, suggested_tags').eq('id', pose.id).single()
+    return data
+  }, { timeout: 10000 }).toEqual({ tags: ['pw-couple', 'pw-dip'], suggested_tags: ['pw-kiss'] })
+})
+
+test('the folder filter shows only that folder, and "Not in a folder" the rest', async ({ page }) => {
+  const [a, b, c] = await seedPoses([{ tags: ['pw-a'] }, { tags: ['pw-b'] }, { tags: ['pw-c'] }])
+  const folder = await seedFolder('PW Engagement', [a.id, b.id])
+  await openLibrary(page, `?folder=${folder.id}`)
+  await expect(page.getByRole('button', { name: 'Pose: pw-a' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pose: pw-b' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pose: pw-c' })).toHaveCount(0)
+  await expect(page.getByText(/^PW Engagement · /)).toBeVisible()
+
+  await openLibrary(page, '?folder=__none')
+  await expect(page.getByRole('button', { name: 'Pose: pw-c' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pose: pw-a' })).toHaveCount(0)
+  expect(c.id).toBeTruthy()
+})
+
+test('selecting poses and adding them to a folder saves both', async ({ page }) => {
+  const [a, b] = await seedPoses([{ tags: ['pw-a'] }, { tags: ['pw-b'] }, { tags: ['pw-c'] }])
+  const folder = await seedFolder('PW Wedding')
+  await openLibrary(page)
+  for (const name of ['Pose: pw-a', 'Pose: pw-b']) {
+    const card = page.getByTestId('pose-card').filter({ has: page.getByRole('button', { name, exact: true }) })
+    await card.hover()
+    await card.getByTestId('pose-select').click()
+  }
+  await page.getByTestId('bulk-add-folder').click()
+  await page.getByRole('button', { name: 'PW Wedding', exact: true }).click()
+  await expect.poll(async () => {
+    const { data } = await sb().from('pose_folder_items').select('image_id').eq('folder_id', folder.id)
+    return data.map(r => r.image_id).sort()
+  }, { timeout: 10000 }).toEqual([a.id, b.id].sort())
+})
+
+test('archiving a pose moves it to the Archived tab', async ({ page }) => {
+  const [pose] = await seedPoses([{ tags: ['pw-archive-me'] }])
+  await openLibrary(page)
+  await page.getByRole('button', { name: 'Pose: pw-archive-me' }).click()
+  await page.getByTestId('pose-detail').getByRole('button', { name: 'Archive' }).click()
+  await expect(page.getByRole('button', { name: 'Pose: pw-archive-me' })).toHaveCount(0)
+  await expect.poll(async () => {
+    const { data } = await sb().from('pose_library_images').select('archived_at').eq('id', pose.id).single()
+    return !!data.archived_at
+  }, { timeout: 10000 }).toBe(true)
+  await page.getByTestId('pose-tab-archived').click()
+  await expect(page.getByRole('button', { name: 'Pose: pw-archive-me' })).toBeVisible()
+})
+
+test('a new folder can be created from the header, and deleting it keeps its poses', async ({ page }) => {
+  const [pose] = await seedPoses([{ tags: ['pw-keep'] }])
+  await openLibrary(page)
+  await page.getByRole('button', { name: 'New Folder' }).first().click()
+  await page.getByRole('textbox').last().fill('PW Cosplay')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect.poll(async () => {
+    const { data } = await sb().from('pose_folders').select('id').eq('photographer_id', pid).eq('name', 'PW Cosplay')
+    return data.length
+  }, { timeout: 10000 }).toBe(1)
+  const { data: [folder] } = await sb().from('pose_folders').select('id').eq('photographer_id', pid).eq('name', 'PW Cosplay')
+  await sb().from('pose_folder_items').insert({ folder_id: folder.id, image_id: pose.id, photographer_id: pid })
+
+  await openLibrary(page, '?tab=folders')
+  const row = page.getByTestId('pose-folder-row').filter({ hasText: 'PW Cosplay' })
+  await expect(row).toContainText('1 pose')
+  await row.getByRole('button', { name: 'More actions for PW Cosplay' }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.getByText('stay in your library')).toBeVisible()
+  await page.getByRole('button', { name: 'Delete folder' }).click()
+  await expect(row).toHaveCount(0)
+  const { data: still } = await sb().from('pose_library_images').select('id').eq('id', pose.id)
+  expect(still).toHaveLength(1)
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('Pose Library is in the More sheet', async ({ page }) => {
+    await sb().from('photographers').update({ mobile_nav_items: null }).eq('id', pid)
+    await page.goto('/sessions')
+    await page.getByTestId('mobile-nav-more').click()
+    await page.getByTestId('mobile-more-poses').click()
+    await expect(page).toHaveURL(/\/pose-library/)
+  })
+
+  test('tapping a pose opens its details in a sheet', async ({ page }) => {
+    await seedPoses([{ tags: ['pw-tap'] }])
+    await openLibrary(page)
+    await page.getByRole('button', { name: 'Pose: pw-tap' }).click()
+    await expect(page.getByTestId('bottom-sheet').getByTestId('pose-detail')).toBeVisible()
+  })
+})
