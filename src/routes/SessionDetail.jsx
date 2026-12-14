@@ -31,6 +31,7 @@ import { getSessionReview, reviewLink, cancelReviewRequest, REVIEW_PILLS, review
 import Button from '../components/ui/Button.jsx'
 import Input from '../components/ui/Input.jsx'
 import SessionInvoicesCard from '../components/invoices/SessionInvoicesCard.jsx'
+import SessionShotListCard from '../components/shotlists/SessionShotListCard.jsx'
 import PlaceAutocomplete from '../components/ui/PlaceAutocomplete.jsx'
 import BottomSheet from '../components/layout/BottomSheet.jsx'
 import GalleryPicker from '../components/ui/GalleryPicker.jsx'
@@ -1426,6 +1427,9 @@ export default function SessionDetail() {
           })
         )}
       </SectionCard>
+
+      {/* Shot List (v1.7.0) */}
+      <SessionShotListCard session={session} onToast={setToast} />
 
       {/* Review -- private sessions only; events don't get reviews */}
       {session.mode === 'private' && hasPremium && (

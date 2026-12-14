@@ -1,0 +1,491 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors,
+} from '@dnd-kit/core'
+import {
+  arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, rectSortingStrategy,
+} from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
+import {
+  Plus, MoreVertical, GripVertical, ImageOff, Pencil, Trash2, StickyNote, FolderInput,
+  ArrowUp, ArrowDown, Settings, ListPlus, Lock, LinkIcon,
+} from 'lucide-react'
+import PortalMenu from '../ui/PortalMenu.jsx'
+import Modal from '../ui/Modal.jsx'
+import Button from '../ui/Button.jsx'
+import Input from '../ui/Input.jsx'
+import RenameModal from '../ui/RenameModal.jsx'
+import ShotListPosePicker from './ShotListPosePicker.jsx'
+import ShotListSettingsModal from './ShotListSettingsModal.jsx'
+import { usePosePreviews } from '../../hooks/usePosePreviews.js'
+import {
+  getShotList, createShotList, updateShotList, deleteShotList,
+  createShotListSection, updateShotListSection, deleteShotListSection,
+  addPosesToShotList, updateShotListItem, removeShotListItem, saveShotListOrder,
+} from '../../utils/shotListApi.js'
+
+// Session Detail → Shot List (v1.7.0 step 5a).
+//
+// One shot list per session: poses from the Pose Library, in optional
+// sections. Poses with no section sit at the top. Within a group, poses are
+// reordered by dragging the handle; "Move to" moves them between groups.
+// Each pose can carry a note for this shoot. The client-facing page, share
+// link and Send dialog come in later steps.
+
+function SectionCard({ title, action, children }) {
+  return (
+    <div className="rounded-2xl overflow-hidden" style={{ border: '1px solid var(--border)' }} data-testid="shot-list-card">
+      <div className="flex items-center justify-between gap-2 px-5 py-3.5"
+        style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
+        <h2 className="text-sm font-semibold" style={{ color: 'var(--text)' }}>{title}</h2>
+        {action}
+      </div>
+      <div style={{ background: 'var(--surface)' }}>{children}</div>
+    </div>
+  )
+}
+
+const menuTriggerStyle = { width: 32, height: 32, color: 'var(--text-secondary)', cursor: 'pointer' }
+
+function poseName(item) {
+  return item.pose?.title?.trim() || 'Untitled pose'
+}
+
+function ShotListItem({ item, previewUrl, previewFailed, menuItems }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id })
+  const name = poseName(item)
+  return (
+    <div ref={setNodeRef} data-testid="shot-list-item" data-item-id={item.id}
+      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1, zIndex: isDragging ? 2 : undefined, position: 'relative' }}>
+      <div className="relative rounded-lg overflow-hidden" style={{ aspectRatio: '4 / 5', background: 'var(--surface-raised)' }}>
+        {previewUrl ? (
+          <img src={previewUrl} alt={name} className="w-full h-full" draggable={false} style={{ objectFit: 'cover' }} />
+        ) : previewFailed ? (
+          <div className="w-full h-full flex items-center justify-center" style={{ color: 'var(--text-muted)' }}><ImageOff size={18} /></div>
+        ) : (
+          <div className="w-full h-full flex items-center justify-center">
+            <div className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin"
+              style={{ borderColor: 'var(--border-strong)', borderTopColor: 'transparent' }} />
+          </div>
+        )}
+        <button ref={setActivatorNodeRef} {...attributes} {...listeners} type="button"
+          aria-label={`Drag to reorder ${name}`}
+          className="absolute top-1.5 left-1.5 flex items-center justify-center rounded-md"
+          style={{ width: 28, height: 28, background: 'rgba(255,255,255,0.9)', border: 'none', color: '#374151', cursor: 'grab', touchAction: 'none' }}>
+          <GripVertical size={14} />
+        </button>
+        <div className="absolute top-1.5 right-1.5 rounded-md" style={{ background: 'rgba(255,255,255,0.9)' }}>
+          <PortalMenu
+            trigger={<MoreVertical size={14} />}
+            triggerLabel={`More actions for ${name}`}
+            triggerClassName="flex items-center justify-center rounded-md"
+            triggerStyle={{ width: 28, height: 28, color: '#374151', cursor: 'pointer' }}
+            items={menuItems}
+          />
+        </div>
+        {item.pose?.archived_at && (
+          <span className="absolute bottom-1.5 left-1.5 text-xs font-medium px-2 py-0.5 rounded-full"
+            style={{ background: 'rgba(17,24,39,0.7)', color: '#fff' }}>Archived</span>
+        )}
+      </div>
+      <p className="text-xs font-medium mt-1.5 truncate" style={{ color: 'var(--text)' }}>{name}</p>
+      {item.note && (
+        <p className="text-xs mt-0.5" data-testid="shot-list-item-note"
+          style={{ color: 'var(--text-muted)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+          {item.note}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function ShotListGroup({ group, sensors, previewUrls, previewFailed, itemMenu, onReorder }) {
+  function handleDragEnd({ active, over }) {
+    if (!over || active.id === over.id) return
+    const from = group.items.findIndex(i => i.id === active.id)
+    const to = group.items.findIndex(i => i.id === over.id)
+    if (from < 0 || to < 0) return
+    onReorder(arrayMove(group.items, from, to))
+  }
+  return (
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+      <SortableContext items={group.items.map(i => i.id)} strategy={rectSortingStrategy}>
+        <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+          {group.items.map(item => (
+            <ShotListItem key={item.id} item={item}
+              previewUrl={previewUrls[item.pose?.id]} previewFailed={previewFailed[item.pose?.id]}
+              menuItems={itemMenu(item)} />
+          ))}
+        </div>
+      </SortableContext>
+    </DndContext>
+  )
+}
+
+export default function SessionShotListCard({ session, onToast }) {
+  const [list, setList] = useState(undefined) // undefined loading, null none
+  const [loadError, setLoadError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [picker, setPicker] = useState(null)          // { sectionId }
+  const [showSettings, setShowSettings] = useState(false)
+  const [noteDraft, setNoteDraft] = useState(null)    // { item, value }
+  const [sectionDialog, setSectionDialog] = useState(null) // { mode: 'new' } | { mode: 'rename', section }
+  const [confirm, setConfirm] = useState(null)        // { kind: 'list' } | { kind: 'section', section }
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
+
+  useEffect(() => {
+    let cancelled = false
+    getShotList(session.id)
+      .then(l => { if (!cancelled) setList(l) })
+      .catch(err => { if (!cancelled) { setList(null); setLoadError(err.message || 'Couldn’t load the shot list.') } })
+    return () => { cancelled = true }
+  }, [session.id])
+
+  const poses = useMemo(() => (list?.items || []).map(i => i.pose).filter(Boolean), [list])
+  const { previewUrls, previewFailed } = usePosePreviews(poses)
+
+  const groups = useMemo(() => {
+    if (!list) return []
+    const top = { id: null, title: null, items: list.items.filter(i => !i.section_id) }
+    return [top, ...list.sections.map(s => ({ ...s, items: list.items.filter(i => i.section_id === s.id) }))]
+  }, [list])
+
+  function toast(message, type = 'success') { onToast?.({ message, type }) }
+
+  async function run(fn, failMessage) {
+    setBusy(true)
+    try { await fn() }
+    catch (err) { toast(err.message || failMessage, 'error') }
+    finally { setBusy(false) }
+  }
+
+  // ── List ───────────────────────────────────────────────────────────────
+  function handleCreate() {
+    run(async () => {
+      const created = await createShotList(session.id)
+      setList(created)
+      setPicker({ sectionId: null })
+    }, 'Couldn’t create the shot list.')
+  }
+
+  async function handleSaveSettings(fields) {
+    const saved = await updateShotList(list.id, fields)
+    setList(l => ({ ...l, ...saved }))
+    setShowSettings(false)
+    toast('Shot list settings saved')
+  }
+
+  function handleDeleteList() {
+    run(async () => {
+      await deleteShotList(list.id)
+      setList(null)
+      setConfirm(null)
+      toast('Shot list deleted')
+    }, 'Couldn’t delete the shot list.')
+  }
+
+  // ── Poses ──────────────────────────────────────────────────────────────
+  async function handleAddPoses(poseIds, sectionId) {
+    const added = await addPosesToShotList(list, poseIds, sectionId)
+    setList(l => ({ ...l, items: [...l.items, ...added] }))
+    setPicker(null)
+    if (added.length) toast(`Added ${added.length} ${added.length === 1 ? 'pose' : 'poses'}`)
+  }
+
+  function patchItem(id, fields) {
+    setList(l => ({ ...l, items: l.items.map(i => i.id === id ? { ...i, ...fields } : i) }))
+  }
+
+  function handleRemove(item) {
+    run(async () => {
+      await removeShotListItem(item.id)
+      setList(l => ({ ...l, items: l.items.filter(i => i.id !== item.id) }))
+    }, 'Couldn’t remove the pose.')
+  }
+
+  function handleMove(item, sectionId) {
+    run(async () => {
+      const inTarget = list.items.filter(i => (i.section_id || null) === sectionId)
+      const sortOrder = inTarget.reduce((m, i) => Math.max(m, i.sort_order), -1) + 1
+      await updateShotListItem(item.id, { section_id: sectionId, sort_order: sortOrder })
+      setList(l => ({ ...l, items: l.items.filter(i => i.id !== item.id).concat({ ...item, section_id: sectionId, sort_order: sortOrder }) }))
+    }, 'Couldn’t move the pose.')
+  }
+
+  function handleSaveNote() {
+    const { item, value } = noteDraft
+    const note = value.trim().slice(0, 1000) || null
+    run(async () => {
+      await updateShotListItem(item.id, { note })
+      patchItem(item.id, { note })
+      setNoteDraft(null)
+    }, 'Couldn’t save the note.')
+  }
+
+  // Saves the new order of one group; only rows whose position changed.
+  function handleReorder(ordered) {
+    const changed = ordered.map((i, n) => ({ id: i.id, sort_order: n })).filter((r, n) => ordered[n].sort_order !== r.sort_order)
+    const orderById = Object.fromEntries(ordered.map((i, n) => [i.id, n]))
+    const before = list.items
+    setList(l => ({
+      ...l,
+      items: l.items.map(i => i.id in orderById ? { ...i, sort_order: orderById[i.id] } : i)
+        .sort((a, b) => a.sort_order - b.sort_order),
+    }))
+    if (!changed.length) return
+    saveShotListOrder('shot_list_items', changed).catch(err => {
+      setList(l => ({ ...l, items: before }))
+      toast(err.message || 'Couldn’t save the new order.', 'error')
+    })
+  }
+
+  function itemMenu(item) {
+    const moveTargets = [
+      ...(item.section_id ? [{ label: 'No section', onClick: () => handleMove(item, null) }] : []),
+      ...list.sections.filter(s => s.id !== item.section_id).map(s => ({ label: s.title, onClick: () => handleMove(item, s.id) })),
+    ]
+    return [
+      { label: item.note ? 'Edit note' : 'Add note', icon: <StickyNote size={13} />, onClick: () => setNoteDraft({ item, value: item.note || '' }) },
+      ...(moveTargets.length ? [{ label: 'Move to', icon: <FolderInput size={13} />, children: moveTargets }] : []),
+      { label: 'Remove from list', icon: <Trash2 size={13} />, onClick: () => handleRemove(item), danger: true },
+    ]
+  }
+
+  // ── Sections ───────────────────────────────────────────────────────────
+  async function handleSaveSectionName(title) {
+    const name = title.trim().slice(0, 120)
+    if (!name) return
+    if (sectionDialog.mode === 'rename') {
+      await updateShotListSection(sectionDialog.section.id, { title: name })
+      setList(l => ({ ...l, sections: l.sections.map(s => s.id === sectionDialog.section.id ? { ...s, title: name } : s) }))
+    } else {
+      const sortOrder = list.sections.reduce((m, s) => Math.max(m, s.sort_order), -1) + 1
+      const created = await createShotListSection(list.id, name, sortOrder)
+      setList(l => ({ ...l, sections: [...l.sections, created] }))
+    }
+    setSectionDialog(null)
+  }
+
+  function handleMoveSection(section, dir) {
+    const ordered = [...list.sections]
+    const from = ordered.findIndex(s => s.id === section.id)
+    const to = from + dir
+    if (to < 0 || to >= ordered.length) return
+    const next = arrayMove(ordered, from, to).map((s, n) => ({ ...s, sort_order: n }))
+    const changed = next.filter(s => list.sections.find(o => o.id === s.id).sort_order !== s.sort_order)
+    run(async () => {
+      await saveShotListOrder('shot_list_sections', changed.map(s => ({ id: s.id, sort_order: s.sort_order })))
+      setList(l => ({ ...l, sections: next }))
+    }, 'Couldn’t move the section.')
+  }
+
+  function handleDeleteSection(section) {
+    run(async () => {
+      await deleteShotListSection(section.id)
+      // Its poses move to the top group, after the ones already there.
+      setList(l => {
+        const topMax = l.items.filter(i => !i.section_id).reduce((m, i) => Math.max(m, i.sort_order), -1)
+        let n = topMax
+        return {
+          ...l,
+          sections: l.sections.filter(s => s.id !== section.id),
+          items: l.items.map(i => i.section_id === section.id ? { ...i, section_id: null, sort_order: ++n } : i),
+        }
+      })
+      setConfirm(null)
+    }, 'Couldn’t delete the section.')
+  }
+
+  // ── Render ─────────────────────────────────────────────────────────────
+  if (list === undefined) {
+    return (
+      <SectionCard title="Shot List">
+        <div className="flex justify-center py-6">
+          <div className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin"
+            style={{ borderColor: 'var(--border-strong)', borderTopColor: 'transparent' }} />
+        </div>
+      </SectionCard>
+    )
+  }
+
+  if (!list) {
+    return (
+      <SectionCard title="Shot List"
+        action={!loadError && (
+          <button onClick={handleCreate} disabled={busy}
+            className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg font-medium"
+            style={{ background: '#6366f1', color: '#fff', border: 'none', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
+            <Plus size={12} />Create shot list
+          </button>
+        )}>
+        <div className="px-5 py-5 text-center">
+          {loadError ? (
+            <p className="text-sm" style={{ color: 'var(--danger)' }}>{loadError}</p>
+          ) : (
+            <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
+              No shot list yet. Plan the shoot with poses from your Pose Library.
+            </p>
+          )}
+        </div>
+      </SectionCard>
+    )
+  }
+
+  const total = list.items.length
+  const sectionCount = list.sections.length
+
+  return (
+    <SectionCard title="Shot List"
+      action={(
+        <div className="flex items-center gap-1">
+          <button onClick={() => setPicker({ sectionId: null })} disabled={busy}
+            className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg font-medium"
+            style={{ background: '#6366f1', color: '#fff', border: 'none', cursor: 'pointer' }}>
+            <Plus size={12} />Add poses
+          </button>
+          <PortalMenu
+            trigger={<MoreVertical size={16} />}
+            triggerLabel="Shot list actions"
+            triggerClassName="flex items-center justify-center rounded-lg"
+            triggerStyle={menuTriggerStyle}
+            items={[
+              { label: 'Add section', icon: <ListPlus size={13} />, onClick: () => setSectionDialog({ mode: 'new' }) },
+              { label: 'Settings', icon: <Settings size={13} />, onClick: () => setShowSettings(true) },
+              { type: 'divider' },
+              { label: 'Delete shot list', icon: <Trash2 size={13} />, onClick: () => setConfirm({ kind: 'list' }), danger: true },
+            ]}
+          />
+        </div>
+      )}>
+      {/* Counts and status; left out on an empty list, where the empty
+          message below already says it all (unless it's locked or off). */}
+      {(total > 0 || list.is_locked || !list.is_active) && (
+      <div className="px-5 py-3 flex flex-wrap items-center gap-x-3 gap-y-1" style={{ borderBottom: '1px solid var(--border)' }}>
+        {total > 0 && (
+        <p className="text-xs" style={{ color: 'var(--text-muted)' }} data-testid="shot-list-summary">
+          {total} {total === 1 ? 'pose' : 'poses'}
+          {sectionCount > 0 && ` · ${sectionCount} ${sectionCount === 1 ? 'section' : 'sections'}`}
+        </p>
+        )}
+        {list.is_locked && (
+          <span className="flex items-center gap-1 text-xs" style={{ color: 'var(--text-muted)' }}><Lock size={11} />Locked</span>
+        )}
+        {!list.is_active && (
+          <span className="flex items-center gap-1 text-xs" style={{ color: 'var(--text-muted)' }}><LinkIcon size={11} />Link off</span>
+        )}
+      </div>
+      )}
+
+      {groups.map(group => {
+        const isTop = group.id === null
+        if (isTop && group.items.length === 0 && sectionCount > 0) return null
+        const index = isTop ? -1 : list.sections.findIndex(s => s.id === group.id)
+        return (
+          <div key={group.id || 'top'} className="px-5 py-4" style={{ borderBottom: '1px solid var(--border)' }}
+            data-testid={isTop ? 'shot-list-top' : 'shot-list-section'} data-section-title={group.title || undefined}>
+            {!isTop && (
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <p className="text-sm font-semibold truncate" style={{ color: 'var(--text)' }}>
+                  {group.title}
+                  <span className="font-normal text-xs ml-2" style={{ color: 'var(--text-muted)' }}>{group.items.length}</span>
+                </p>
+                <PortalMenu
+                  trigger={<MoreVertical size={15} />}
+                  triggerLabel={`More actions for section ${group.title}`}
+                  triggerClassName="flex items-center justify-center rounded-lg shrink-0"
+                  triggerStyle={menuTriggerStyle}
+                  items={[
+                    { label: 'Add poses here', icon: <Plus size={13} />, onClick: () => setPicker({ sectionId: group.id }) },
+                    { label: 'Rename', icon: <Pencil size={13} />, onClick: () => setSectionDialog({ mode: 'rename', section: group }) },
+                    ...(index > 0 ? [{ label: 'Move up', icon: <ArrowUp size={13} />, onClick: () => handleMoveSection(group, -1) }] : []),
+                    ...(index < sectionCount - 1 ? [{ label: 'Move down', icon: <ArrowDown size={13} />, onClick: () => handleMoveSection(group, 1) }] : []),
+                    { label: 'Delete section', icon: <Trash2 size={13} />, onClick: () => setConfirm({ kind: 'section', section: group }), danger: true },
+                  ]}
+                />
+              </div>
+            )}
+            {group.items.length === 0 ? (
+              isTop ? (
+                <p className="text-sm text-center py-2" style={{ color: 'var(--text-muted)' }}>
+                  No poses yet. Use Add poses to pick some from your Pose Library.
+                </p>
+              ) : (
+                <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
+                  No poses in this section yet.
+                </p>
+              )
+            ) : (
+              <ShotListGroup group={group} sensors={sensors}
+                previewUrls={previewUrls} previewFailed={previewFailed}
+                itemMenu={itemMenu} onReorder={handleReorder} />
+            )}
+          </div>
+        )
+      })}
+
+      {picker && (
+        <ShotListPosePicker
+          excludeIds={list.items.map(i => i.library_image_id).filter(Boolean)}
+          sections={list.sections}
+          defaultSectionId={picker.sectionId}
+          onAdd={handleAddPoses}
+          onClose={() => setPicker(null)}
+        />
+      )}
+
+      {showSettings && (
+        <ShotListSettingsModal list={list} onSave={handleSaveSettings} onClose={() => setShowSettings(false)} />
+      )}
+
+      <RenameModal
+        open={!!sectionDialog}
+        value={sectionDialog?.mode === 'rename' ? sectionDialog.section.title : ''}
+        title={sectionDialog?.mode === 'rename' ? 'Rename section' : 'New section'}
+        label="Section name"
+        onSave={handleSaveSectionName}
+        onClose={() => setSectionDialog(null)}
+      />
+
+      {noteDraft && (
+        <Modal title={`Note for ${poseName(noteDraft.item)}`} onClose={() => setNoteDraft(null)} size="sm">
+          <div className="space-y-4" data-testid="shot-list-note-edit">
+            <Input type="textarea" value={noteDraft.value} onChange={value => setNoteDraft(d => ({ ...d, value }))}
+              placeholder="e.g. Do this one by the window" hint="Clients will see this note." />
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setNoteDraft(null)} disabled={busy}>Cancel</Button>
+              <Button onClick={handleSaveNote} disabled={busy}>Save note</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {confirm?.kind === 'list' && (
+        <Modal title="Delete this shot list?" onClose={() => setConfirm(null)} size="sm">
+          <p className="text-sm mb-4" style={{ color: 'var(--text-secondary)' }}>
+            Its sections, notes, and any favorites, comments and client uploads are deleted. Your poses stay in the Pose Library.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setConfirm(null)} disabled={busy}>Cancel</Button>
+            <Button variant="danger" onClick={handleDeleteList} disabled={busy}>Delete shot list</Button>
+          </div>
+        </Modal>
+      )}
+
+      {confirm?.kind === 'section' && (
+        <Modal title={`Delete “${confirm.section.title}”?`} onClose={() => setConfirm(null)} size="sm">
+          <p className="text-sm mb-4" style={{ color: 'var(--text-secondary)' }}>
+            Its poses stay on the list and move to the top, outside any section.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setConfirm(null)} disabled={busy}>Cancel</Button>
+            <Button variant="danger" onClick={() => handleDeleteSection(confirm.section)} disabled={busy}>Delete section</Button>
+          </div>
+        </Modal>
+      )}
+    </SectionCard>
+  )
+}
