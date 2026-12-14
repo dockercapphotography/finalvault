@@ -380,12 +380,12 @@ export default function SessionShotListCard({ session, onToast }) {
       </div>
       )}
 
-      {groups.map(group => {
+      {/* A line between groups only; the card's own border closes the last one. */}
+      {groups.filter(g => g.id !== null || g.items.length > 0 || sectionCount === 0).map((group, n) => {
         const isTop = group.id === null
-        if (isTop && group.items.length === 0 && sectionCount > 0) return null
         const index = isTop ? -1 : list.sections.findIndex(s => s.id === group.id)
         return (
-          <div key={group.id || 'top'} className="px-5 py-4" style={{ borderBottom: '1px solid var(--border)' }}
+          <div key={group.id || 'top'} className="px-5 py-4" style={{ borderTop: n > 0 ? '1px solid var(--border)' : 'none' }}
             data-testid={isTop ? 'shot-list-top' : 'shot-list-section'} data-section-title={group.title || undefined}>
             {!isTop && (
               <div className="flex items-center justify-between gap-2 mb-3">
