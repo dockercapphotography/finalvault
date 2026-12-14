@@ -30,6 +30,7 @@ create table photographers (
   id uuid primary key,
   display_name text,
   business_name text,
+  logo_r2_key text,
   payment_links jsonb default '{}'::jsonb,
   created_at timestamptz default now(),
   updated_at timestamptz default now()
@@ -39,6 +40,16 @@ create policy "Photographers can read own profile" on photographers for select u
 create policy "Photographers can update own profile" on photographers for update using (auth.uid() = id);
 create policy "Photographers can insert own profile" on photographers for insert with check (auth.uid() = id);
 grant all on photographers to anon, authenticated, service_role;
+
+-- Microsite branding columns read by public pages (sql/091, 133).
+create table microsites (
+  id uuid primary key default gen_random_uuid(),
+  photographer_id uuid references photographers(id) on delete cascade,
+  enabled boolean default false,
+  studio_name text, logo_r2_key text, logo_dark_r2_key text, theme text, accent_color text,
+  font_pairing text, custom_display_font text, custom_body_font text, radius text
+);
+grant all on microsites to service_role;
 
 create table clients (
   id uuid primary key default gen_random_uuid(),
@@ -55,7 +66,7 @@ create table sessions (
   id uuid primary key default gen_random_uuid(),
   photographer_id uuid references photographers(id) on delete cascade,
   client_id uuid references clients(id) on delete set null,
-  name text, mode text, session_date date,
+  name text, type text, mode text, session_date date,
   session_fee numeric, retainer_amount numeric, retainer_paid boolean default false,
   balance_due numeric, balance_due_date date, payment_status text default 'unpaid',
   created_at timestamptz default now(), updated_at timestamptz default now()

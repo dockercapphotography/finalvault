@@ -8,7 +8,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import {
   Plus, MoreVertical, GripVertical, ImageOff, Pencil, Trash2, StickyNote, FolderInput,
-  ArrowUp, ArrowDown, Settings, ListPlus, Lock, LinkIcon,
+  ArrowUp, ArrowDown, Settings, ListPlus, Lock, LinkIcon, ExternalLink,
 } from 'lucide-react'
 import PortalMenu from '../ui/PortalMenu.jsx'
 import Modal from '../ui/Modal.jsx'
@@ -18,6 +18,7 @@ import RenameModal from '../ui/RenameModal.jsx'
 import ShotListPosePicker from './ShotListPosePicker.jsx'
 import ShotListSettingsModal from './ShotListSettingsModal.jsx'
 import { usePosePreviews } from '../../hooks/usePosePreviews.js'
+import { getPublicBaseUrl } from '../../utils/publicBaseUrl.js'
 import {
   getShotList, createShotList, updateShotList, deleteShotList,
   createShotListSection, updateShotListSection, deleteShotListSection,
@@ -131,6 +132,8 @@ export default function SessionShotListCard({ session, onToast }) {
   const [noteDraft, setNoteDraft] = useState(null)    // { item, value }
   const [sectionDialog, setSectionDialog] = useState(null) // { mode: 'new' } | { mode: 'rename', section }
   const [confirm, setConfirm] = useState(null)        // { kind: 'list' } | { kind: 'section', section }
+  const [baseUrl, setBaseUrl] = useState(window.location.origin)
+  const [copied, setCopied] = useState(false)
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -144,6 +147,24 @@ export default function SessionShotListCard({ session, onToast }) {
       .catch(err => { if (!cancelled) { setList(null); setLoadError(err.message || 'Couldn’t load the shot list.') } })
     return () => { cancelled = true }
   }, [session.id])
+
+  // Client links use the photographer's custom domain when there is one.
+  useEffect(() => {
+    let cancelled = false
+    getPublicBaseUrl().then(url => { if (!cancelled) setBaseUrl(url) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [])
+  const shareUrl = list ? `${baseUrl}/poses/${list.share_token}` : null
+
+  async function handleCopyLink() {
+    try {
+      await navigator.clipboard.writeText(shareUrl)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      window.prompt('Copy this link:', shareUrl)
+    }
+  }
 
   const poses = useMemo(() => (list?.items || []).map(i => i.pose).filter(Boolean), [list])
   const { previewUrls, previewFailed } = usePosePreviews(poses)
@@ -361,10 +382,8 @@ export default function SessionShotListCard({ session, onToast }) {
           />
         </div>
       )}>
-      {/* Counts and status; left out on an empty list, where the empty
-          message below already says it all (unless it's locked or off). */}
-      {(total > 0 || list.is_locked || !list.is_active) && (
-      <div className="px-5 py-3 flex flex-wrap items-center gap-x-3 gap-y-1" style={{ borderBottom: '1px solid var(--border)' }}>
+      {/* Counts and status on the left; the client link on the right. */}
+      <div className="px-5 py-3 flex flex-wrap items-center gap-x-3 gap-y-2" style={{ borderBottom: '1px solid var(--border)' }}>
         {total > 0 && (
         <p className="text-xs" style={{ color: 'var(--text-muted)' }} data-testid="shot-list-summary">
           {total} {total === 1 ? 'pose' : 'poses'}
@@ -374,11 +393,26 @@ export default function SessionShotListCard({ session, onToast }) {
         {list.is_locked && (
           <span className="flex items-center gap-1 text-xs" style={{ color: 'var(--text-muted)' }}><Lock size={11} />Locked</span>
         )}
-        {!list.is_active && (
-          <span className="flex items-center gap-1 text-xs" style={{ color: 'var(--text-muted)' }}><LinkIcon size={11} />Link off</span>
+        {list.is_active ? (
+          <div className="flex items-center gap-1.5 ml-auto">
+            <span className="text-xs mr-1" style={{ color: 'var(--text-muted)' }}>Client link</span>
+            <button type="button" onClick={handleCopyLink} data-testid="shot-list-copy-link"
+              className="text-xs px-2.5 py-1.5 rounded-lg"
+              style={{ background: copied ? 'rgba(16,185,129,0.1)' : 'var(--surface-raised)', border: 'none', cursor: 'pointer', color: copied ? '#10b981' : 'var(--text-muted)', transition: 'all 0.15s' }}>
+              {copied ? '✓ Copied' : 'Copy link'}
+            </button>
+            <a href={shareUrl} target="_blank" rel="noopener noreferrer" data-testid="shot-list-open-link"
+              className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg"
+              style={{ background: 'var(--surface-raised)', color: 'var(--text-muted)', textDecoration: 'none' }}>
+              <ExternalLink size={11} />Open
+            </a>
+          </div>
+        ) : (
+          <span className="flex items-center gap-1 text-xs ml-auto" style={{ color: 'var(--text-muted)' }}>
+            <LinkIcon size={11} />Link off (turn it on in Settings)
+          </span>
         )}
       </div>
-      )}
 
       {/* A line between groups only; the card's own border closes the last one. */}
       {groups.filter(g => g.id !== null || g.items.length > 0 || sectionCount === 0).map((group, n) => {

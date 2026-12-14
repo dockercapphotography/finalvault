@@ -16,6 +16,7 @@ import ContractDetail from './routes/ContractDetail.jsx'
 import Sessions from './routes/Sessions.jsx'
 import SubmitForm from './routes/SubmitForm.jsx'
 import ReviewForm from './routes/ReviewForm.jsx'
+import ShotListPage from './routes/ShotListPage.jsx'
 import SessionDetail from './routes/SessionDetail.jsx'
 import InvoiceEditor from './routes/InvoiceEditor.jsx'
 import Financials from './routes/Financials.jsx'
@@ -172,6 +173,7 @@ export default function App() {
       <Route path="/download/:jobId" element={<DownloadZip />} />
       <Route path="/submit/:token" element={<SubmitForm />} />
       <Route path="/review/:token" element={<ReviewForm />} />
+      <Route path="/poses/:token" element={<ShotListPage />} />
       <Route path="/client/:token" element={<ClientPortalRedirect />} />
       <Route path="/book/:token" element={<SignupBooking />} />
       <Route path="/book/all/:token" element={<AllSessionsBooking />} />

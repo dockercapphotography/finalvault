@@ -222,3 +222,19 @@ test('settings save, and deleting the list leaves the poses in the library', asy
   const { data: pose } = await sb().from('pose_library_images').select('id').eq('id', poses.a.id)
   expect(pose).toHaveLength(1)
 })
+
+test('the card shows the client link, and says when it is off', async ({ page }) => {
+  const session = await seedSession()
+  const poses = await seedPoses(['a'])
+  const list = await seedList(session.id, [poses.a])
+  const { data: row } = await sb().from('session_shot_lists').select('share_token').eq('id', list.id).single()
+  const card = await openCard(page, session)
+  await expect(item(card, 'a')).toBeVisible()
+  await expect(card.getByTestId('shot-list-open-link')).toHaveAttribute('href', new RegExp(`/poses/${row.share_token}$`))
+  await expect(card.getByTestId('shot-list-copy-link')).toBeVisible()
+
+  await sb().from('session_shot_lists').update({ is_active: false }).eq('id', list.id)
+  await page.reload()
+  await expect(card.getByText(/Link off/)).toBeVisible({ timeout: 15000 })
+  await expect(card.getByTestId('shot-list-open-link')).toHaveCount(0)
+})
