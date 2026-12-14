@@ -14,6 +14,7 @@ import PoseCard from '../components/poses/PoseCard.jsx'
 import PoseDetail from '../components/poses/PoseDetail.jsx'
 import PoseUploadModal from '../components/poses/PoseUploadModal.jsx'
 import PoseTagList from '../components/poses/PoseTagList.jsx'
+import PortalMenu from '../components/ui/PortalMenu.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { usePosePreviews } from '../hooks/usePosePreviews.js'
@@ -65,7 +66,6 @@ function TabButton({ active, label, count, onClick, testId }) {
 }
 
 function FolderRow({ folder, count, onOpen, onRename, onDelete }) {
-  const [menuOpen, setMenuOpen] = useState(false)
   return (
     <div className="flex items-center gap-3 pl-4 pr-2" data-testid="pose-folder-row"
       style={{ minHeight: 52, borderBottom: '1px solid var(--border)' }}>
@@ -75,31 +75,16 @@ function FolderRow({ folder, count, onOpen, onRename, onDelete }) {
         {folder.name}
       </button>
       <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>{count} {count === 1 ? 'pose' : 'poses'}</span>
-      <div className="relative">
-        <button type="button" onClick={() => setMenuOpen(o => !o)} aria-label={`More actions for ${folder.name}`}
-          className="flex items-center justify-center rounded-lg"
-          style={{ width: 40, height: 40, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}>
-          <MoreVertical size={16} />
-        </button>
-        {menuOpen && (
-          <>
-            <div className="fixed inset-0 z-20" onClick={() => setMenuOpen(false)} />
-            <div className="absolute right-0 top-full mt-1 rounded-xl shadow-lg z-30 overflow-hidden"
-              style={{ background: 'var(--surface)', border: '1px solid var(--border)', minWidth: 150 }}>
-              <button type="button" onClick={() => { setMenuOpen(false); onRename() }}
-                className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-left"
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text)' }}>
-                <Pencil size={14} />Rename
-              </button>
-              <button type="button" onClick={() => { setMenuOpen(false); onDelete() }}
-                className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-left"
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--danger)' }}>
-                <Trash2 size={14} />Delete
-              </button>
-            </div>
-          </>
-        )}
-      </div>
+      <PortalMenu
+        trigger={<MoreVertical size={16} />}
+        triggerLabel={`More actions for ${folder.name}`}
+        triggerClassName="flex items-center justify-center rounded-lg shrink-0"
+        triggerStyle={{ width: 40, height: 40, color: 'var(--text-secondary)', cursor: 'pointer' }}
+        items={[
+          { label: 'Rename', icon: <Pencil size={13} />, onClick: onRename },
+          { label: 'Delete', icon: <Trash2 size={13} />, onClick: onDelete, danger: true },
+        ]}
+      />
     </div>
   )
 }
