@@ -137,14 +137,37 @@ test.describe('Admin — AI usage', () => {
     const usage = page.getByTestId('admin-ai-usage')
     await expect(usage.getByTestId('admin-ai-stat-calls')).toContainText('1 failed')
     // (12,015 - 10,000) neurons × $0.000011 = $0.022
+    await expect(usage.getByTestId('admin-ai-status')).toContainText('Over the free allowance on 1 day: about $0.02 to pay')
     await expect(usage.getByTestId('admin-ai-stat-billed')).toContainText('$0.02')
-    await expect(usage.getByTestId('admin-ai-stat-billed')).toContainText('1 day over the free allowance')
+    await expect(usage.getByTestId('admin-ai-stat-billed')).toContainText('1 day over the free 10,000')
+    await expect(usage.getByTestId('admin-ai-stat-busiest')).toContainText('120%')
     // 12,030 × $0.000011 = $0.13
     await expect(usage.getByTestId('admin-ai-stat-list')).toContainText('$0.13')
     await expect(usage.getByTestId('admin-ai-day')).toHaveCount(2)
-    await expect(usage.getByTestId('admin-ai-day').first()).toContainText('Over free allowance')
-    await expect(usage.getByTestId('admin-ai-day').last()).not.toContainText('Over free allowance')
+    await expect(usage.getByTestId('admin-ai-day').first()).toContainText('Over the free allowance')
+    await expect(usage.getByTestId('admin-ai-day').last()).not.toContainText('Over the free allowance')
     await expect(usage.getByTestId('admin-ai-photographer')).toContainText('PW Heavy User')
+  })
+
+  test('says plainly when nothing is owed', async ({ page }) => {
+    await page.route('**/rest/v1/rpc/admin_ai_usage', route => route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({
+        totals: { calls: 13, failed: 0, tokens_in: 16397, tokens_out: 1707, neurons: 195.6, estimated_calls: 0 },
+        by_day: [{ day: '2026-12-13', calls: 13, failed: 0, tokens_in: 16397, tokens_out: 1707, neurons: 195.6 }],
+        by_photographer: [{
+          photographer_id: '00000000-0000-0000-0000-0000000000aa', display_name: 'PW Light User',
+          calls: 13, failed: 0, tokens_in: 16397, tokens_out: 1707, neurons: 195.6, last_used: '2026-12-13T12:00:00Z',
+        }],
+      }),
+    }))
+    await goToAdmin(page)
+    await page.getByRole('button', { name: 'AI Usage' }).click()
+    const usage = page.getByTestId('admin-ai-usage')
+    await expect(usage.getByTestId('admin-ai-status')).toContainText('Within the free allowance: nothing to pay')
+    await expect(usage.getByTestId('admin-ai-status')).toContainText('used 196 of them (2%)')
+    await expect(usage.getByTestId('admin-ai-stat-billed')).toContainText('$0.00')
+    await expect(usage.getByTestId('admin-ai-day')).toContainText('2% of the free 10,000')
   })
 
   test('real usage loads for an admin', async ({ page }) => {
