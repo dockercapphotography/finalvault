@@ -24,9 +24,10 @@ ${defs ? `\nWhat some tags mean:\n${defs}\n` : ''}
 Only tag what is clearly visible. If the description you write contradicts a tag, drop the tag.
 List each tag once.
 Then ALWAYS suggest 1 to 3 new tags that are NOT in the vocabulary but would help a photographer find this exact pose later (pose details, body emphasis, props, setting, mood). Use plain, professional terms, including anatomical ones where relevant for boudoir work (e.g. "buttocks focus", "breast focus", "legs focus"); avoid slang. Return an empty list only if the vocabulary truly covers everything.
+Also give the pose a short name of 2 to 5 words that a photographer would know it by (for example "Over the Shoulder Glance"), in Title Case.
 The description must be ONE sentence of at most 25 words.
 Reply with JSON only, no other text:
-{"tags": [<tags from the vocabulary>], "new_tags": [<1 to 3 new tags>], "description": "<one sentence, max 25 words, describing the pose>"}
+{"tags": [<tags from the vocabulary>], "new_tags": [<1 to 3 new tags>], "description": "<one sentence, max 25 words, describing the pose>", "name": "<2 to 5 word name>"}
 Your whole reply must be that JSON object.`
 }
 
@@ -82,5 +83,10 @@ export function cleanSuggestions(reply, groups, existingTags = []) {
     ? reply.description.trim().slice(0, 300)
     : ''
 
-  return { tags, newTags, description }
+  // A short name, without wrapping quotes or a closing full stop.
+  const name = typeof reply?.name === 'string'
+    ? reply.name.trim().replace(/^["'\u201c\u201d]+|["'\u201c\u201d.]+$/g, '').replace(/\s+/g, ' ').trim().slice(0, 80)
+    : ''
+
+  return { tags, newTags, description, name }
 }

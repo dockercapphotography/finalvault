@@ -164,9 +164,9 @@ function tagRequest(body = { image_id: IMG }) {
     method: 'POST', headers: { Authorization: `Bearer ${jwt}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   })
 }
-function seedVocabulary() {
+function seedVocabulary(image = {}) {
   restAnswers.push(
-    { match: 'pose_library_images?id=eq.', data: [{ id: IMG, r2_key: `photographers/${PID}/poses/library/1.webp`, tags: ['solo'] }] },
+    { match: 'pose_library_images?id=eq.', data: [{ id: IMG, r2_key: `photographers/${PID}/poses/library/1.webp`, tags: ['solo'], title: null, ai_description: null, ...image }] },
     { match: 'pose_tag_groups?', data: [
       { id: 'g1', name: 'people', single_choice: false, sort_order: 1 },
       { id: 'g2', name: 'framing', single_choice: true, sort_order: 2 },
@@ -198,7 +198,7 @@ test('suggest-tags: asks Gemma with thinking off, cleans and saves suggestions, 
   let sent
   const AI = { run: async (model, input) => {
     sent = { model, input }
-    return { response: { tags: ['people:Solo', 'couple', 'full body', 'half body', 'made up', 'buttocks focus'], new_tags: ['fur rug', 'couple', 'window light', 'x', 'y'], description: ' A couple poses. ' },
+    return { response: { tags: ['people:Solo', 'couple', 'full body', 'half body', 'made up', 'buttocks focus'], new_tags: ['fur rug', 'couple', 'window light', 'x', 'y'], description: ' A couple poses. ', name: ' "Couple Close-Up." ' },
              usage: { prompt_tokens: 1161, completion_tokens: 114, neurons: 13.7 } }
   } }
   const res = await handleSuggestPoseTags(tagRequest(), env({ AI, AI_TAG_DAILY_CAP: '50' }), CORS)
@@ -216,9 +216,29 @@ test('suggest-tags: asks Gemma with thinking off, cleans and saves suggestions, 
   const patch = calls.find(c => c.method === 'PATCH')
   assert.match(patch.url, new RegExp(`photographer_id=eq.${PID}`))
   assert.deepEqual(patch.body.suggested_tags, body.suggested_tags)
+  assert.equal(body.suggested_title, 'Couple Close-Up')
+  assert.equal(patch.body.suggested_title, 'Couple Close-Up')
+  assert.equal('title' in patch.body, false)
+  assert.equal(patch.body.ai_description, 'A couple poses.')
+  assert.equal(body.ai_description, 'A couple poses.')
+  assert.match(sent.input.messages[0].content[1].text, /"name"/)
   const log = calls.find(c => c.url.includes('ai_usage_log')).body
   assert.equal(log.tokens_in, 1161); assert.equal(log.ok, true)
   assert.equal(calls.find(c => c.url.endsWith('/rpc/ai_request_allowed')).body.p_daily_cap, 50)
+})
+
+test('suggest-tags: a description the photographer already has is kept', async () => {
+  rpcAnswers.ai_request_allowed = { data: true }
+  seedVocabulary({ ai_description: 'My own words.' })
+  await bucket.put(`photographers/${PID}/poses/library/1.webp`, WEBP, { httpMetadata: { contentType: 'image/webp' } })
+  const AI = { run: async () => ({ response: { tags: ['couple'], new_tags: [], description: 'A couple poses.', name: 'Close Hug' } }) }
+  const res = await handleSuggestPoseTags(tagRequest(), env({ AI }), CORS)
+  const body = await res.json()
+  assert.equal(res.status, 200, JSON.stringify(body))
+  const patch = calls.find(c => c.method === 'PATCH')
+  assert.equal('ai_description' in patch.body, false)
+  assert.equal(body.ai_description, 'My own words.')
+  assert.equal(patch.body.suggested_title, 'Close Hug')
 })
 
 test('suggest-tags: another photographer\'s image is not found', async () => {

@@ -29,7 +29,7 @@ export function poseKey(photographerId, poseId) {
 export async function getPoses() {
   const { data, error } = await supabase
     .from('pose_library_images')
-    .select('id, r2_key, file_size, width, height, title, notes, tags, suggested_tags, suggested_new_tags, ai_description, tagged_at, archived_at, created_at, updated_at, pose_folder_items(folder_id)')
+    .select('id, r2_key, file_size, width, height, title, notes, tags, suggested_tags, suggested_new_tags, suggested_title, ai_description, tagged_at, archived_at, created_at, updated_at, pose_folder_items(folder_id)')
     .order('created_at', { ascending: false })
   if (error) throw error
   return (data || []).map(({ pose_folder_items, ...p }) => ({
@@ -68,7 +68,7 @@ export async function updatePose(id, fields) {
     .from('pose_library_images')
     .update(fields)
     .eq('id', id)
-    .select('id, tags, suggested_tags, suggested_new_tags, archived_at, updated_at, tagged_at')
+    .select('id, title, ai_description, tags, suggested_tags, suggested_new_tags, suggested_title, archived_at, updated_at, tagged_at')
     .single()
   if (error) throw error
   return data
@@ -183,9 +183,11 @@ export async function uploadPose(file, { folderIds = [], tags = [] } = {}) {
   const webp = new File([blob], `${id}.webp`, { type: 'image/webp' })
   await uploadToR2({ file: webp, key, token: session.access_token })
 
+  // The pose keeps the uploaded file's name (without the extension).
+  const title = file.name ? file.name.replace(/\.[^.]+$/, '').trim().slice(0, 120) || null : null
   const row = {
     id, photographer_id: session.user.id, r2_key: key, file_size: blob.size,
-    width, height, tags,
+    width, height, tags, title,
     ...(tags.length ? { tagged_at: new Date().toISOString() } : {}),
   }
   const { error } = await supabase.from('pose_library_images').insert(row)
@@ -198,7 +200,7 @@ export async function uploadPose(file, { folderIds = [], tags = [] } = {}) {
     catch (err) { console.warn('Adding new pose to folder failed:', err) }
   }
   return {
-    ...row, title: null, notes: null, suggested_tags: [], suggested_new_tags: [],
+    ...row, notes: null, suggested_tags: [], suggested_new_tags: [], suggested_title: null,
     ai_description: null, archived_at: null, created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(), folderIds: [...folderIds],
   }
@@ -234,7 +236,9 @@ export async function suggestPoseTags(imageId) {
   return {
     suggested_tags: data.suggested_tags || [],
     suggested_new_tags: data.suggested_new_tags || [],
-    ai_description: data.description || null,
+    suggested_title: data.suggested_title || null,
+    // The worker only fills in a description when the pose has none.
+    ai_description: 'ai_description' in data ? data.ai_description : (data.description || null),
   }
 }
 

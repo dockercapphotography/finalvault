@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { X, Check, Folder, FolderPlus, Archive, ArchiveRestore, Trash2, ChevronLeft, ChevronRight, Sparkles, ImageOff } from 'lucide-react'
+import { X, Check, Folder, FolderPlus, Archive, ArchiveRestore, Trash2, ChevronLeft, ChevronRight, Sparkles, ImageOff, Pencil } from 'lucide-react'
 import TagInput from '../ui/TagInput.jsx'
 
 // Everything about one pose: its folders, its tags, any suggested tags
@@ -65,13 +65,16 @@ export default function PoseDetail({
   onAcceptSuggested, onDismissSuggested,
   onArchive, onUnarchive, onDelete,
   aiAllowed = false, suggesting = false, onSuggestTags,
+  onRename, onEditDescription, onAcceptTitle, onDismissTitle,
 }) {
   if (!pose) return null
   const inFolders = folders.filter(f => pose.folderIds.includes(f.id))
   const otherFolders = folders.filter(f => !pose.folderIds.includes(f.id))
   const suggested = (pose.suggested_tags || []).filter(t => !pose.tags.includes(t))
   const suggestedNew = (pose.suggested_new_tags || []).filter(t => !pose.tags.includes(t))
-  const hasSuggestions = suggested.length + suggestedNew.length > 0
+  const titleIdea = pose.suggested_title && pose.suggested_title !== pose.title ? pose.suggested_title : null
+  const hasTagSuggestions = suggested.length + suggestedNew.length > 0
+  const hasSuggestions = hasTagSuggestions || !!titleIdea
   const added = new Date(pose.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 
   return (
@@ -108,11 +111,21 @@ export default function PoseDetail({
       </div>
 
       <div className="p-4 space-y-5">
-        <div>
-          <p className="text-sm font-medium truncate" style={{ color: 'var(--text)', margin: 0 }}>{pose.title || `Added ${added}`}</p>
-          <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)', margin: 0 }}>
-            {pose.width && pose.height ? `${pose.width} × ${pose.height} · ` : ''}{formatBytes(pose.file_size)}
-          </p>
+        <div className="flex items-start gap-2">
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium" data-testid="pose-name"
+              style={{ color: pose.title ? 'var(--text)' : 'var(--text-muted)', margin: 0, overflowWrap: 'anywhere' }}>
+              {pose.title || 'Untitled pose'}
+            </p>
+            <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)', margin: 0 }}>
+              Added {added} · {pose.width && pose.height ? `${pose.width} × ${pose.height} · ` : ''}{formatBytes(pose.file_size)}
+            </p>
+          </div>
+          <button type="button" onClick={onRename} aria-label="Rename pose"
+            className="flex items-center justify-center rounded-lg shrink-0"
+            style={{ width: 32, height: 32, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', marginTop: -6 }}>
+            <Pencil size={14} />
+          </button>
         </div>
 
         {/* Folders */}
@@ -165,19 +178,38 @@ export default function PoseDetail({
           <div className="rounded-xl p-3 space-y-2.5" style={{ border: '1px solid #c7d2fe', background: 'rgba(99,102,241,0.05)' }}>
             <div className="flex items-center justify-between gap-2">
               <p className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: '#3730a3', margin: 0 }}>
-                <Sparkles size={13} />Suggested tags
+                <Sparkles size={13} />Suggestions
               </p>
               <div className="flex gap-1.5">
                 <button type="button" onClick={() => onDismissSuggested(null)}
                   className="text-xs px-2 rounded-md" style={{ minHeight: 28, border: '1px solid #c7d2fe', background: 'var(--surface)', color: '#3730a3', cursor: 'pointer' }}>
                   Dismiss
                 </button>
-                <button type="button" onClick={() => onAcceptSuggested([...suggested, ...suggestedNew])}
-                  className="text-xs px-2 rounded-md font-medium" style={{ minHeight: 28, border: 'none', background: '#6366f1', color: '#fff', cursor: 'pointer' }}>
-                  Add all
-                </button>
+                {hasTagSuggestions && (
+                  <button type="button" onClick={() => onAcceptSuggested([...suggested, ...suggestedNew])}
+                    className="text-xs px-2 rounded-md font-medium" style={{ minHeight: 28, border: 'none', background: '#6366f1', color: '#fff', cursor: 'pointer' }}>
+                    Add all tags
+                  </button>
+                )}
               </div>
             </div>
+            {titleIdea && (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>Name:</span>
+                <span className="inline-flex items-center gap-0.5 text-xs rounded-full"
+                  style={{ padding: '2px 2px 2px 9px', border: '1px dashed #818cf8', background: 'var(--surface)', color: '#3730a3' }}>
+                  {titleIdea}
+                  <button type="button" onClick={onAcceptTitle} aria-label={`Use name ${titleIdea}`}
+                    style={{ width: 24, height: 24, background: 'none', border: 'none', cursor: 'pointer', color: '#4338ca', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <Check size={12} />
+                  </button>
+                  <button type="button" onClick={onDismissTitle} aria-label={`Dismiss name ${titleIdea}`}
+                    style={{ width: 24, height: 24, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <X size={11} />
+                  </button>
+                </span>
+              </div>
+            )}
             {suggested.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {suggested.map(t => (
@@ -220,13 +252,22 @@ export default function PoseDetail({
           </div>
         )}
 
-        {/* Description from the AI. Saved on the pose and searchable. */}
-        {pose.ai_description && (
-          <div className="space-y-1.5" data-testid="pose-description">
+        {/* Description: the AI writes one when there is none; editable;
+            searchable. */}
+        <div className="space-y-1.5" data-testid="pose-description">
+          <div className="flex items-center justify-between gap-2">
             <SectionLabel>Description</SectionLabel>
-            <p className="text-sm" style={{ color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>{pose.ai_description}</p>
+            <button type="button" onClick={onEditDescription} className="text-xs font-medium"
+              style={{ minHeight: 28, background: 'none', border: 'none', cursor: 'pointer', color: '#6366f1' }}>
+              {pose.ai_description ? 'Edit' : 'Add'}
+            </button>
           </div>
-        )}
+          {pose.ai_description ? (
+            <p className="text-sm" style={{ color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>{pose.ai_description}</p>
+          ) : (
+            <p className="text-xs" style={{ color: 'var(--text-muted)', margin: 0 }}>No description yet.</p>
+          )}
+        </div>
 
         {/* Archive / delete */}
         <div className="space-y-2 pt-4" style={{ borderTop: '1px solid var(--border)' }}>

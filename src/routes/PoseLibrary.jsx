@@ -6,6 +6,7 @@ import Button from '../components/ui/Button.jsx'
 import Modal from '../components/ui/Modal.jsx'
 import RenameModal from '../components/ui/RenameModal.jsx'
 import TagInput from '../components/ui/TagInput.jsx'
+import Input from '../components/ui/Input.jsx'
 import Toast from '../components/ui/Toast.jsx'
 import BottomSheet from '../components/layout/BottomSheet.jsx'
 import BulkActionBar from '../components/images/BulkActionBar.jsx'
@@ -141,6 +142,8 @@ export default function PoseLibrary() {
   const [aiAllowed, setAiAllowed] = useState(false)
   const [suggestingIds, setSuggestingIds] = useState(new Set())
   const [suggestProgress, setSuggestProgress] = useState(null) // { done, total } for a bulk run
+  const [renamingPose, setRenamingPose] = useState(null)
+  const [descriptionDraft, setDescriptionDraft] = useState(null) // { pose, value }
 
   const showError = useCallback(err => setToast({ message: err?.message || 'Something went wrong', type: 'error' }), [])
 
@@ -307,12 +310,22 @@ export default function PoseLibrary() {
     catch (err) { patchPose(pose.id, before); showError(err) }
   }
 
+  // tag = one suggestion to dismiss; null = dismiss them all, name included.
   async function handleDismissSuggested(pose, tag) {
-    const suggested_tags = tag ? (pose.suggested_tags || []).filter(t => t !== tag) : []
-    const suggested_new_tags = tag ? (pose.suggested_new_tags || []).filter(t => t !== tag) : []
-    const before = { suggested_tags: pose.suggested_tags, suggested_new_tags: pose.suggested_new_tags }
-    patchPose(pose.id, { suggested_tags, suggested_new_tags })
-    try { await updatePose(pose.id, { suggested_tags, suggested_new_tags }) }
+    const fields = {
+      suggested_tags: tag ? (pose.suggested_tags || []).filter(t => t !== tag) : [],
+      suggested_new_tags: tag ? (pose.suggested_new_tags || []).filter(t => t !== tag) : [],
+      ...(tag ? {} : { suggested_title: null }),
+    }
+    await savePoseFields(pose, fields)
+  }
+
+  // Saves plain fields on a pose (name, description, name suggestion),
+  // showing the change at once and undoing it if the save fails.
+  async function savePoseFields(pose, fields) {
+    const before = Object.fromEntries(Object.keys(fields).map(k => [k, pose[k] ?? null]))
+    patchPose(pose.id, fields)
+    try { await updatePose(pose.id, fields) }
     catch (err) { patchPose(pose.id, before); showError(err) }
   }
 
@@ -496,6 +509,10 @@ export default function PoseLibrary() {
       aiAllowed={aiAllowed}
       suggesting={suggestingIds.has(openPose.id)}
       onSuggestTags={() => handleSuggestTags([openPose])}
+      onRename={() => setRenamingPose(openPose)}
+      onEditDescription={() => setDescriptionDraft({ pose: openPose, value: openPose.ai_description || '' })}
+      onAcceptTitle={() => savePoseFields(openPose, { title: openPose.suggested_title, suggested_title: null })}
+      onDismissTitle={() => savePoseFields(openPose, { suggested_title: null })}
     />
   )
 
@@ -686,6 +703,34 @@ export default function PoseLibrary() {
         onSave={handleSaveFolderName}
         onClose={() => setFolderNameDialog(null)}
       />
+
+      <RenameModal
+        open={!!renamingPose}
+        value={renamingPose?.title || ''}
+        title="Rename pose"
+        label="Name"
+        onSave={name => savePoseFields(renamingPose, { title: name.slice(0, 120) })}
+        onClose={() => setRenamingPose(null)}
+      />
+
+      {descriptionDraft && (
+        <Modal title="Description" onClose={() => setDescriptionDraft(null)} size="sm">
+          <div className="space-y-4" data-testid="pose-description-edit">
+            <Input type="textarea" value={descriptionDraft.value}
+              onChange={v => setDescriptionDraft(d => ({ ...d, value: v }))}
+              placeholder="What’s happening in this pose"
+              hint="Searchable. Suggest tags won’t replace it; clear it to get a new one from the AI." />
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setDescriptionDraft(null)}>Cancel</Button>
+              <Button onClick={() => {
+                const draft = descriptionDraft
+                setDescriptionDraft(null)
+                savePoseFields(draft.pose, { ai_description: draft.value.trim().slice(0, 500) || null })
+              }}>Save</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {deleteFolderTarget && (
         <Modal title={`Delete “${deleteFolderTarget.name}”?`} onClose={() => setDeleteFolderTarget(null)} size="sm">
