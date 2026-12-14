@@ -22,6 +22,8 @@ import { getQuestionnaireTemplates } from '../utils/questionnaireApi.js'
 import { setSessionQuestionnaires } from '../utils/sessionApi.js'
 import { getInvoiceCatalogItems, getInvoiceTemplates, saveInvoice } from '../utils/invoiceApi.js'
 import SessionInvoiceStep, { EMPTY_SESSION_INVOICE, sessionInvoiceProblems, sessionInvoicePayload } from '../components/invoices/SessionInvoiceStep.jsx'
+import SessionWizardShotListStep from '../components/shotlists/SessionWizardShotListStep.jsx'
+import { createShotList, addPosesToShotList } from '../utils/shotListApi.js'
 import {
   getSignupPages, getSignupPage, createSignupPage, updateSignupPage, deleteSignupPage,
   createShootType, updateShootType, deleteShootType, generateSlots, getSlots, deleteSlot,
@@ -249,6 +251,7 @@ function NewSessionModal({ onClose, onCreated }) {
   const [catalog, setCatalog] = useState([])
   const [invoiceTemplates, setInvoiceTemplates] = useState([])
   const [createError, setCreateError] = useState(null)
+  const [shotListPoses, setShotListPoses] = useState([])
 
   useEffect(() => {
     getClients().then(setClients).catch(() => {})
@@ -279,6 +282,15 @@ function NewSessionModal({ onClose, onCreated }) {
           console.error(err)
         }
       }
+      if (shotListPoses.length) {
+        try {
+          const list = await createShotList(session.id)
+          await addPosesToShotList(list, shotListPoses.map(p => p.id))
+        } catch (err) {
+          // The session exists; the shot list can be made from Session Detail.
+          console.error(err)
+        }
+      }
       onCreated(session, invoice.openAfter ? invoiceId : null)
     } catch (err) {
       console.error(err)
@@ -287,8 +299,10 @@ function NewSessionModal({ onClose, onCreated }) {
     finally { setSaving(false) }
   }
 
-  const stepTitles = ['Basics', 'Details', mode === 'private' ? 'Invoice' : null].filter(Boolean)
-  const totalSteps = mode === 'private' ? 3 : 2
+  // The Shot List step (v1.7.0) is last for both modes and optional.
+  const stepTitles = ['Basics', 'Details', mode === 'private' ? 'Invoice' : null, 'Shot List'].filter(Boolean)
+  const totalSteps = stepTitles.length
+  const invoiceStep = mode === 'private' ? 3 : null
 
   const stepperEl = (
     <div className="flex items-center px-5 py-3" style={{ borderBottom: '1px solid var(--border)' }}>
@@ -316,7 +330,7 @@ function NewSessionModal({ onClose, onCreated }) {
         {step === 1 ? 'Cancel' : '← Back'}
       </button>
       {step < totalSteps
-        ? <Button onClick={() => setStep(s => s + 1)} disabled={step === 1 && !name.trim()}>Next →</Button>
+        ? <Button onClick={() => setStep(s => s + 1)} disabled={(step === 1 && !name.trim()) || (step === invoiceStep && invoiceProblems.length > 0)}>Next →</Button>
         : <Button onClick={handleCreate} disabled={saving || !name.trim() || invoiceProblems.length > 0}>{saving ? 'Creating...' : 'Create Session'}</Button>
       }
     </div>
@@ -418,6 +432,9 @@ function NewSessionModal({ onClose, onCreated }) {
               <p className="text-xs" style={{ margin: 0, color: 'var(--text-muted)' }}>{invoiceProblems[0]}</p>
             )}
           </>
+        )}
+        {step === totalSteps && (
+          <SessionWizardShotListStep value={shotListPoses} onChange={setShotListPoses} />
         )}
         {createError && <p className="text-sm" role="alert" style={{ margin: 0, color: 'var(--danger)' }}>{createError}</p>}
       </div>

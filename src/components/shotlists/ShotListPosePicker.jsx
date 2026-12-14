@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Search } from 'lucide-react'
 import Modal from '../ui/Modal.jsx'
 import Button from '../ui/Button.jsx'
@@ -16,7 +17,7 @@ import { usePosePreviews } from '../../hooks/usePosePreviews.js'
 // Props:
 //   excludeIds : ids of poses already on the list
 //   sections   : the list's sections ([{ id, title }]), for "Add to"
-//   onAdd      : async (poseIds, sectionId|null) => void
+//   onAdd      : async (poseIds, sectionId|null, poses) => void
 //   onClose    : () => void
 
 const selectStyle = {
@@ -84,8 +85,8 @@ export default function ShotListPosePicker({ excludeIds = [], sections = [], def
     setError('')
     try {
       // Keep the library's order (newest first), whatever order they were tapped in.
-      const ids = available.filter(p => selected.has(p.id)).map(p => p.id)
-      await onAdd(ids, sectionId || null)
+      const chosen = available.filter(p => selected.has(p.id))
+      await onAdd(chosen.map(p => p.id), sectionId || null, chosen)
     } catch (err) {
       setError(err.message || 'Couldn’t add these poses.')
       setSaving(false)
@@ -94,7 +95,9 @@ export default function ShotListPosePicker({ excludeIds = [], sections = [], def
 
   const count = selected.size
 
-  return (
+  // Portaled to the page: inside the wizard's bottom sheet (which slides in
+  // with a transform) a fixed-position dialog would be trapped in the sheet.
+  return createPortal(
     <Modal title="Add poses" onClose={onClose} size="xl">
       <div data-testid="shot-list-picker">
         {loadError ? (
@@ -187,6 +190,7 @@ export default function ShotListPosePicker({ excludeIds = [], sections = [], def
           </div>
         </div>
       </div>
-    </Modal>
+    </Modal>,
+    document.body,
   )
 }

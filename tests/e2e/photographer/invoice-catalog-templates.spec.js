@@ -220,6 +220,7 @@ test.describe('Invoice templates', () => {
       await page.getByTestId('session-invoice-template').selectOption(template.id)
       await expect(page.getByTestId('line-item')).toHaveCount(1)
       await expect(page.getByTestId('session-invoice-pattern')).toContainText('50% now · 50% on the session date')
+      await page.getByRole('button', { name: /Next/i }).click() // optional Shot List step
       await page.getByRole('button', { name: 'Create Session' }).click()
       await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/, { timeout: 15000 })
 
