@@ -108,6 +108,10 @@ test('Suggest tags fills the Suggested tags box for one pose', async ({ page }) 
   await expect(detail.getByText('Standing with a cape.')).toBeVisible()
   await expect(button).toHaveText(/Suggest again/)
   expect(calls).toEqual([pose.id])
+  // The description stays once every suggestion has been added.
+  await detail.getByRole('button', { name: 'Add all' }).click()
+  await expect(detail.getByRole('button', { name: 'Add pw-standing' })).toHaveCount(0)
+  await expect(detail.getByTestId('pose-description')).toHaveText(/Standing with a cape\./)
 })
 
 test('bulk Suggest tags runs for every selected pose', async ({ page }) => {

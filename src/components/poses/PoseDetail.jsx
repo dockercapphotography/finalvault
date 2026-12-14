@@ -217,9 +217,14 @@ export default function PoseDetail({
                 </div>
               </div>
             )}
-            {pose.ai_description && (
-              <p className="text-xs" style={{ color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>“{pose.ai_description}”</p>
-            )}
+          </div>
+        )}
+
+        {/* Description from the AI. Saved on the pose and searchable. */}
+        {pose.ai_description && (
+          <div className="space-y-1.5" data-testid="pose-description">
+            <SectionLabel>Description</SectionLabel>
+            <p className="text-sm" style={{ color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>{pose.ai_description}</p>
           </div>
         )}
 
