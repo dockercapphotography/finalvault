@@ -203,3 +203,90 @@ export async function uploadPose(file, { folderIds = [], tags = [] } = {}) {
     updated_at: new Date().toISOString(), folderIds: [...folderIds],
   }
 }
+
+// ── Tag list (v1.7.0 step 3d) ────────────────────────────────────────────
+// Groups and tags are plain rows under owner-only policies. Renames and
+// deletes that touch poses go through rename_pose_tag / delete_pose_tag
+// (122) and delete_pose_tag_group (129). Tags typed on a pose that aren't
+// on the list join it automatically, in "Other" (129).
+
+const GROUP_FIELDS = 'id, name, single_choice, sort_order'
+const TAG_FIELDS = 'id, group_id, tag, definition, manual_only, sort_order'
+
+// Tags are stored lower-case and trimmed, 1-60 characters.
+export function normalizeTag(value) {
+  return (value || '').trim().toLowerCase().replace(/\s+/g, ' ')
+}
+
+function checkTag(tag) {
+  if (!tag) throw new Error('Type a tag first.')
+  if (tag.length > 60) throw new Error('Tags can be up to 60 characters.')
+}
+
+export async function createPoseTagGroup(name, sortOrder) {
+  const session = await currentSession()
+  const { data, error } = await supabase
+    .from('pose_tag_groups')
+    .insert({ photographer_id: session.user.id, name: name.trim(), sort_order: sortOrder })
+    .select(GROUP_FIELDS)
+    .single()
+  if (error) {
+    if (error.code === '23505') throw new Error(`You already have a group called “${name.trim()}”.`)
+    throw error
+  }
+  return { ...data, tags: [] }
+}
+
+export async function updatePoseTagGroup(id, fields) {
+  const { error } = await supabase.from('pose_tag_groups').update(fields).eq('id', id)
+  if (error) {
+    if (error.code === '23505') throw new Error(`You already have a group called “${(fields.name || '').trim()}”.`)
+    throw error
+  }
+}
+
+// moveTo: another group's id to keep the tags, or null to remove them from
+// every pose. Returns how many tags were moved or removed.
+export async function deletePoseTagGroup(id, moveTo = null) {
+  const { data, error } = await supabase.rpc('delete_pose_tag_group', { p_group_id: id, p_move_to: moveTo })
+  if (error) throw error
+  return data
+}
+
+export async function createPoseTag({ tag, groupId, sortOrder }) {
+  const session = await currentSession()
+  const clean = normalizeTag(tag)
+  checkTag(clean)
+  const { data, error } = await supabase
+    .from('pose_tag_vocabulary')
+    .insert({ photographer_id: session.user.id, group_id: groupId, tag: clean, sort_order: sortOrder })
+    .select(TAG_FIELDS)
+    .single()
+  if (error) {
+    if (error.code === '23505') throw new Error(`“${clean}” is already on your tag list.`)
+    throw error
+  }
+  return data
+}
+
+// definition, manual_only, group_id, sort_order
+export async function updatePoseTag(id, fields) {
+  const { error } = await supabase.from('pose_tag_vocabulary').update(fields).eq('id', id)
+  if (error) throw error
+}
+
+// Renaming onto a tag that already exists merges the two, on the list and
+// on every pose.
+export async function renamePoseTag(oldTag, newTag) {
+  const clean = normalizeTag(newTag)
+  checkTag(clean)
+  const { error } = await supabase.rpc('rename_pose_tag', { p_old: oldTag, p_new: clean })
+  if (error) throw error
+  return clean
+}
+
+// Removes the tag from the list and from every pose and suggestion.
+export async function deletePoseTag(tag) {
+  const { error } = await supabase.rpc('delete_pose_tag', { p_tag: tag })
+  if (error) throw error
+}

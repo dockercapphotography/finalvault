@@ -18,6 +18,12 @@ let pid
 async function cleanup() {
   await sb().from('pose_folders').delete().eq('photographer_id', pid).like('name', 'PW %')
   await sb().from('pose_library_images').delete().eq('photographer_id', pid).like('r2_key', '%/poses/library/pw-%')
+  // Tags on seeded poses join the tag list in "Other" (129).
+  await sb().from('pose_tag_vocabulary').delete().eq('photographer_id', pid).like('tag', 'pw-%')
+  const { data: others } = await sb().from('pose_tag_groups')
+    .select('id, pose_tag_vocabulary(id)').eq('photographer_id', pid).ilike('name', 'other')
+  const empty = (others || []).filter(g => !g.pose_tag_vocabulary?.length).map(g => g.id)
+  if (empty.length) await sb().from('pose_tag_groups').delete().in('id', empty)
 }
 
 async function seedPoses(list) {

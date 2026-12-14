@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Upload, FolderPlus, FolderInput, FolderMinus, Tag, Archive, ArchiveRestore, Folder, MoreVertical, Pencil, Trash2 } from 'lucide-react'
+import { Upload, FolderPlus, ListPlus, FolderInput, FolderMinus, Tag, Archive, ArchiveRestore, Folder, MoreVertical, Pencil, Trash2 } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import Button from '../components/ui/Button.jsx'
 import Modal from '../components/ui/Modal.jsx'
@@ -12,6 +12,7 @@ import BulkActionBar from '../components/images/BulkActionBar.jsx'
 import PoseCard from '../components/poses/PoseCard.jsx'
 import PoseDetail from '../components/poses/PoseDetail.jsx'
 import PoseUploadModal from '../components/poses/PoseUploadModal.jsx'
+import PoseTagList from '../components/poses/PoseTagList.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { usePosePreviews } from '../hooks/usePosePreviews.js'
@@ -43,7 +44,7 @@ const SORT_OPTIONS = [
 function TabButton({ active, label, count, onClick, testId }) {
   return (
     <button type="button" role="tab" aria-selected={active} onClick={onClick} data-testid={testId}
-      className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium -mb-px"
+      className="flex items-center gap-1.5 px-3 sm:px-4 py-2.5 text-sm font-medium -mb-px whitespace-nowrap"
       style={{
         color: active ? '#6366f1' : 'var(--text-muted)',
         borderTop: 'none', borderLeft: 'none', borderRight: 'none',
@@ -52,7 +53,7 @@ function TabButton({ active, label, count, onClick, testId }) {
       }}>
       {label}
       {count > 0 && (
-        <span className="text-xs px-1.5 py-0.5 rounded-full"
+        <span className="hidden sm:inline text-xs px-1.5 py-0.5 rounded-full"
           style={{ background: active ? 'rgba(99,102,241,0.1)' : 'var(--surface-raised)', color: active ? '#6366f1' : 'var(--text-muted)' }}>
           {count}
         </span>
@@ -106,7 +107,7 @@ export default function PoseLibrary() {
   const [searchParams, setSearchParams] = useSearchParams()
   const isMobile = useMediaQuery('(max-width: 767px)')
 
-  const tab = ['archived', 'folders'].includes(searchParams.get('tab')) ? searchParams.get('tab') : 'library'
+  const tab = ['archived', 'folders', 'tags'].includes(searchParams.get('tab')) ? searchParams.get('tab') : 'library'
   const folderFilter = searchParams.get('folder') || null
 
   const [poses, setPoses] = useState([])
@@ -133,6 +134,9 @@ export default function PoseLibrary() {
   const [bulkTagsOpen, setBulkTagsOpen] = useState(false)
   const [bulkTags, setBulkTags] = useState([])
   const [confirmDeletePose, setConfirmDeletePose] = useState(null)
+  const [newGroupOpen, setNewGroupOpen] = useState(false)
+  const [tagSearch, setTagSearch] = useState('')
+  const [tagShow, setTagShow] = useState(null)
 
   const showError = useCallback(err => setToast({ message: err?.message || 'Something went wrong', type: 'error' }), [])
 
@@ -174,6 +178,9 @@ export default function PoseLibrary() {
     setSelectedIds(new Set())
     setOpenId(null)
     setParam('tab', next === 'library' ? null : next)
+    // Tags typed on poses join the list in the database (129); reload so
+    // they show up, with fresh pose counts.
+    if (next === 'tags') load()
   }
 
   // ── Derived lists ──────────────────────────────────────────────────────
@@ -214,7 +221,7 @@ export default function PoseLibrary() {
     return list
   }, [tabPoses, folderFilter, hasTags, hideTags, show, search, sort])
 
-  const { previewUrls, previewFailed } = usePosePreviews(tab === 'folders' ? null : visiblePoses)
+  const { previewUrls, previewFailed } = usePosePreviews(tab === 'folders' || tab === 'tags' ? null : visiblePoses)
 
   const openIndex = visiblePoses.findIndex(p => p.id === openId)
   const openPose = openIndex >= 0 ? visiblePoses[openIndex] : null
@@ -436,24 +443,54 @@ export default function PoseLibrary() {
     return counts
   }, [poses])
 
+  // ── Tag list tab ──
+  const tagCounts = useMemo(() => {
+    const counts = {}
+    poses.forEach(p => p.tags.forEach(t => { counts[t] = (counts[t] || 0) + 1 }))
+    return counts
+  }, [poses])
+  const tagTotal = vocabulary.reduce((n, g) => n + g.tags.length, 0)
+  const tagSubtitle = `${tagTotal} tag${tagTotal === 1 ? '' : 's'} in ${vocabulary.length} group${vocabulary.length === 1 ? '' : 's'}`
+  const tagFilterSections = [{
+    key: 'show', label: 'Show', type: 'select', value: tagShow, onChange: setTagShow, placeholder: 'All tags',
+    options: [
+      { value: 'unused', label: 'Unused tags' },
+      { value: 'manual', label: 'Manual only' },
+      { value: 'no_definition', label: 'No definition' },
+    ],
+  }]
+  function showPosesTagged(tag) {
+    setHideTags([])
+    setShow(null)
+    setSearch('')
+    setHasTags([tag])
+    setSelectedIds(new Set())
+    setSearchParams({}, { replace: true })
+  }
+
   return (
     <div className="space-y-5" data-testid="pose-library">
       <PageHeader
         title="Pose Library"
-        subtitle={loading ? undefined : subtitleParts.join(' · ')}
+        subtitle={loading ? undefined : tab === 'tags' ? tagSubtitle : subtitleParts.join(' · ')}
         search={tab === 'folders'
           ? { value: folderSearch, onChange: setFolderSearch, placeholder: 'Search folders…' }
-          : { value: search, onChange: setSearch, placeholder: 'Search tags or descriptions…' }}
-        filterSections={tab === 'folders' ? undefined : filterSections}
-        onClearAllFilters={clearFilters}
+          : tab === 'tags'
+            ? { value: tagSearch, onChange: setTagSearch, placeholder: 'Search tags or definitions…' }
+            : { value: search, onChange: setSearch, placeholder: 'Search tags or descriptions…' }}
+        filterSections={tab === 'folders' ? undefined : tab === 'tags' ? tagFilterSections : filterSections}
+        onClearAllFilters={tab === 'tags' ? () => { setTagShow(null); setTagSearch('') } : clearFilters}
         primaryAction={{ label: 'Upload poses', icon: Upload, onClick: () => setUploadOpen(true) }}
-        secondaryActions={[{ label: 'New Folder', icon: FolderPlus, onClick: () => setFolderNameDialog({ mode: 'new' }), iconOnly: true }]}
+        secondaryActions={tab === 'tags'
+          ? [{ label: 'New Group', icon: ListPlus, onClick: () => setNewGroupOpen(true), iconOnly: true }]
+          : [{ label: 'New Folder', icon: FolderPlus, onClick: () => setFolderNameDialog({ mode: 'new' }), iconOnly: true }]}
       />
 
       <div className="flex items-center gap-1" role="tablist" style={{ borderBottom: '1px solid var(--border)' }}>
         <TabButton active={tab === 'library'} label="Library" count={activePoses.length} onClick={() => switchTab('library')} testId="pose-tab-library" />
         <TabButton active={tab === 'archived'} label="Archived" count={archivedPoses.length} onClick={() => switchTab('archived')} testId="pose-tab-archived" />
         <TabButton active={tab === 'folders'} label="Folders" count={folders.length} onClick={() => switchTab('folders')} testId="pose-tab-folders" />
+        <TabButton active={tab === 'tags'} label="Tags" count={tagTotal} onClick={() => switchTab('tags')} testId="pose-tab-tags" />
       </div>
 
       {loading && (
@@ -493,8 +530,24 @@ export default function PoseLibrary() {
         )
       )}
 
+      {/* ── Tags tab ── */}
+      {!loading && !loadError && tab === 'tags' && (
+        <PoseTagList
+          vocabulary={vocabulary}
+          onVocabularyChange={setVocabulary}
+          tagCounts={tagCounts}
+          search={tagSearch}
+          show={tagShow}
+          newGroupOpen={newGroupOpen}
+          onNewGroupClose={() => setNewGroupOpen(false)}
+          onPosesChanged={load}
+          onShowPoses={showPosesTagged}
+          onToast={setToast}
+        />
+      )}
+
       {/* ── Library / Archived ── */}
-      {!loading && !loadError && tab !== 'folders' && (
+      {!loading && !loadError && (tab === 'library' || tab === 'archived') && (
         tabPoses.length === 0 ? (
           <div className="text-center py-16 space-y-3">
             {tab === 'archived' ? (
@@ -539,7 +592,7 @@ export default function PoseLibrary() {
         </BottomSheet>
       )}
 
-      {selectionMode && tab !== 'folders' && (
+      {selectionMode && (tab === 'library' || tab === 'archived') && (
         <BulkActionBar
           count={selectedIds.size}
           totalCount={visiblePoses.length}
