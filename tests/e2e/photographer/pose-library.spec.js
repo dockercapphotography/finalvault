@@ -191,4 +191,34 @@ test.describe('on a phone', () => {
     await page.getByRole('button', { name: 'Pose: pw-tap' }).click()
     await expect(page.getByTestId('bottom-sheet').getByTestId('pose-detail')).toBeVisible()
   })
+
+  test.describe('with a touch screen', () => {
+    test.use({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true })
+
+    // A real finger swipe (touch events through Chromium's DevTools
+    // protocol), because the bug only showed with touch: a second
+    // scroll box inside the sheet swallowed the swipe.
+    test('the details sheet scrolls with a finger swipe', async ({ page, context }) => {
+      await seedPoses([{ tags: ['pw-swipe', 'pw-one', 'pw-two', 'pw-three', 'pw-four', 'pw-five', 'pw-six', 'pw-seven', 'pw-eight'] }])
+      await openLibrary(page)
+      await page.getByRole('button', { name: /^Pose: pw-swipe/ }).tap()
+      const sheet = page.getByTestId('bottom-sheet')
+      await expect(sheet.getByTestId('pose-detail')).toBeVisible()
+      await page.waitForTimeout(500) // sheet slide-in
+      const area = sheet.locator(':scope > div').last()
+      const room = await area.evaluate(el => el.scrollHeight - el.clientHeight)
+      expect(room).toBeGreaterThan(0)
+      const cdp = await context.newCDPSession(page)
+      const box = await area.boundingBox()
+      const x = box.x + box.width / 2
+      const from = box.y + box.height - 40
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: from }] })
+      for (let i = 1; i <= 12; i++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: from - i * 25 }] })
+        await page.waitForTimeout(16)
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await expect.poll(() => area.evaluate(el => el.scrollTop), { timeout: 5000 }).toBeGreaterThan(0)
+    })
+  })
 })

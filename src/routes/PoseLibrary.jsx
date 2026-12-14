@@ -673,7 +673,8 @@ export default function PoseLibrary() {
 
       {isMobile && openPose && (
         <BottomSheet open onClose={() => setOpenId(null)} maxHeight="92dvh">
-          <div style={{ overflowY: 'auto', overscrollBehavior: 'contain' }}>{detail}</div>
+          {/* BottomSheet scrolls its own content; no extra scroll box here */}
+          {detail}
         </BottomSheet>
       )}
 
