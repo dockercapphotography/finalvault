@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Upload, FolderPlus, ListPlus, FolderInput, FolderMinus, Tag, Archive, ArchiveRestore, Folder, MoreVertical, Pencil, Trash2 } from 'lucide-react'
+import { Upload, FolderPlus, ListPlus, Sparkles, FolderInput, FolderMinus, Tag, Archive, ArchiveRestore, Folder, MoreVertical, Pencil, Trash2 } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import Button from '../components/ui/Button.jsx'
 import Modal from '../components/ui/Modal.jsx'
@@ -21,6 +21,7 @@ import {
   setPoseTags, updatePose, setPoseArchived, deletePose,
   addTagsToPoses, setPosesArchived,
   createPoseFolder, renamePoseFolder, deletePoseFolder,
+  getAiTaggingAccess, suggestPoseTags,
   addPosesToFolder, removePosesFromFolder,
 } from '../utils/poseApi.js'
 
@@ -137,6 +138,9 @@ export default function PoseLibrary() {
   const [newGroupOpen, setNewGroupOpen] = useState(false)
   const [tagSearch, setTagSearch] = useState('')
   const [tagShow, setTagShow] = useState(null)
+  const [aiAllowed, setAiAllowed] = useState(false)
+  const [suggestingIds, setSuggestingIds] = useState(new Set())
+  const [suggestProgress, setSuggestProgress] = useState(null) // { done, total } for a bulk run
 
   const showError = useCallback(err => setToast({ message: err?.message || 'Something went wrong', type: 'error' }), [])
 
@@ -165,6 +169,15 @@ export default function PoseLibrary() {
       .catch(err => { if (!cancelled) applyLoadError(err) })
     return () => { cancelled = true }
   }, [applyLoaded, applyLoadError])
+
+  // AI tag suggestions: premium plan + the admin switch (sql/128).
+  useEffect(() => {
+    let cancelled = false
+    getAiTaggingAccess()
+      .then(access => { if (!cancelled) setAiAllowed(!!access?.allowed) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [])
 
   function setParam(key, value) {
     setSearchParams(prev => {
@@ -241,6 +254,7 @@ export default function PoseLibrary() {
   else if (filtersActive) subtitleParts.push(`${visiblePoses.length} of ${tabPoses.length} poses`)
   else if (tab === 'archived') subtitleParts.push(`${archivedPoses.length} archived`)
   else subtitleParts.push(`${activePoses.length} pose${activePoses.length === 1 ? '' : 's'}${untaggedCount ? ` · ${untaggedCount} untagged` : ''}`)
+  if (suggestProgress) subtitleParts.push(`Suggesting tags… ${suggestProgress.done} of ${suggestProgress.total}`)
 
   function clearFilters() {
     setHasTags([])
@@ -327,6 +341,51 @@ export default function PoseLibrary() {
     } catch (err) { showError(err); load() }
   }
 
+  // ── AI suggestions ─────────────────────────────────────────────────────
+  // Two at a time. Suggestions are saved on the pose by the worker and
+  // only become tags when accepted. A 403 (not allowed / daily limit) or
+  // 409 (empty tag list) stops the run.
+  async function handleSuggestTags(targets) {
+    const ids = targets.filter(p => !suggestingIds.has(p.id)).map(p => p.id)
+    if (!ids.length) return
+    const bulk = ids.length > 1
+    setSuggestingIds(prev => new Set([...prev, ...ids]))
+    if (bulk) setSuggestProgress({ done: 0, total: ids.length })
+    const queue = [...ids]
+    let done = 0
+    let withSuggestions = 0
+    let failed = 0
+    let stopped = null
+    const finish = id => setSuggestingIds(prev => { const next = new Set(prev); next.delete(id); return next })
+    async function runQueue() {
+      while (queue.length && !stopped) {
+        const id = queue.shift()
+        try {
+          const result = await suggestPoseTags(id)
+          patchPose(id, result)
+          if (result.suggested_tags.length + result.suggested_new_tags.length) withSuggestions++
+        } catch (err) {
+          if (!bulk || err.status === 403 || err.status === 409) stopped = err
+          else failed++
+        } finally {
+          done++
+          finish(id)
+          if (bulk) setSuggestProgress({ done, total: ids.length })
+        }
+      }
+    }
+    await Promise.all([runQueue(), runQueue()])
+    queue.forEach(finish)
+    setSuggestProgress(null)
+    if (stopped) showError(stopped)
+    else if (bulk) {
+      setToast({
+        message: `Suggestions for ${withSuggestions} of ${ids.length} poses${failed ? ` · ${failed} couldn’t be checked` : ''}`,
+        type: failed ? 'error' : 'success',
+      })
+    } else if (!withSuggestions) setToast({ message: 'Nothing new to suggest for this pose', type: 'success' })
+  }
+
   async function handleDeletePose(pose) {
     setBusy(true)
     try {
@@ -403,6 +462,10 @@ export default function PoseLibrary() {
         onClick: () => { handleRemoveFromFolder([...selectedIds], currentFolder.id); setSelectedIds(new Set()) } })
     }
     bulkActions.push({ key: 'tags', label: 'Tags', icon: Tag, onClick: () => setBulkTagsOpen(true) })
+    if (aiAllowed) {
+      bulkActions.push({ key: 'suggest', label: 'Suggest tags', icon: Sparkles,
+        onClick: () => { const targets = selectedList.filter(p => !p.archived_at); setSelectedIds(new Set()); handleSuggestTags(targets) } })
+    }
     bulkActions.push({ key: 'archive', label: 'Archive', icon: Archive, onClick: () => handleArchive([...selectedIds], true) })
   } else if (tab === 'archived') {
     bulkActions.push({ key: 'restore', label: 'Restore', icon: ArchiveRestore, onClick: () => handleArchive([...selectedIds], false) })
@@ -430,6 +493,9 @@ export default function PoseLibrary() {
       onArchive={() => handleArchive([openPose.id], true)}
       onUnarchive={() => handleArchive([openPose.id], false)}
       onDelete={() => setConfirmDeletePose(openPose)}
+      aiAllowed={aiAllowed}
+      suggesting={suggestingIds.has(openPose.id)}
+      onSuggestTags={() => handleSuggestTags([openPose])}
     />
   )
 

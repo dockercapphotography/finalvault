@@ -64,6 +64,7 @@ export default function PoseDetail({
   onChangeTags, onAddToFolder, onRemoveFromFolder, onNewFolder,
   onAcceptSuggested, onDismissSuggested,
   onArchive, onUnarchive, onDelete,
+  aiAllowed = false, suggesting = false, onSuggestTags,
 }) {
   if (!pose) return null
   const inFolders = folders.filter(f => pose.folderIds.includes(f.id))
@@ -138,11 +139,28 @@ export default function PoseDetail({
 
         {/* Tags */}
         <div className="space-y-2">
-          <SectionLabel>Tags</SectionLabel>
+          <div className="flex items-center justify-between gap-2">
+            <SectionLabel>Tags</SectionLabel>
+            {aiAllowed && !pose.archived_at && (
+              <button type="button" onClick={onSuggestTags} disabled={suggesting} data-testid="pose-suggest-tags"
+                className="flex items-center gap-1.5 text-xs font-medium px-2 rounded-md disabled:opacity-70"
+                style={{ minHeight: 28, border: '1px solid #c7d2fe', background: 'var(--surface)', color: '#3730a3', cursor: suggesting ? 'default' : 'pointer' }}>
+                {suggesting ? (
+                  <>
+                    <span className="w-3 h-3 border-2 border-t-transparent rounded-full animate-spin"
+                      style={{ borderColor: '#6366f1', borderTopColor: 'transparent' }} />
+                    Suggesting…
+                  </>
+                ) : (
+                  <><Sparkles size={12} />{hasSuggestions ? 'Suggest again' : 'Suggest tags'}</>
+                )}
+              </button>
+            )}
+          </div>
           <TagInput value={pose.tags} onChange={onChangeTags} allTags={allTags} placeholder="Add a tag…" />
         </div>
 
-        {/* Suggested tags (from the AI, once step 4 is on) */}
+        {/* Suggested tags (from the AI; applied only when accepted) */}
         {hasSuggestions && (
           <div className="rounded-xl p-3 space-y-2.5" style={{ border: '1px solid #c7d2fe', background: 'rgba(99,102,241,0.05)' }}>
             <div className="flex items-center justify-between gap-2">

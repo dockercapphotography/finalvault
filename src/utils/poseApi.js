@@ -204,6 +204,40 @@ export async function uploadPose(file, { folderIds = [], tags = [] } = {}) {
   }
 }
 
+// ── AI tag suggestions (v1.7.0 step 4) ───────────────────────────────────
+// Allowed = premium plan AND the admin switch (sql/128). The worker checks
+// again (and the daily cap) on every call.
+
+export async function getAiTaggingAccess() {
+  const { data, error } = await supabase.rpc('get_my_ai_tagging_access')
+  if (error) throw error
+  return data // { switched_on, premium, allowed }
+}
+
+// Asks the worker for suggestions for one pose. The worker saves them on
+// the pose (suggested_tags, suggested_new_tags, ai_description) and
+// returns them. Errors carry the HTTP status: 403 = not allowed or the
+// daily limit is reached, 409 = the tag list is empty.
+export async function suggestPoseTags(imageId) {
+  const session = await currentSession()
+  const resp = await fetch(`${import.meta.env.VITE_R2_WORKER_URL}/poses/suggest-tags`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ image_id: imageId }),
+  })
+  const data = await resp.json().catch(() => null)
+  if (!resp.ok || !data?.ok) {
+    const err = new Error(data?.error || 'Could not get suggestions. Try again.')
+    err.status = resp.status
+    throw err
+  }
+  return {
+    suggested_tags: data.suggested_tags || [],
+    suggested_new_tags: data.suggested_new_tags || [],
+    ai_description: data.description || null,
+  }
+}
+
 // ── Tag list (v1.7.0 step 3d) ────────────────────────────────────────────
 // Groups and tags are plain rows under owner-only policies. Renames and
 // deletes that touch poses go through rename_pose_tag / delete_pose_tag
