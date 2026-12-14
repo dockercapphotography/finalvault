@@ -114,6 +114,47 @@ test.describe('Admin — AI tagging switch', () => {
   })
 })
 
+test.describe('Admin — AI usage', () => {
+  // The numbers are faked so the cost maths can be checked exactly:
+  // only neurons over 10,000 on a UTC day are billed, at $0.011 per 1,000.
+  test('shows usage and works out the bill per UTC day', async ({ page }) => {
+    await page.route('**/rest/v1/rpc/admin_ai_usage', route => route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({
+        totals: { calls: 3, failed: 1, tokens_in: 3000, tokens_out: 300, neurons: 12030, estimated_calls: 0 },
+        by_day: [
+          { day: '2026-12-11', calls: 2, failed: 0, tokens_in: 2000, tokens_out: 200, neurons: 12015 },
+          { day: '2026-12-10', calls: 1, failed: 1, tokens_in: 1000, tokens_out: 100, neurons: 15 },
+        ],
+        by_photographer: [{
+          photographer_id: '00000000-0000-0000-0000-0000000000aa', display_name: 'PW Heavy User',
+          calls: 3, failed: 1, tokens_in: 3000, tokens_out: 300, neurons: 12030, last_used: '2026-12-11T12:00:00Z',
+        }],
+      }),
+    }))
+    await goToAdmin(page)
+    await page.getByRole('button', { name: 'AI Usage' }).click()
+    const usage = page.getByTestId('admin-ai-usage')
+    await expect(usage.getByTestId('admin-ai-stat-calls')).toContainText('1 failed')
+    // (12,015 - 10,000) neurons × $0.000011 = $0.022
+    await expect(usage.getByTestId('admin-ai-stat-billed')).toContainText('$0.02')
+    await expect(usage.getByTestId('admin-ai-stat-billed')).toContainText('1 day over the free allowance')
+    // 12,030 × $0.000011 = $0.13
+    await expect(usage.getByTestId('admin-ai-stat-list')).toContainText('$0.13')
+    await expect(usage.getByTestId('admin-ai-day')).toHaveCount(2)
+    await expect(usage.getByTestId('admin-ai-day').first()).toContainText('Over free allowance')
+    await expect(usage.getByTestId('admin-ai-day').last()).not.toContainText('Over free allowance')
+    await expect(usage.getByTestId('admin-ai-photographer')).toContainText('PW Heavy User')
+  })
+
+  test('real usage loads for an admin', async ({ page }) => {
+    await goToAdmin(page)
+    await page.getByRole('button', { name: 'AI Usage' }).click()
+    await page.getByTestId('admin-ai-period').selectOption('all')
+    await expect(page.getByTestId('admin-ai-stat-calls')).toBeVisible({ timeout: 10000 })
+  })
+})
+
 test.describe('Admin — Tier Management', () => {
   test('admin page is accessible to admin users', async ({ page }) => {
     await goToAdmin(page)

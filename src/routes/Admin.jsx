@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Users, Database, Shield, ChevronDown, Check, X, Plus, Pencil } from 'lucide-react'
+import { Users, Database, Shield, ChevronDown, Check, X, Plus, Pencil, Sparkles } from 'lucide-react'
 import { supabase } from '../supabaseClient.js'
 import Badge from '../components/ui/Badge.jsx'
 import Toast from '../components/ui/Toast.jsx'
 import PaginationFooter from '../components/ui/PaginationFooter.jsx'
+import AdminAiUsage from '../components/admin/AdminAiUsage.jsx'
 import { usePagination } from '../hooks/usePagination.js'
 import { formatDate } from '../utils/formatters.js'
 
@@ -124,6 +125,7 @@ function TierModal({ tier, onSave, onClose }) {
 const TABS = [
   { id: 'users', label: 'Users', icon: Users },
   { id: 'tiers', label: 'Storage Tiers', icon: Database },
+  { id: 'ai', label: 'AI Usage', icon: Sparkles },
 ]
 
 export default function Admin() {
@@ -482,6 +484,9 @@ export default function Admin() {
           </div>
         </div>
       )}
+
+      {/* AI usage tab (v1.7.0) */}
+      {tab === 'ai' && <AdminAiUsage />}
 
       {tierModal !== null && (
         <TierModal tier={tierModal} onSave={handleSaveTier} onClose={() => setTierModal(null)} />

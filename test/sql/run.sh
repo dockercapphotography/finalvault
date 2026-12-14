@@ -52,8 +52,9 @@ fresh_db fvtest_l && run_check fvtest_l 297_ai_premium_tests.sql
 fresh_db fvtest_m && run_check fvtest_m 298_pose_tag_list_tests.sql
 fresh_db fvtest_n && run_check fvtest_n 299_pose_name_tests.sql
 fresh_db fvtest_o && run_check fvtest_o 300_pose_description_tests.sql
+fresh_db fvtest_p && run_check fvtest_p 301_admin_ai_usage_tests.sql
 
-for db in fvtest_a fvtest_b fvtest_c fvtest_d fvtest_e fvtest_f fvtest_g fvtest_h fvtest_i fvtest_j fvtest_k fvtest_l fvtest_m fvtest_n fvtest_o; do dropdb --if-exists "$db" >/dev/null 2>&1; done
+for db in fvtest_a fvtest_b fvtest_c fvtest_d fvtest_e fvtest_f fvtest_g fvtest_h fvtest_i fvtest_j fvtest_k fvtest_l fvtest_m fvtest_n fvtest_o fvtest_p; do dropdb --if-exists "$db" >/dev/null 2>&1; done
 
 if [ "$failures" -gt 0 ]; then echo "$failures test file(s) failed"; exit 1; fi
 echo "All database checks passed"
