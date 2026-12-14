@@ -310,12 +310,26 @@ export default function PoseLibrary() {
     catch (err) { patchPose(pose.id, before); showError(err) }
   }
 
-  // tag = one suggestion to dismiss; null = dismiss them all, name included.
+  // Everything in the Suggestions box at once: tags, name and description.
+  async function handleAcceptAll(pose) {
+    const toAdd = [...(pose.suggested_tags || []), ...(pose.suggested_new_tags || [])]
+    await savePoseFields(pose, {
+      tags: [...pose.tags, ...toAdd.filter(t => !pose.tags.includes(t))],
+      suggested_tags: [],
+      suggested_new_tags: [],
+      ...(toAdd.length ? { tagged_at: new Date().toISOString() } : {}),
+      ...(pose.suggested_title ? { title: pose.suggested_title, suggested_title: null } : {}),
+      ...(pose.suggested_description ? { ai_description: pose.suggested_description, suggested_description: null } : {}),
+    })
+  }
+
+  // tag = one suggestion to dismiss; null = dismiss them all, name and
+  // description included.
   async function handleDismissSuggested(pose, tag) {
     const fields = {
       suggested_tags: tag ? (pose.suggested_tags || []).filter(t => t !== tag) : [],
       suggested_new_tags: tag ? (pose.suggested_new_tags || []).filter(t => t !== tag) : [],
-      ...(tag ? {} : { suggested_title: null }),
+      ...(tag ? {} : { suggested_title: null, suggested_description: null }),
     }
     await savePoseFields(pose, fields)
   }
@@ -513,6 +527,9 @@ export default function PoseLibrary() {
       onEditDescription={() => setDescriptionDraft({ pose: openPose, value: openPose.ai_description || '' })}
       onAcceptTitle={() => savePoseFields(openPose, { title: openPose.suggested_title, suggested_title: null })}
       onDismissTitle={() => savePoseFields(openPose, { suggested_title: null })}
+      onAcceptDescription={() => savePoseFields(openPose, { ai_description: openPose.suggested_description, suggested_description: null })}
+      onDismissDescription={() => savePoseFields(openPose, { suggested_description: null })}
+      onAcceptAll={() => handleAcceptAll(openPose)}
     />
   )
 
@@ -719,7 +736,7 @@ export default function PoseLibrary() {
             <Input type="textarea" value={descriptionDraft.value}
               onChange={v => setDescriptionDraft(d => ({ ...d, value: v }))}
               placeholder="What’s happening in this pose"
-              hint="Searchable. Suggest tags won’t replace it; clear it to get a new one from the AI." />
+              hint="Searchable. AI descriptions show under Suggestions; they only land here when you use one." />
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setDescriptionDraft(null)}>Cancel</Button>
               <Button onClick={() => {

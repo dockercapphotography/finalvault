@@ -6,10 +6,9 @@ import { POSE_TAG_MODEL, buildPosePrompt, extractReply, cleanSuggestions } from 
  * POST /poses/suggest-tags   { "image_id": "<pose_library_images id>" }
  * Photographer (JWT). Asks Gemma 4 on Workers AI for tag suggestions for
  * one Pose Library image and stores them on the image as suggestions
- * (suggested_tags, suggested_new_tags, suggested_title). Nothing is applied
- * to the image's real tags or name -- the photographer accepts suggestions
- * in the app. The description (ai_description) is filled in only when the
- * image has none, so one the photographer wrote or edited is kept.
+ * (suggested_tags, suggested_new_tags, suggested_title,
+ * suggested_description). Nothing is applied to the image's real tags,
+ * name or description -- the photographer accepts suggestions in the app.
  *
  * Only runs when an admin has turned on the 'ai_tag_suggestions' feature for
  * the account and the account is under its daily cap (ai_request_allowed);
@@ -38,7 +37,7 @@ export async function handleSuggestPoseTags(request, env, corsHeaders) {
 
   // The image must be the caller's own.
   const img = await rest(env,
-    `pose_library_images?id=eq.${imageId}&photographer_id=eq.${auth.userId}&select=id,r2_key,tags,title,ai_description`)
+    `pose_library_images?id=eq.${imageId}&photographer_id=eq.${auth.userId}&select=id,r2_key,tags`)
   if (!img.ok) return json({ ok: false, error: 'Could not load the image' }, 502, corsHeaders)
   const image = img.data?.[0]
   if (!image) return json({ ok: false, error: 'Image not found' }, 404, corsHeaders)
@@ -88,9 +87,10 @@ export async function handleSuggestPoseTags(request, env, corsHeaders) {
   if (!reply) return json({ ok: false, error: 'The AI reply could not be read. Try again.' }, 502, corsHeaders)
   const { tags, newTags, description, name } = cleanSuggestions(reply, groups, image.tags || [])
 
-  const keepDescription = !!(image.ai_description || '').trim()
-  const update = { suggested_tags: tags, suggested_new_tags: newTags, suggested_title: name || null }
-  if (!keepDescription) update.ai_description = description || null
+  const update = {
+    suggested_tags: tags, suggested_new_tags: newTags,
+    suggested_title: name || null, suggested_description: description || null,
+  }
   const saved = await rest(env, `pose_library_images?id=eq.${image.id}&photographer_id=eq.${auth.userId}`, {
     method: 'PATCH',
     prefer: 'return=minimal',
@@ -100,8 +100,7 @@ export async function handleSuggestPoseTags(request, env, corsHeaders) {
 
   return json({
     ok: true, image_id: image.id, suggested_tags: tags, suggested_new_tags: newTags, description,
-    suggested_title: name || null,
-    ai_description: keepDescription ? image.ai_description : (description || null),
+    suggested_title: name || null, suggested_description: description || null,
   }, 200, corsHeaders)
 }
 

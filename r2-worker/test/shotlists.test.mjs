@@ -219,15 +219,16 @@ test('suggest-tags: asks Gemma with thinking off, cleans and saves suggestions, 
   assert.equal(body.suggested_title, 'Couple Close-Up')
   assert.equal(patch.body.suggested_title, 'Couple Close-Up')
   assert.equal('title' in patch.body, false)
-  assert.equal(patch.body.ai_description, 'A couple poses.')
-  assert.equal(body.ai_description, 'A couple poses.')
+  assert.equal(patch.body.suggested_description, 'A couple poses.')
+  assert.equal(body.suggested_description, 'A couple poses.')
+  assert.equal('ai_description' in patch.body, false)
   assert.match(sent.input.messages[0].content[1].text, /"name"/)
   const log = calls.find(c => c.url.includes('ai_usage_log')).body
   assert.equal(log.tokens_in, 1161); assert.equal(log.ok, true)
   assert.equal(calls.find(c => c.url.endsWith('/rpc/ai_request_allowed')).body.p_daily_cap, 50)
 })
 
-test('suggest-tags: a description the photographer already has is kept', async () => {
+test('suggest-tags: the description is only suggested, never written', async () => {
   rpcAnswers.ai_request_allowed = { data: true }
   seedVocabulary({ ai_description: 'My own words.' })
   await bucket.put(`photographers/${PID}/poses/library/1.webp`, WEBP, { httpMetadata: { contentType: 'image/webp' } })
@@ -237,7 +238,7 @@ test('suggest-tags: a description the photographer already has is kept', async (
   assert.equal(res.status, 200, JSON.stringify(body))
   const patch = calls.find(c => c.method === 'PATCH')
   assert.equal('ai_description' in patch.body, false)
-  assert.equal(body.ai_description, 'My own words.')
+  assert.equal(patch.body.suggested_description, 'A couple poses.')
   assert.equal(patch.body.suggested_title, 'Close Hug')
 })
 

@@ -66,6 +66,7 @@ export default function PoseDetail({
   onArchive, onUnarchive, onDelete,
   aiAllowed = false, suggesting = false, onSuggestTags,
   onRename, onEditDescription, onAcceptTitle, onDismissTitle,
+  onAcceptDescription, onDismissDescription, onAcceptAll,
 }) {
   if (!pose) return null
   const inFolders = folders.filter(f => pose.folderIds.includes(f.id))
@@ -74,7 +75,8 @@ export default function PoseDetail({
   const suggestedNew = (pose.suggested_new_tags || []).filter(t => !pose.tags.includes(t))
   const titleIdea = pose.suggested_title && pose.suggested_title !== pose.title ? pose.suggested_title : null
   const hasTagSuggestions = suggested.length + suggestedNew.length > 0
-  const hasSuggestions = hasTagSuggestions || !!titleIdea
+  const descIdea = pose.suggested_description && pose.suggested_description !== pose.ai_description ? pose.suggested_description : null
+  const hasSuggestions = hasTagSuggestions || !!titleIdea || !!descIdea
   const added = new Date(pose.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 
   return (
@@ -185,12 +187,10 @@ export default function PoseDetail({
                   className="text-xs px-2 rounded-md" style={{ minHeight: 28, border: '1px solid #c7d2fe', background: 'var(--surface)', color: '#3730a3', cursor: 'pointer' }}>
                   Dismiss
                 </button>
-                {hasTagSuggestions && (
-                  <button type="button" onClick={() => onAcceptSuggested([...suggested, ...suggestedNew])}
-                    className="text-xs px-2 rounded-md font-medium" style={{ minHeight: 28, border: 'none', background: '#6366f1', color: '#fff', cursor: 'pointer' }}>
-                    Add all tags
-                  </button>
-                )}
+                <button type="button" onClick={onAcceptAll}
+                  className="text-xs px-2 rounded-md font-medium" style={{ minHeight: 28, border: 'none', background: '#6366f1', color: '#fff', cursor: 'pointer' }}>
+                  Add all suggestions
+                </button>
               </div>
             </div>
             {titleIdea && (
@@ -208,6 +208,23 @@ export default function PoseDetail({
                     <X size={11} />
                   </button>
                 </span>
+              </div>
+            )}
+            {descIdea && (
+              <div className="space-y-1" data-testid="pose-description-idea">
+                <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>Description:</span>
+                <div className="flex items-start gap-0.5 rounded-lg"
+                  style={{ padding: '4px 2px 4px 10px', border: '1px dashed #818cf8', background: 'var(--surface)' }}>
+                  <p className="flex-1 text-xs" style={{ color: '#3730a3', margin: '3px 0', lineHeight: 1.5 }}>{descIdea}</p>
+                  <button type="button" onClick={onAcceptDescription} aria-label="Use description"
+                    style={{ width: 24, height: 24, background: 'none', border: 'none', cursor: 'pointer', color: '#4338ca', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <Check size={12} />
+                  </button>
+                  <button type="button" onClick={onDismissDescription} aria-label="Dismiss description"
+                    style={{ width: 24, height: 24, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <X size={11} />
+                  </button>
+                </div>
               </div>
             )}
             {suggested.length > 0 && (
