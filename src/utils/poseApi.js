@@ -95,6 +95,54 @@ export async function deletePose(pose) {
   catch (err) { console.warn('Pose file delete failed:', err) }
 }
 
+// ── Rotate ───────────────────────────────────────────────────────────────
+// Re-saves the pose image turned by quarterTurns × 90° clockwise: draws the
+// current image (imageUrl, the preview already on screen) rotated, uploads
+// it as a new file, points the pose at it, then deletes the old file. The
+// worker adds the new file's size to storage on upload and takes the old
+// one's off on delete. A new key, because previews are cached by key.
+export async function rotatePose(pose, quarterTurns, imageUrl) {
+  const turns = ((quarterTurns % 4) + 4) % 4
+  if (!turns) return null
+  const session = await currentSession()
+
+  let blob, width, height
+  try {
+    const source = await (await fetch(imageUrl)).blob()
+    const bitmap = await createImageBitmap(source)
+    const sideways = turns % 2 === 1
+    width = sideways ? bitmap.height : bitmap.width
+    height = sideways ? bitmap.width : bitmap.height
+    const canvas = new OffscreenCanvas(width, height)
+    const ctx = canvas.getContext('2d')
+    ctx.translate(width / 2, height / 2)
+    ctx.rotate(turns * Math.PI / 2)
+    ctx.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2)
+    bitmap.close()
+    blob = await canvas.convertToBlob({ type: 'image/webp', quality: POSE_QUALITY })
+    // A browser that can't write WebP hands back PNG; the worker takes JPEG.
+    if (blob.type !== 'image/webp') blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.9 })
+  } catch {
+    throw new Error('Couldn’t rotate this image. Try again.')
+  }
+  if (blob.size > POSE_MAX_BYTES) throw new Error('The rotated image is over 5 MB.')
+
+  const ext = blob.type === 'image/webp' ? 'webp' : 'jpg'
+  const fileId = crypto.randomUUID()
+  const key = `photographers/${session.user.id}/poses/library/${fileId}.${ext}`
+  await uploadToR2({ file: new File([blob], `${fileId}.${ext}`, { type: blob.type }), key, token: session.access_token })
+
+  const fields = { r2_key: key, file_size: blob.size, width, height }
+  const { error } = await supabase.from('pose_library_images').update(fields).eq('id', pose.id)
+  if (error) {
+    try { await deleteFromR2({ key, token: session.access_token }) } catch { /* best effort */ }
+    throw new Error('Couldn’t save the rotated image. Please try again.')
+  }
+  try { await deleteFromR2({ key: pose.r2_key, token: session.access_token }) }
+  catch (err) { console.warn('Old pose file delete failed:', err) }
+  return fields
+}
+
 // ── Many poses at once ───────────────────────────────────────────────────
 
 export async function addTagsToPoses(poses, tagsToAdd) {

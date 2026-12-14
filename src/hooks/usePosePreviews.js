@@ -1,15 +1,15 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../supabaseClient.js'
 import { fetchPreviewObjectUrl } from '../utils/r2.js'
 
 // Preview object URLs for Pose Library images, fetched through the worker
-// with the photographer's login. A pose's file never changes after upload
-// (editing tags only changes the row), so the key alone is the cache key --
-// unlike gallery previews, which use updated_at because they can be
-// re-watermarked. Failures are reported so the card can stop spinning.
+// with the photographer's login. Cached by the file's key, not the pose:
+// a file never changes once stored, but rotating a pose saves a new file
+// under a new key, and the new picture must replace the old one on screen.
+// Failures are reported so the card can stop spinning.
 export function usePosePreviews(poses) {
-  const [urls, setUrls] = useState({})
-  const [failed, setFailed] = useState({})
+  const [urls, setUrls] = useState({})     // r2_key -> object URL
+  const [failed, setFailed] = useState({}) // r2_key -> true
 
   useEffect(() => {
     if (!poses?.length) return
@@ -18,12 +18,13 @@ export function usePosePreviews(poses) {
       const { data: { session } } = await supabase.auth.getSession()
       const token = session?.access_token
       await Promise.all(poses.map(async pose => {
-        if (urls[pose.id] || failed[pose.id]) return
+        const key = pose.r2_key
+        if (urls[key] || failed[key]) return
         try {
-          const url = await fetchPreviewObjectUrl({ key: pose.r2_key, token, cacheBust: 'pose' })
-          if (!cancelled) setUrls(prev => ({ ...prev, [pose.id]: url }))
+          const url = await fetchPreviewObjectUrl({ key, token, cacheBust: 'pose' })
+          if (!cancelled) setUrls(prev => ({ ...prev, [key]: url }))
         } catch {
-          if (!cancelled) setFailed(prev => ({ ...prev, [pose.id]: true }))
+          if (!cancelled) setFailed(prev => ({ ...prev, [key]: true }))
         }
       }))
     })()
@@ -32,5 +33,17 @@ export function usePosePreviews(poses) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [poses])
 
-  return { previewUrls: urls, previewFailed: failed }
+  // Looked up by pose id, as the page and cards expect.
+  const previewUrls = useMemo(() => {
+    const byId = {}
+    for (const p of poses || []) if (urls[p.r2_key]) byId[p.id] = urls[p.r2_key]
+    return byId
+  }, [poses, urls])
+  const previewFailed = useMemo(() => {
+    const byId = {}
+    for (const p of poses || []) if (failed[p.r2_key]) byId[p.id] = true
+    return byId
+  }, [poses, failed])
+
+  return { previewUrls, previewFailed }
 }

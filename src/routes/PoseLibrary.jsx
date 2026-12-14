@@ -23,7 +23,7 @@ import {
   setPoseTags, updatePose, setPoseArchived, deletePose,
   addTagsToPoses, setPosesArchived,
   createPoseFolder, renamePoseFolder, deletePoseFolder,
-  getAiTaggingAccess, suggestPoseTags,
+  getAiTaggingAccess, suggestPoseTags, rotatePose,
   addPosesToFolder, removePosesFromFolder,
 } from '../utils/poseApi.js'
 
@@ -129,6 +129,7 @@ export default function PoseLibrary() {
   const [suggestProgress, setSuggestProgress] = useState(null) // { done, total } for a bulk run
   const [renamingPose, setRenamingPose] = useState(null)
   const [descriptionDraft, setDescriptionDraft] = useState(null) // { pose, value }
+  const [rotation, setRotation] = useState({ poseId: null, turns: 0, saving: false })
 
   const showError = useCallback(err => setToast({ message: err?.message || 'Something went wrong', type: 'error' }), [])
 
@@ -398,6 +399,30 @@ export default function PoseLibrary() {
     } else if (!withSuggestions) setToast({ message: 'Nothing new to suggest for this pose', type: 'success' })
   }
 
+  // ── Rotate ───────────────────────────────────────────────────────────
+  // Turns are shown at once and only saved on "Save rotation".
+  function handleRotate(pose, delta) {
+    setRotation(r => ({
+      poseId: pose.id, saving: false,
+      turns: (((r.poseId === pose.id ? r.turns : 0) + delta) % 4 + 4) % 4,
+    }))
+  }
+
+  async function handleSaveRotation(pose) {
+    const turns = rotation.poseId === pose.id ? rotation.turns : 0
+    if (!turns) return
+    setRotation(r => ({ ...r, saving: true }))
+    try {
+      const fields = await rotatePose(pose, turns, previewUrls[pose.id])
+      patchPose(pose.id, fields)
+      setRotation({ poseId: null, turns: 0, saving: false })
+      setToast({ message: 'Image rotated', type: 'success' })
+    } catch (err) {
+      setRotation(r => ({ ...r, saving: false }))
+      showError(err)
+    }
+  }
+
   async function handleDeletePose(pose) {
     setBusy(true)
     try {
@@ -515,6 +540,11 @@ export default function PoseLibrary() {
       onAcceptDescription={() => savePoseFields(openPose, { ai_description: openPose.suggested_description, suggested_description: null })}
       onDismissDescription={() => savePoseFields(openPose, { suggested_description: null })}
       onAcceptAll={() => handleAcceptAll(openPose)}
+      rotationTurns={rotation.poseId === openPose.id ? rotation.turns : 0}
+      rotationSaving={rotation.poseId === openPose.id && rotation.saving}
+      onRotate={delta => handleRotate(openPose, delta)}
+      onSaveRotation={() => handleSaveRotation(openPose)}
+      onCancelRotation={() => setRotation({ poseId: null, turns: 0, saving: false })}
     />
   )
 

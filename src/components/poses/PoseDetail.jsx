@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { X, Check, Folder, FolderPlus, Archive, ArchiveRestore, Trash2, ChevronLeft, ChevronRight, Sparkles, ImageOff, Pencil } from 'lucide-react'
+import { X, Check, Folder, FolderPlus, Archive, ArchiveRestore, Trash2, ChevronLeft, ChevronRight, Sparkles, ImageOff, Pencil, RotateCcw, RotateCw } from 'lucide-react'
 import TagInput from '../ui/TagInput.jsx'
 
 // Everything about one pose: its folders, its tags, any suggested tags
@@ -67,6 +67,7 @@ export default function PoseDetail({
   aiAllowed = false, suggesting = false, onSuggestTags,
   onRename, onEditDescription, onAcceptTitle, onDismissTitle,
   onAcceptDescription, onDismissDescription, onAcceptAll,
+  rotationTurns = 0, rotationSaving = false, onRotate, onSaveRotation, onCancelRotation,
 }) {
   if (!pose) return null
   const inFolders = folders.filter(f => pose.folderIds.includes(f.id))
@@ -101,16 +102,60 @@ export default function PoseDetail({
         </button>
       </div>
 
-      <div className="flex items-center justify-center" style={{ background: 'var(--surface-raised)', height: 300 }}>
+      <div className="relative flex items-center justify-center overflow-hidden" style={{ background: 'var(--surface-raised)', height: 300 }}>
         {previewUrl ? (
-          <img src={previewUrl} alt="" style={{ maxWidth: '100%', maxHeight: 300, objectFit: 'contain' }} />
+          <img src={previewUrl} alt="" data-testid="pose-detail-image"
+            style={{
+              maxWidth: '100%', maxHeight: 300, objectFit: 'contain',
+              // Turned on screen until saved; scaled when sideways so it still fits.
+              transform: rotationTurns
+                ? `rotate(${rotationTurns * 90}deg) scale(${rotationTurns % 2 && pose.width && pose.height ? Math.min(pose.width, pose.height) / Math.max(pose.width, pose.height) : 1})`
+                : undefined,
+              transition: 'transform 0.2s ease',
+            }} />
         ) : previewFailed ? (
           <ImageOff size={24} style={{ color: 'var(--text-muted)' }} />
         ) : (
           <div className="w-5 h-5 border-2 border-t-transparent rounded-full animate-spin"
             style={{ borderColor: 'var(--border-strong)', borderTopColor: 'transparent' }} />
         )}
+        {previewUrl && onRotate && !rotationSaving && (
+          <div className="absolute flex gap-1.5" style={{ right: 10, bottom: 10 }}>
+            <button type="button" onClick={() => onRotate(-1)} aria-label="Rotate left"
+              className="flex items-center justify-center"
+              style={{ width: 36, height: 36, borderRadius: 999, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', cursor: 'pointer', boxShadow: '0 1px 3px rgba(0,0,0,0.15)' }}>
+              <RotateCcw size={15} />
+            </button>
+            <button type="button" onClick={() => onRotate(1)} aria-label="Rotate right"
+              className="flex items-center justify-center"
+              style={{ width: 36, height: 36, borderRadius: 999, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', cursor: 'pointer', boxShadow: '0 1px 3px rgba(0,0,0,0.15)' }}>
+              <RotateCw size={15} />
+            </button>
+          </div>
+        )}
       </div>
+
+      {/* Rotation not saved yet */}
+      {rotationTurns !== 0 && (
+        <div className="flex items-center justify-between gap-2 px-4 py-2" data-testid="pose-rotate-bar"
+          style={{ background: 'rgba(99,102,241,0.06)', borderBottom: '1px solid #c7d2fe' }}>
+          <span className="text-xs" style={{ color: '#3730a3' }}>
+            {rotationSaving ? 'Saving the rotated image…' : `Turned ${rotationTurns === 3 ? '90° left' : rotationTurns === 1 ? '90° right' : '180°'}`}
+          </span>
+          {!rotationSaving && (
+            <div className="flex gap-1.5">
+              <button type="button" onClick={onCancelRotation} className="text-xs px-2 rounded-md"
+                style={{ minHeight: 28, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', cursor: 'pointer' }}>
+                Cancel
+              </button>
+              <button type="button" onClick={onSaveRotation} className="text-xs px-2 rounded-md font-medium"
+                style={{ minHeight: 28, border: 'none', background: '#6366f1', color: '#fff', cursor: 'pointer' }}>
+                Save rotation
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="p-4 space-y-5">
         <div className="flex items-start gap-2">
