@@ -69,3 +69,46 @@ export async function addShotListComment(viewerId, itemId, body) {
   if (error) throw error
   return data
 }
+
+// A visitor's own reference photo (v1.7.0 step 6c). The photo is shrunk in
+// the browser first (same settings as Pose Library uploads: WebP, long edge
+// 1200 px), then sent to the r2-worker's /shot-list-upload with the list's
+// token and the visitor's viewer id. The worker stores it and records it
+// through record_shot_list_upload, which checks the list is open, uploads are
+// on, the person is under their limit, and marks it pending when the
+// photographer approves uploads first. Returns { id, status }.
+export async function uploadShotListReference(token, viewerId, file) {
+  const { compressForUpload } = await import('./imageProcessor.js')
+  let blob
+  try {
+    blob = await compressForUpload(file, 1200, 0.85)
+  } catch {
+    throw new Error(`Couldn’t read ${file.name}. Try a JPEG or PNG photo.`)
+  }
+  if (blob.size > 5 * 1024 * 1024) throw new Error(`${file.name} is too large, even after shrinking it.`)
+  let width = null, height = null
+  try {
+    const bmp = await createImageBitmap(blob)
+    width = bmp.width; height = bmp.height
+    bmp.close()
+  } catch { /* size is optional */ }
+
+  const form = new FormData()
+  form.append('file', blob, 'reference.webp')
+  form.append('token', token)
+  form.append('viewer_id', viewerId)
+  if (width) form.append('width', String(width))
+  if (height) form.append('height', String(height))
+  const res = await fetch(`${WORKER_URL}/shot-list-upload`, { method: 'POST', body: form })
+  let body = null
+  try { body = await res.json() } catch { /* not JSON */ }
+  if (!res.ok || !body?.ok) {
+    const msg = body?.error || ''
+    if (res.status === 429) throw new Error('Too many uploads at once. Wait a minute and try again.')
+    if (/limit/i.test(msg)) throw new Error('You’ve reached your upload limit for this shot list.')
+    if (/locked/i.test(msg)) throw new Error('This shot list was just locked, so uploads are closed.')
+    if (/turned off/i.test(msg)) throw new Error('Uploads have been turned off for this shot list.')
+    throw new Error(msg || 'Couldn’t add that photo. Please try again.')
+  }
+  return body.item
+}

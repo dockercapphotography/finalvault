@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { Heart, Lock, X, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, ImageOff, MessageCircle } from 'lucide-react'
+import { Heart, Lock, X, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, ImageOff, MessageCircle, ImagePlus, Clock } from 'lucide-react'
 import { useBookingBranding } from '../utils/bookingBranding.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useScrollLock } from '../hooks/useScrollLock.js'
@@ -12,7 +12,7 @@ import BookingCover from '../components/booking/BookingCover.jsx'
 import { LoadingScreen, ErrorScreen } from './SubmitForm.jsx'
 import {
   getShotListByToken, joinShotList, toggleShotListFavorite, shotListImageUrl,
-  getStoredShotListViewer, forgetShotListViewer, addShotListComment,
+  getStoredShotListViewer, forgetShotListViewer, addShotListComment, uploadShotListReference,
 } from '../utils/shotListPublicApi.js'
 
 // Client shot list page, /poses/:token (v1.7.0 step 6a).
@@ -23,7 +23,9 @@ import {
 // poses in their sections, and can favorite poses (everyone on the list
 // sees who favorited what) and comment, on a pose (in its larger view) or
 // on the whole list (at the bottom). A locked list can still be viewed and
-// read. The visitor's own uploads come in a later step.
+// read. Visitors can also add their own reference photos (step 6c), shown in
+// "Shared by the group"; with approval on, each person sees their own
+// pending ones marked "Waiting for approval" until the photographer decides.
 
 const TOP_SCRIM = 'linear-gradient(180deg, rgba(20,17,13,0.6) 0%, rgba(20,17,13,0) 100%)'
 const NAME_MAX = 80
@@ -45,6 +47,12 @@ function formatDate(value) {
 function withoutOne(names, name) {
   const i = names.lastIndexOf(name)
   return i < 0 ? names : [...names.slice(0, i), ...names.slice(i + 1)]
+}
+
+// Library poses have a name; a client's upload is named after who shared it.
+function itemName(item) {
+  if (item.source === 'client') return `Shared by ${item.uploaded_by || 'a guest'}`
+  return item.title?.trim() || 'Pose'
 }
 
 function namesLine(names) {
@@ -231,10 +239,10 @@ function FavoriteButton({ item, canFavorite, onToggle, large }) {
 
 function PoseTile({ item, src, canFavorite, showFavorites, commentCount, onOpen, onToggle }) {
   const [failed, setFailed] = useState(false)
-  const name = item.title?.trim() || 'Pose'
+  const name = itemName(item)
   return (
     <div data-testid="client-pose" data-item-id={item.id}
-      style={{ background: 'var(--bk-surface)', border: '1px solid var(--bk-border)', borderRadius: 14, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+      style={{ position: 'relative', background: 'var(--bk-surface)', border: '1px solid var(--bk-border)', borderRadius: 14, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
       <button type="button" onClick={() => onOpen(item)} aria-label={`Open ${name}`}
         style={{ display: 'block', padding: 0, border: 'none', background: 'var(--bk-bg-subtle)', cursor: 'zoom-in', aspectRatio: '4 / 5', width: '100%' }}>
         {failed ? (
@@ -244,6 +252,11 @@ function PoseTile({ item, src, canFavorite, showFavorites, commentCount, onOpen,
             style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
         )}
       </button>
+      {item.status === 'pending' && (
+        <span data-testid="client-pose-pending" style={{ position: 'absolute', top: 8, left: 8, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 8px', borderRadius: 999, background: 'rgba(17,24,39,0.75)', color: '#fff', fontSize: 11, fontWeight: 600 }}>
+          <Clock size={11} />Waiting for approval
+        </span>
+      )}
       <div style={{ padding: '10px 12px 12px', display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
           <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--bk-ink)', margin: 0, lineHeight: 1.35 }}>{name}</p>
@@ -305,7 +318,10 @@ function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, 
   const many = items.length > 1
   const swipe = useSwipe({ onLeft: () => onMove(1), onRight: () => onMove(-1), enabled: many && !sheetOpen })
   if (!item) return null
-  const name = item.title?.trim() || 'Pose'
+  const name = itemName(item)
+  // A pending upload can't be favorited yet (toggle_shot_list_favorite only
+  // takes approved poses).
+  const showFav = showFavorites && item.status === 'approved'
   const itemComments = comments ? (comments.byItem[item.id] || []) : []
   const showThread = !!comments && (comments.canComment || itemComments.length > 0)
   const navBtn = { ...iconBtn, width: 44, height: 44, position: 'absolute', top: '50%', transform: 'translateY(-50%)' }
@@ -319,7 +335,7 @@ function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, 
     <>
       {item.note && <p style={{ fontSize: 14, margin: 0, opacity: 0.9, lineHeight: 1.5 }}>{item.note}</p>}
       {item.tags.length > 0 && <p style={{ fontSize: 12, margin: 0, opacity: 0.65 }}>{item.tags.join(' · ')}</p>}
-      {showFavorites && item.favorited_by.length > 0 && (
+      {showFav && item.favorited_by.length > 0 && (
         <p data-testid="client-pose-lightbox-favorited-by" style={{ fontSize: 12, margin: 0, opacity: 0.75, display: 'flex', alignItems: 'center', gap: 5 }}>
           <Heart size={12} fill="#fda4af" style={{ color: '#fda4af' }} />Favorited by {namesLine(item.favorited_by)}
         </p>
@@ -351,7 +367,7 @@ function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, 
             <button type="button" onClick={onClose} aria-label="Close" style={iconBtn}><X size={18} /></button>
           </div>
           <div style={{ padding: '0 20px 14px', display: 'flex', flexDirection: 'column', gap: 10, borderBottom: showThread ? '1px solid rgba(255,255,255,0.1)' : 'none' }}>
-            {showFavorites && <div><FavoriteButton item={item} canFavorite={canFavorite} onToggle={onToggle} large /></div>}
+            {showFav && <div><FavoriteButton item={item} canFavorite={canFavorite} onToggle={onToggle} large /></div>}
             {details}
           </div>
           {showThread && (
@@ -370,7 +386,7 @@ function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, 
   // Phone
   const barLabel = [
     showThread ? `${itemComments.length} ${itemComments.length === 1 ? 'comment' : 'comments'}` : null,
-    showFavorites && item.favorited_by.length > 0 ? `${namesLine(item.favorited_by)} favorited` : null,
+    showFav && item.favorited_by.length > 0 ? `${namesLine(item.favorited_by)} favorited` : null,
   ].filter(Boolean).join(' · ')
   return (
     <div role="dialog" aria-label={name} data-testid="client-pose-lightbox"
@@ -383,7 +399,7 @@ function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, 
       <div style={{ padding: '14px 18px 22px', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <p style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>{name}</p>
-          {showFavorites && <FavoriteButton item={item} canFavorite={canFavorite} onToggle={onToggle} large />}
+          {showFav && <FavoriteButton item={item} canFavorite={canFavorite} onToggle={onToggle} large />}
         </div>
         {item.note && <p style={{ fontSize: 14, margin: 0, opacity: 0.9, lineHeight: 1.5 }}>{item.note}</p>}
         {item.tags.length > 0 && <p style={{ fontSize: 12, margin: 0, opacity: 0.65 }}>{item.tags.join(' · ')}</p>}
@@ -408,7 +424,7 @@ function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, 
             <button type="button" onClick={() => setSheetOpen(false)} aria-label="Back to the photo"
               style={{ ...iconBtn, background: 'var(--bk-bg-subtle)', color: 'var(--bk-ink)' }}><ChevronDown size={18} /></button>
           </div>
-          {showFavorites && item.favorited_by.length > 0 && (
+          {showFav && item.favorited_by.length > 0 && (
             <p style={{ margin: 0, fontSize: 12, color: 'var(--bk-muted)', display: 'flex', alignItems: 'center', gap: 5 }}>
               <Heart size={12} fill="#f43f5e" style={{ color: '#f43f5e' }} />Favorited by {namesLine(item.favorited_by)}
             </p>
@@ -432,6 +448,8 @@ export default function ShotListPage() {
   const [viewer, setViewer] = useState(() => getStoredShotListViewer(token))
   const [open, setOpen] = useState(null)      // index into allItems
   const [actionError, setActionError] = useState('')
+  const [uploading, setUploading] = useState(null)   // { n, of } while adding photos
+  const [uploadError, setUploadError] = useState('')
 
   const branding = data?.branding || { has_microsite: false, studio_name: null, logo_r2_key: null }
   const { bkVars } = useBookingBranding(branding)
@@ -463,14 +481,17 @@ export default function ShotListPage() {
     return () => { cancelled = true }
   }, [token, apply])
 
+  // The photographer's poses (top group, then sections), and the clients'
+  // own uploads in their own group at the end.
+  const clientItems = useMemo(() => (data?.items || []).filter(i => i.source === 'client'), [data])
   const sections = useMemo(() => {
     if (!data) return []
-    const items = data.items || []
+    const items = (data.items || []).filter(i => i.source !== 'client')
     const top = { id: null, title: null, items: items.filter(i => !i.section_id) }
     return [top, ...(data.sections || []).map(s => ({ ...s, items: items.filter(i => i.section_id === s.id) }))]
       .filter(g => g.items.length > 0)
   }, [data])
-  const allItems = useMemo(() => sections.flatMap(s => s.items), [sections])
+  const allItems = useMemo(() => [...sections.flatMap(s => s.items), ...clientItems], [sections, clientItems])
 
   // Comments on each pose, and on the whole list (item_id null).
   const commentsByItem = useMemo(() => {
@@ -533,6 +554,28 @@ export default function ShotListPage() {
   }
 
   const signedIn = !!viewer && !!data.viewer
+  const canUpload = data.allow_uploads && !data.is_locked && signedIn
+  const uploadsLeft = Math.max(0, (data.max_uploads_per_viewer || 0) - (data.viewer?.uploads_used || 0))
+  const showUploads = signedIn && (canUpload || clientItems.length > 0)
+
+  // Adds the chosen photos one at a time, up to the person's limit.
+  async function handleUpload(files) {
+    const list = [...files].slice(0, uploadsLeft)
+    if (!list.length) return
+    setUploadError('')
+    try {
+      for (let n = 0; n < list.length; n++) {
+        setUploading({ n: n + 1, of: list.length })
+        await uploadShotListReference(token, viewer.id, list[n])
+      }
+      if (files.length > list.length) setUploadError(`Only ${list.length} added: that's your limit for this shot list.`)
+    } catch (err) {
+      setUploadError(err.message || 'Couldn’t add that photo. Please try again.')
+    } finally {
+      setUploading(null)
+      load(viewer.id)
+    }
+  }
   const lightboxComments = showComments
     ? { byItem: commentsByItem, canComment, studioName, onPost: handlePostComment }
     : null
@@ -576,7 +619,7 @@ export default function ShotListPage() {
             )}
             {actionError && <p role="alert" style={{ fontSize: 13, color: '#ef4444', margin: '0 0 12px' }}>{actionError}</p>}
 
-            {allItems.length === 0 ? (
+            {allItems.length === 0 && !showUploads ? (
               <p style={{ fontSize: 14, color: 'var(--bk-muted)', textAlign: 'center', padding: '40px 0' }}>
                 {studioName} hasn’t added any poses yet. Check back soon.
               </p>
@@ -588,13 +631,58 @@ export default function ShotListPage() {
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
                   {group.items.map(item => (
                     <PoseTile key={item.id} item={item} src={srcFor(item)}
-                      canFavorite={canFavorite} showFavorites={showFavorites}
+                      canFavorite={canFavorite} showFavorites={showFavorites && item.status === 'approved'}
                       commentCount={showComments ? (commentsByItem[item.id]?.length || 0) : 0}
                       onOpen={it => setOpen(allItems.indexOf(it))} onToggle={handleToggle} />
                   ))}
                 </div>
               </section>
             ))}
+
+            {showUploads && (
+              <section data-testid="client-uploads" style={{ marginBottom: 28 }}>
+                <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', margin: '0 0 12px' }}>
+                  <div>
+                    <h2 style={{ fontSize: 17, fontFamily: 'var(--bk-font-display)', fontWeight: 700, color: 'var(--bk-ink)', margin: 0 }}>Shared by the group</h2>
+                    <p style={{ fontSize: 13, color: 'var(--bk-muted)', margin: '4px 0 0' }}>
+                      {canUpload
+                        ? `Got a pose you love? Add a reference photo.${data.require_upload_approval ? ` ${studioName} will look at it before everyone sees it.` : ''}`
+                        : 'Reference photos people on this list have added.'}
+                    </p>
+                  </div>
+                  {canUpload && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <span data-testid="client-uploads-left" style={{ fontSize: 12, color: 'var(--bk-muted)' }}>
+                        {uploadsLeft} of {data.max_uploads_per_viewer} left
+                      </span>
+                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '10px 14px', borderRadius: 10, background: uploadsLeft && !uploading ? 'var(--bk-accent)' : 'var(--bk-bg-subtle)', color: uploadsLeft && !uploading ? 'var(--bk-accent-button-text, #fff)' : 'var(--bk-muted)', fontSize: 14, fontWeight: 600, cursor: uploadsLeft && !uploading ? 'pointer' : 'default' }}>
+                        <ImagePlus size={16} />
+                        {uploading ? `Adding ${uploading.n} of ${uploading.of}…` : 'Add a reference photo'}
+                        <input type="file" accept="image/*" multiple disabled={!uploadsLeft || !!uploading}
+                          aria-label="Add a reference photo"
+                          onChange={e => { const f = [...(e.target.files || [])]; e.target.value = ''; handleUpload(f) }}
+                          style={{ position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden' }} />
+                      </label>
+                    </div>
+                  )}
+                </div>
+                {uploadError && <p role="alert" style={{ fontSize: 13, color: '#ef4444', margin: '0 0 12px' }}>{uploadError}</p>}
+                {clientItems.length === 0 ? (
+                  <p style={{ fontSize: 13, color: 'var(--bk-muted)', margin: 0, padding: '18px 16px', borderRadius: 12, border: '1.5px dashed var(--bk-border)', textAlign: 'center' }}>
+                    Nothing shared yet.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                    {clientItems.map(item => (
+                      <PoseTile key={item.id} item={item} src={srcFor(item)}
+                        canFavorite={canFavorite} showFavorites={showFavorites && item.status === 'approved'}
+                        commentCount={showComments ? (commentsByItem[item.id]?.length || 0) : 0}
+                        onOpen={it => setOpen(allItems.indexOf(it))} onToggle={handleToggle} />
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
 
             {showComments && (canComment || commentsByItem.list.length > 0) && (
               <section data-testid="client-list-comments"

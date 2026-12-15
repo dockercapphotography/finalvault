@@ -207,6 +207,101 @@ test('clients comment on a pose and on the list; replies show under the studio n
   await expect(page.getByTestId('client-pose-comment-count')).toHaveCount(0)
 })
 
+// Step 6c: a visitor's own reference photos. The worker's /shot-list-upload
+// is answered by the test, which records the photo the way the worker does
+// (record_shot_list_upload), so the limits and approval are the database's.
+async function fakeUploads(page, list, viewerEmail, { fail } = {}) {
+  const posted = []
+  await page.route('**/shot-list-upload', async route => {
+    const req = route.request()
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+    posted.push(req.postDataBuffer()?.length || 0)
+    if (fail) return route.fulfill({ status: 403, contentType: 'application/json', headers: CORS, body: JSON.stringify({ ok: false, error: fail }) })
+    const { data: v } = await sb().from('shot_list_viewers').select('id').eq('shot_list_id', list.id).eq('email', viewerEmail).single()
+    const { data, error } = await sb().rpc('record_shot_list_upload', {
+      p_token: list.share_token, p_viewer_id: v.id, p_r2_key: `photographers/${pid}/poses/lists/${list.id}/pw-${crypto.randomUUID()}.webp`,
+      p_file_size: 1, p_width: 40, p_height: 20,
+    })
+    if (error) return route.fulfill({ status: 400, contentType: 'application/json', headers: CORS, body: JSON.stringify({ ok: false, error: error.message }) })
+    return route.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: JSON.stringify({ ok: true, item: data }) })
+  })
+  return posted
+}
+const photo = n => ({ name: `ref-${n}.png`, mimeType: 'image/png', buffer: PNG })
+
+test('a client adds reference photos, up to their limit, and waits for approval', async ({ page, browser }) => {
+  const { list } = await seedList({ max_uploads_per_viewer: 2 })
+  const posted = await fakeUploads(page, list, 'emma@example.com')
+  await openPage(page, list.share_token)
+  await join(page)
+
+  const ups = page.getByTestId('client-uploads')
+  await expect(ups).toContainText('Nothing shared yet.')
+  await expect(ups).toContainText('will look at it before everyone sees it')
+  await expect(ups.getByTestId('client-uploads-left')).toHaveText('2 of 2 left')
+
+  await ups.getByLabel('Add a reference photo').setInputFiles(photo(1))
+  const mine = ups.getByTestId('client-pose')
+  await expect(mine).toHaveCount(1, { timeout: 15000 })
+  await expect(mine).toContainText('Shared by Emma')
+  await expect(mine.getByTestId('client-pose-pending')).toHaveText('Waiting for approval')
+  await expect(mine.getByRole('button', { name: 'Add to favorites' })).toHaveCount(0)
+  await expect(ups.getByTestId('client-uploads-left')).toHaveText('1 of 2 left')
+  expect(posted[0]).toBeGreaterThan(0)
+
+  // Its larger view opens after the photographer's poses.
+  await mine.getByRole('button', { name: 'Open Shared by Emma' }).click()
+  await expect(page.getByTestId('client-pose-lightbox')).toContainText('4 / 4')
+  await page.keyboard.press('Escape')
+
+  // Someone else can't see it while it waits.
+  const other = await browser.newContext({ serviceWorkers: 'block' })
+  const page2 = await other.newPage()
+  await openPage(page2, list.share_token)
+  await join(page2, 'Jo', 'jo@example.com')
+  await expect(page2.getByTestId('client-uploads').getByTestId('client-pose')).toHaveCount(0)
+
+  // Two picked with one left: one is added, and the limit is explained.
+  await ups.getByLabel('Add a reference photo').setInputFiles([photo(2), photo(3)])
+  await expect(mine).toHaveCount(2, { timeout: 15000 })
+  await expect(ups.getByRole('alert')).toContainText('your limit')
+  await expect(ups.getByTestId('client-uploads-left')).toHaveText('0 of 2 left')
+  await expect(ups.getByLabel('Add a reference photo')).toBeDisabled()
+  expect(posted).toHaveLength(2)
+
+  // Once approved, everyone sees it and it can be favorited.
+  await sb().from('shot_list_items').update({ status: 'approved' }).eq('shot_list_id', list.id).eq('source', 'client')
+  await page2.reload()
+  const theirs = page2.getByTestId('client-uploads').getByTestId('client-pose')
+  await expect(theirs).toHaveCount(2, { timeout: 15000 })
+  await expect(theirs.first()).toContainText('Shared by Emma')
+  await expect(theirs.getByTestId('client-pose-pending')).toHaveCount(0)
+  await theirs.first().getByRole('button', { name: 'Add to favorites' }).click()
+  await expect(theirs.first().getByTestId('client-pose-favorited-by')).toHaveText('Jo')
+  await other.close()
+})
+
+test('uploads: errors are explained, and locked or turned-off lists have no button', async ({ page }) => {
+  const { list } = await seedList({ require_upload_approval: false })
+  await fakeUploads(page, list, 'emma@example.com', { fail: 'This shot list is locked' })
+  await openPage(page, list.share_token)
+  await join(page)
+  const ups = page.getByTestId('client-uploads')
+  await expect(ups).not.toContainText('will look at it')
+  await ups.getByLabel('Add a reference photo').setInputFiles(photo(1))
+  await expect(ups.getByRole('alert')).toHaveText('This shot list was just locked, so uploads are closed.')
+
+  await sb().from('session_shot_lists').update({ is_locked: true }).eq('id', list.id)
+  await page.reload()
+  await expect(pose(page, 'a')).toBeVisible({ timeout: 15000 })
+  await expect(page.getByTestId('client-uploads')).toHaveCount(0) // nothing shared, nothing to add
+
+  await sb().from('session_shot_lists').update({ is_locked: false, allow_uploads: false }).eq('id', list.id)
+  await page.reload()
+  await expect(pose(page, 'a')).toBeVisible({ timeout: 15000 })
+  await expect(page.getByTestId('client-uploads')).toHaveCount(0)
+})
+
 // Phone size with touch. The larger view must hold the page behind it still:
 // iOS scrolls the document under a fixed overlay unless touchmove is
 // blocked (useScrollLock does that).
