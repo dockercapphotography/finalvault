@@ -147,8 +147,18 @@ test('shot list preview: allowed only when the database says the key is on the l
   assert.equal((await verifyShotListAccess(key, TOKEN, null, env())).valid, false)
 })
 
+test('shot list preview: a client profile photo is checked by the database too', async () => {
+  const key = `photographers/${PID}/clients/c1.jpg`
+  rpcAnswers.shot_list_key_visible = (args) => ({ data: args.p_key === key })
+  assert.deepEqual(await verifyShotListAccess(key, TOKEN, null, env()), { valid: true, photographerId: PID })
+  assert.equal(calls.find(c => c.url.endsWith('/rpc/shot_list_key_visible')).body.p_key, key)
+  rpcAnswers.shot_list_key_visible = { data: false }
+  assert.equal((await verifyShotListAccess(`photographers/${PID}/clients/c2.jpg`, TOKEN, null, env())).valid, false)
+})
+
 test('shot list preview: junk is refused without a database call', async () => {
   assert.equal((await verifyShotListAccess(`photographers/${PID}/galleries/g/preview/1.webp`, TOKEN, null, env())).valid, false)
+  assert.equal((await verifyShotListAccess(`photographers/${PID}/watermarks/w.png`, TOKEN, null, env())).valid, false)
   assert.equal((await verifyShotListAccess(`photographers/${PID}/poses/library/1.webp`, 'short', null, env())).valid, false)
   assert.equal((await verifyShotListAccess(`photographers/${PID}/poses/library/1.webp`, TOKEN, 'bad', env())).valid, false)
   assert.equal(calls.length, 0)

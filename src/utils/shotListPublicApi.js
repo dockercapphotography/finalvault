@@ -60,6 +60,16 @@ export function shotListImageUrl(key, token, viewerId) {
   return `${WORKER_URL}/preview/${encodeURIComponent(key)}?${params}`
 }
 
+// A profile photo in the conversations (v1.7.0 step 6d). The photographer's
+// photo is public through the worker's /avatar/ route; a client's photo is
+// served through the shot list's own preview check (shot_list_key_visible,
+// sql/134), which only allows the photo of this session's client.
+export function shotListAvatarUrl(key, token, viewerId) {
+  if (!key) return null
+  if (/\/watermarks\/avatar-[^/]+$/.test(key)) return `${WORKER_URL}/avatar/${encodeURIComponent(key)}`
+  return shotListImageUrl(key, token, viewerId)
+}
+
 // A comment on one pose (itemId) or on the whole list (itemId null).
 // Returns the new comment in the same shape the list's comments come in.
 export async function addShotListComment(viewerId, itemId, body) {

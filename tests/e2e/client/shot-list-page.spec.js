@@ -22,10 +22,11 @@ async function cleanup() {
 
 // A list with poses a, b (no section) and c (in "pw Golden hour"), a note,
 // and Jake already favoriting a.
-async function seedList(listFields = {}) {
+async function seedList(listFields = {}, sessionFields = {}) {
   const { data: session, error } = await sb().from('sessions').insert({
     photographer_id: pid, name: `pw-shotlist client ${crypto.randomUUID().slice(0, 8)}`,
     type: 'Engagement', mode: 'private', status: 'inquiry', submit_token: crypto.randomUUID().replace(/-/g, ''),
+    ...sessionFields,
   }).select('id, name').single()
   if (error) throw error
   const poses = ['a', 'b', 'c'].map(n => ({
@@ -57,6 +58,7 @@ async function seedList(listFields = {}) {
 
 async function openPage(page, token) {
   await page.route('**/preview/**', route => route.fulfill({ status: 200, contentType: 'image/png', headers: CORS, body: PNG }))
+  await page.route('**/avatar/**', route => route.fulfill({ status: 200, contentType: 'image/png', headers: CORS, body: PNG }))
   await page.goto(`/poses/${token}`)
 }
 
@@ -178,7 +180,7 @@ test('clients comment on a pose and on the list; replies show under the studio n
   await expect(thread).toContainText('pw reply from the photographer')
   // Shown under the studio name (from the account's branding) with a Photographer badge
   await expect(thread).toContainText('Photographer')
-  await thread.getByRole('textbox', { name: 'Comment on this pose…' }).fill('Can we do this by the river?')
+  await thread.getByRole('textbox', { name: 'Message about this pose…' }).fill('Can we do this by the river?')
   await thread.getByRole('button', { name: 'Post' }).click()
   await expect(thread.getByTestId('client-comment')).toHaveCount(2)
   await page.keyboard.press('Escape')
@@ -186,7 +188,7 @@ test('clients comment on a pose and on the list; replies show under the studio n
 
   // On the whole list
   const listThread = page.getByTestId('client-list-comments')
-  await listThread.getByRole('textbox', { name: 'Add a comment…' }).fill('Should we bring a blanket?')
+  await listThread.getByRole('textbox', { name: 'Message everyone…' }).fill('Should we bring a blanket?')
   await listThread.getByRole('button', { name: 'Post' }).click()
   await expect(listThread.getByTestId('client-comment')).toHaveCount(1)
 
@@ -197,7 +199,7 @@ test('clients comment on a pose and on the list; replies show under the studio n
   await sb().from('session_shot_lists').update({ is_locked: true }).eq('id', list.id)
   await page.reload()
   await expect(page.getByTestId('client-list-comments').getByTestId('client-comment')).toHaveCount(1, { timeout: 15000 })
-  await expect(page.getByRole('textbox', { name: 'Add a comment…' })).toHaveCount(0)
+  await expect(page.getByRole('textbox', { name: 'Message everyone…' })).toHaveCount(0)
 
   // Comments off: none shown at all
   await sb().from('session_shot_lists').update({ is_locked: false, allow_comments: false }).eq('id', list.id)
@@ -229,28 +231,35 @@ async function fakeUploads(page, list, viewerEmail, { fail } = {}) {
 }
 const photo = n => ({ name: `ref-${n}.png`, mimeType: 'image/png', buffer: PNG })
 
-test('a client adds reference photos, up to their limit, and waits for approval', async ({ page, browser }) => {
+test('a client adds pose ideas from the toolbar, up to their limit, and waits for approval', async ({ page, browser }) => {
   const { list } = await seedList({ max_uploads_per_viewer: 2 })
   const posted = await fakeUploads(page, list, 'emma@example.com')
   await openPage(page, list.share_token)
   await join(page)
 
-  const ups = page.getByTestId('client-uploads')
-  await expect(ups).toContainText('Nothing shared yet.')
-  await expect(ups).toContainText('will look at it before everyone sees it')
-  await expect(ups.getByTestId('client-uploads-left')).toHaveText('2 of 2 left')
+  const bar = page.getByTestId('shot-list-toolbar')
+  await expect(bar.getByTestId('client-uploads-left')).toHaveText('2 of 2 left')
+  await expect(bar.getByTestId('filter-group')).toContainText('0')
+  // Nothing shared yet: the group only shows under its own filter.
+  await expect(page.getByTestId('client-uploads')).toHaveCount(0)
+  await bar.getByTestId('filter-group').click()
+  await expect(page.getByTestId('client-uploads')).toContainText('Nothing shared yet.')
+  await expect(page.getByTestId('client-uploads')).toContainText('looks at each one before everyone sees it')
 
-  await ups.getByLabel('Add a reference photo').setInputFiles(photo(1))
+  await bar.getByLabel('Add a photo').setInputFiles(photo(1))
+  const ups = page.getByTestId('client-uploads')
   const mine = ups.getByTestId('client-pose')
   await expect(mine).toHaveCount(1, { timeout: 15000 })
-  await expect(mine).toContainText('Shared by Emma')
+  await expect(mine).toContainText('Your idea')
   await expect(mine.getByTestId('client-pose-pending')).toHaveText('Waiting for approval')
   await expect(mine.getByRole('button', { name: 'Add to favorites' })).toHaveCount(0)
-  await expect(ups.getByTestId('client-uploads-left')).toHaveText('1 of 2 left')
+  await expect(page.getByTestId('client-upload-status')).toContainText('will look at it')
+  await expect(bar.getByTestId('client-uploads-left')).toHaveText('1 of 2 left')
+  await expect(bar.getByTestId('filter-group')).toContainText('1')
   expect(posted[0]).toBeGreaterThan(0)
 
-  // Its larger view opens after the photographer's poses.
-  await mine.getByRole('button', { name: 'Open Shared by Emma' }).click()
+  // Its larger view comes after the photographer's poses.
+  await mine.getByRole('button', { name: 'Open Your idea' }).click()
   await expect(page.getByTestId('client-pose-lightbox')).toContainText('4 / 4')
   await page.keyboard.press('Escape')
 
@@ -259,25 +268,32 @@ test('a client adds reference photos, up to their limit, and waits for approval'
   const page2 = await other.newPage()
   await openPage(page2, list.share_token)
   await join(page2, 'Jo', 'jo@example.com')
-  await expect(page2.getByTestId('client-uploads').getByTestId('client-pose')).toHaveCount(0)
+  await expect(page2.getByTestId('shot-list-toolbar').getByTestId('filter-group')).toContainText('0')
 
   // Two picked with one left: one is added, and the limit is explained.
-  await ups.getByLabel('Add a reference photo').setInputFiles([photo(2), photo(3)])
+  await bar.getByLabel('Add a photo').setInputFiles([photo(2), photo(3)])
   await expect(mine).toHaveCount(2, { timeout: 15000 })
-  await expect(ups.getByRole('alert')).toContainText('your limit')
-  await expect(ups.getByTestId('client-uploads-left')).toHaveText('0 of 2 left')
-  await expect(ups.getByLabel('Add a reference photo')).toBeDisabled()
+  await expect(page.getByTestId('client-upload-status')).toContainText('your limit')
+  await expect(bar.getByTestId('client-uploads-left')).toHaveText('0 of 2 left')
+  await expect(bar.getByLabel('Add a photo')).toBeDisabled()
   expect(posted).toHaveLength(2)
 
-  // Once approved, everyone sees it and it can be favorited.
+  // Once approved, everyone sees them under "All" and can favorite them.
   await sb().from('shot_list_items').update({ status: 'approved' }).eq('shot_list_id', list.id).eq('source', 'client')
   await page2.reload()
   const theirs = page2.getByTestId('client-uploads').getByTestId('client-pose')
   await expect(theirs).toHaveCount(2, { timeout: 15000 })
-  await expect(theirs.first()).toContainText('Shared by Emma')
+  await expect(theirs.first()).toContainText("Emma's idea")
   await expect(theirs.getByTestId('client-pose-pending')).toHaveCount(0)
   await theirs.first().getByRole('button', { name: 'Add to favorites' }).click()
   await expect(theirs.first().getByTestId('client-pose-favorited-by')).toHaveText('Jo')
+
+  // "My favorites" shows just that one.
+  await page2.getByTestId('filter-favorites').click()
+  await expect(page2.getByTestId('client-favorites').getByTestId('client-pose')).toHaveCount(1)
+  await expect(page2.getByTestId('client-favorites')).toContainText("Emma's idea")
+  await page2.getByTestId('filter-poses').click()
+  await expect(page2.getByTestId('client-pose')).toHaveCount(3)
   await other.close()
 })
 
@@ -286,20 +302,66 @@ test('uploads: errors are explained, and locked or turned-off lists have no butt
   await fakeUploads(page, list, 'emma@example.com', { fail: 'This shot list is locked' })
   await openPage(page, list.share_token)
   await join(page)
-  const ups = page.getByTestId('client-uploads')
-  await expect(ups).not.toContainText('will look at it')
-  await ups.getByLabel('Add a reference photo').setInputFiles(photo(1))
-  await expect(ups.getByRole('alert')).toHaveText('This shot list was just locked, so uploads are closed.')
+  await page.getByTestId('shot-list-toolbar').getByLabel('Add a photo').setInputFiles(photo(1))
+  await expect(page.getByTestId('client-upload-status')).toHaveText('This shot list was just locked, so uploads are closed.')
+  await page.getByTestId('filter-group').click()
+  await expect(page.getByTestId('client-uploads')).toContainText('Nothing shared yet.')
+  await expect(page.getByTestId('client-uploads')).not.toContainText('looks at each one') // no approval on this list
 
   await sb().from('session_shot_lists').update({ is_locked: true }).eq('id', list.id)
   await page.reload()
   await expect(pose(page, 'a')).toBeVisible({ timeout: 15000 })
-  await expect(page.getByTestId('client-uploads')).toHaveCount(0) // nothing shared, nothing to add
+  await expect(page.getByTestId('client-add-photo')).toHaveCount(0)
+  await expect(page.getByTestId('filter-group')).toBeVisible() // still browsable
 
   await sb().from('session_shot_lists').update({ is_locked: false, allow_uploads: false }).eq('id', list.id)
   await page.reload()
   await expect(pose(page, 'a')).toBeVisible({ timeout: 15000 })
-  await expect(page.getByTestId('client-uploads')).toHaveCount(0)
+  await expect(page.getByTestId('client-add-photo')).toHaveCount(0)
+  await expect(page.getByTestId('filter-group')).toHaveCount(0) // nothing shared, uploads off
+})
+
+// Step 6d: profile photos. The session's own client gets their photo when
+// they join with their email; nobody else does (sql/134).
+test('messages show the session client\'s profile photo, and only theirs', async ({ page, browser }) => {
+  const { data: client, error } = await sb().from('clients').insert({
+    photographer_id: pid, first_name: 'pw-sl', last_name: `Avatar ${crypto.randomUUID().slice(0, 8)}`,
+    email: 'PW-SL-Emma@Example.com', avatar_r2_key: `photographers/${pid}/clients/pw-sl-${crypto.randomUUID()}.jpg`,
+    portal_token: crypto.randomUUID().replace(/-/g, ''),
+  }).select('id, avatar_r2_key').single()
+  if (error) throw error
+  try {
+    const { list } = await seedList({}, { client_id: client.id })
+    // Emma (the session's client, typed in lower case) writes on the list.
+    await openPage(page, list.share_token)
+    await join(page, 'Emma', 'pw-sl-emma@example.com')
+    await page.getByTestId('client-list-comments').getByRole('textbox', { name: 'Message everyone…' }).fill('pw hello from Emma')
+    await page.getByTestId('client-list-comments').getByRole('button', { name: 'Post' }).click()
+    await expect(page.getByTestId('client-list-thread').locator('[data-from="me"]')).toHaveCount(1)
+
+    // Jo (not a client) writes too.
+    const other = await browser.newContext({ serviceWorkers: 'block' })
+    const page2 = await other.newPage()
+    await openPage(page2, list.share_token)
+    await join(page2, 'Jo', 'jo@example.com')
+    const thread2 = page2.getByTestId('client-list-thread')
+    await page2.getByRole('textbox', { name: 'Message everyone…' }).fill('pw hi from Jo')
+    await page2.getByRole('button', { name: 'Post' }).click()
+    await expect(thread2.locator('[data-from="me"]')).toHaveCount(1)
+
+    // Jo sees Emma's photo next to her message...
+    const emmas = thread2.locator('[data-from="other"]').filter({ hasText: 'pw hello from Emma' })
+    const img = emmas.getByTestId('chat-avatar').locator('img')
+    await expect(img).toHaveAttribute('src', new RegExp(encodeURIComponent(client.avatar_r2_key).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+    // ...and Emma sees initials for Jo.
+    await page.reload()
+    const jos = page.getByTestId('client-list-thread').locator('[data-from="other"]').filter({ hasText: 'pw hi from Jo' })
+    await expect(jos.getByTestId('chat-avatar')).toHaveText('J')
+    await other.close()
+  } finally {
+    await sb().from('sessions').delete().eq('client_id', client.id)
+    await sb().from('clients').delete().eq('id', client.id)
+  }
 })
 
 // Phone size with touch. The larger view must hold the page behind it still:
@@ -339,7 +401,7 @@ test.describe('on a phone', () => {
     await page.getByTestId('client-pose-comments-bar').click()
     const sheet = page.getByTestId('client-pose-sheet')
     await expect(sheet).toBeVisible()
-    await sheet.getByRole('textbox', { name: 'Comment on this pose…' }).fill('pw from my phone')
+    await sheet.getByRole('textbox', { name: 'Message about this pose…' }).fill('pw from my phone')
     await sheet.getByRole('button', { name: 'Post' }).click()
     await expect(sheet.getByTestId('client-comment')).toHaveCount(1)
     await sheet.getByRole('button', { name: 'Back to the photo' }).click()
@@ -367,6 +429,88 @@ test.describe('on a phone', () => {
     if (opened > 0) await swipeUp(200, 560)
     else await swipeUp(560, 200)
     await expect.poll(scrollY).not.toBe(opened)
+  })
+})
+
+// Step 6d: on phones the page is split by the bottom menu (the app's own
+// MobileBottomNav): Poses, From group, Add photo, Favorites, Comments. The
+// Comments tab lists the conversations, with a count of new messages.
+test.describe('on a phone, the bottom menu', () => {
+  test.use({ viewport: { width: 390, height: 740 }, hasTouch: true, isMobile: true })
+
+  test('switches parts, adds a photo, and keeps conversations apart', async ({ page }) => {
+    const { list, items } = await seedList({ max_uploads_per_viewer: 3 })
+    await fakeUploads(page, list, 'emma@example.com')
+    await openPage(page, list.share_token)
+    await join(page)
+    await expect(page.getByTestId('shot-list-toolbar')).toHaveCount(0)
+    await expect(page.getByTestId('client-list-comments')).toHaveCount(0) // in the Comments tab instead
+
+    // Poses first; "From group" holds the group's photos.
+    await expect(page.getByTestId('nav-poses')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByTestId('client-pose')).toHaveCount(3)
+    await page.getByTestId('nav-group').click()
+    await expect(page.getByTestId('client-uploads')).toContainText('Nothing shared yet.')
+
+    // Add photo opens a sheet; choosing a photo adds it and shows the group.
+    await page.getByTestId('nav-add').click()
+    const sheet = page.getByTestId('client-add-sheet')
+    await expect(sheet.getByTestId('client-uploads-left')).toHaveText('3 of 3 left')
+    await sheet.getByLabel('Choose from your photos').setInputFiles(photo(1))
+    await expect(sheet).toHaveCount(0, { timeout: 15000 })
+    await expect(page.getByTestId('client-uploads').getByTestId('client-pose')).toHaveCount(1)
+    await expect(page.getByTestId('client-uploads')).toContainText('Your idea')
+
+    // Favorites: only this person's.
+    await page.getByTestId('nav-poses').click()
+    await pose(page, 'b').getByRole('button', { name: 'Add to favorites' }).click()
+    await page.getByTestId('nav-favorites').click()
+    await expect(page.getByTestId('client-favorites').getByTestId('client-pose')).toHaveCount(1)
+    await expect(page.getByTestId('client-favorites')).toContainText('pw-sl-client-b')
+
+    // Others write after Emma arrived: on the whole list and on pose a.
+    const { data: jake } = await sb().from('shot_list_viewers')
+      .insert({ shot_list_id: list.id, session_id: crypto.randomUUID().replace(/-/g, ''), display_name: 'Jake2', email: 'jake2@example.com' })
+      .select('id').single()
+    await sb().from('shot_list_comments').insert([
+      { shot_list_id: list.id, viewer_id: jake.id, body: 'pw what should we wear?' },
+      { shot_list_id: list.id, item_id: items.a, viewer_id: jake.id, body: 'pw can I wear blue?' },
+      { shot_list_id: list.id, item_id: items.a, photographer_id: pid, body: 'pw blue is great' },
+    ])
+    await page.reload()
+    await expect(page.getByTestId('nav-comments-badge')).toHaveText('3', { timeout: 15000 })
+
+    // Comments: "The whole list" first, then pose a.
+    await page.getByTestId('nav-comments').click()
+    const rows = page.getByTestId('client-conversation')
+    await expect(rows).toHaveCount(2)
+    await expect(rows.nth(0)).toContainText('The whole list')
+    await expect(rows.nth(0)).toContainText('pw what should we wear?')
+    await expect(rows.nth(1)).toContainText('pw-sl-client-a')
+    await expect(rows.nth(1).getByTestId('client-conversation-unread')).toHaveText('2')
+
+    // The whole list opens full screen, as a chat; reading it clears its count.
+    await rows.nth(0).click()
+    const chat = page.getByTestId('client-list-chat')
+    await expect(chat.locator('[data-from="other"]')).toContainText('Jake2')
+    await chat.getByRole('textbox', { name: 'Message everyone…' }).fill('pw matching blues!')
+    await chat.getByRole('button', { name: 'Post' }).click()
+    await expect(chat.locator('[data-from="me"]')).toContainText('pw matching blues!')
+    await page.getByRole('button', { name: 'Back to comments' }).click()
+    await expect(page.getByTestId('nav-comments-badge')).toHaveText('2')
+
+    // A pose opens its larger view with the conversation already up.
+    await rows.nth(1).click()
+    const poseSheet = page.getByTestId('client-pose-sheet')
+    await expect(poseSheet).toBeVisible()
+    await expect(poseSheet.locator('[data-from="photographer"]')).toContainText('pw blue is great')
+    await expect(poseSheet.locator('[data-from="photographer"]')).toContainText('Photographer')
+    await poseSheet.getByRole('button', { name: 'Back to the photo' }).click()
+    await page.getByRole('button', { name: 'Close' }).click()
+    await expect(page.getByTestId('nav-comments-badge')).toHaveCount(0)
+
+    const { data: mine } = await sb().from('shot_list_comments').select('item_id, body').eq('shot_list_id', list.id).eq('body', 'pw matching blues!')
+    expect(mine).toEqual([{ item_id: null, body: 'pw matching blues!' }])
   })
 })
 

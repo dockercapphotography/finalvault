@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { Heart, Lock, X, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, ImageOff, MessageCircle, ImagePlus, Clock } from 'lucide-react'
+import { Heart, Lock, X, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, ImageOff, MessageCircle, ImagePlus, Clock, LayoutGrid, Users, Camera, ArrowLeft } from 'lucide-react'
 import { useBookingBranding } from '../utils/bookingBranding.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useScrollLock } from '../hooks/useScrollLock.js'
 import { useSwipe } from '../hooks/useSwipe.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import BottomSheet from '../components/layout/BottomSheet.jsx'
+import MobileBottomNav from '../components/layout/MobileBottomNav.jsx'
+import ShotListChat, { FaceStack } from '../components/shotlists/ShotListChat.jsx'
+import { participants, namesSentence } from '../utils/shotListChat.js'
 import BrandHeader from '../components/booking/BrandHeader.jsx'
 import BookingCover from '../components/booking/BookingCover.jsx'
 import { LoadingScreen, ErrorScreen } from './SubmitForm.jsx'
 import {
   getShotListByToken, joinShotList, toggleShotListFavorite, shotListImageUrl,
-  getStoredShotListViewer, forgetShotListViewer, addShotListComment, uploadShotListReference,
+  getStoredShotListViewer, forgetShotListViewer, addShotListComment, uploadShotListReference, shotListAvatarUrl,
 } from '../utils/shotListPublicApi.js'
 
 // Client shot list page, /poses/:token (v1.7.0 step 6a).
@@ -23,9 +26,17 @@ import {
 // poses in their sections, and can favorite poses (everyone on the list
 // sees who favorited what) and comment, on a pose (in its larger view) or
 // on the whole list (at the bottom). A locked list can still be viewed and
-// read. Visitors can also add their own reference photos (step 6c), shown in
-// "Shared by the group"; with approval on, each person sees their own
-// pending ones marked "Waiting for approval" until the photographer decides.
+// read. Visitors can also add their own pose ideas (step 6c), shown in "From
+// the group"; with approval on, each person sees their own pending ones
+// marked "Waiting for approval" until the photographer decides.
+//
+// Layout (step 6d, locked Dec 14 -- design canvas "Shot list: layout
+// options"): on desktops a toolbar of filters (All / Poses / From the group /
+// My favorites) with "Add a photo", and the whole-list conversation at the
+// bottom; on phones the shared MobileBottomNav (Poses / From group / Add
+// photo / Favorites / Comments), where Comments lists the conversations
+// ("The whole list" first, then one per pose). Comments read like a
+// messaging app (ShotListChat), with profile photos.
 
 const TOP_SCRIM = 'linear-gradient(180deg, rgba(20,17,13,0.6) 0%, rgba(20,17,13,0) 100%)'
 const NAME_MAX = 80
@@ -49,9 +60,9 @@ function withoutOne(names, name) {
   return i < 0 ? names : [...names.slice(0, i), ...names.slice(i + 1)]
 }
 
-// Library poses have a name; a client's upload is named after who shared it.
+// Library poses have a name; a client's photo is named after who shared it.
 function itemName(item) {
-  if (item.source === 'client') return `Shared by ${item.uploaded_by || 'a guest'}`
+  if (item.source === 'client') return item.mine ? 'Your idea' : `${item.uploaded_by || 'Someone'}'s idea`
   return item.title?.trim() || 'Pose'
 }
 
@@ -148,76 +159,6 @@ function JoinForm({ token, onJoined }) {
   )
 }
 
-function timeAgo(value) {
-  const then = new Date(value)
-  const mins = Math.round((Date.now() - then.getTime()) / 60000)
-  if (mins < 1) return 'just now'
-  if (mins < 60) return `${mins} min ago`
-  const hours = Math.round(mins / 60)
-  if (hours < 24) return `${hours} h ago`
-  return then.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-}
-
-// Comments on a pose or on the whole list, oldest first, with a box to add
-// one. dark = inside the larger view.
-function CommentThread({ comments, studioName, canComment, onPost, placeholder, dark, testId, fill }) {
-  const [body, setBody] = useState('')
-  const [posting, setPosting] = useState(false)
-  const [error, setError] = useState('')
-  const ink = dark ? '#fff' : 'var(--bk-ink)'
-  const muted = dark ? 'rgba(255,255,255,0.65)' : 'var(--bk-muted)'
-
-  async function handlePost(e) {
-    e.preventDefault()
-    const text = body.trim()
-    if (!text) return
-    setPosting(true)
-    setError('')
-    try {
-      await onPost(text.slice(0, 2000))
-      setBody('')
-    } catch (err) {
-      setError(err.message || 'Couldn’t post that. Please try again.')
-    } finally {
-      setPosting(false)
-    }
-  }
-
-  return (
-    <div data-testid={testId} style={{ display: 'flex', flexDirection: 'column', gap: 10, ...(fill ? { height: '100%', minHeight: 0 } : {}) }}>
-      {/* fill: the comments scroll on their own and the box stays at the bottom */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, ...(fill ? { flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', paddingRight: 4 } : {}) }}>
-      {fill && comments.length === 0 && (
-        <p style={{ fontSize: 13, color: muted, margin: 0 }}>No comments yet{canComment ? '. Be the first.' : '.'}</p>
-      )}
-      {comments.map(c => (
-        <div key={c.id} data-testid="client-comment" style={{ fontSize: 13, lineHeight: 1.5, color: ink }}>
-          <span style={{ fontWeight: 600 }}>{c.from_photographer ? studioName : c.author}</span>
-          {c.from_photographer && (
-            <span style={{ fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginLeft: 6, padding: '1px 6px', borderRadius: 999, background: dark ? 'rgba(255,255,255,0.18)' : 'var(--bk-bg-subtle)', color: dark ? '#fff' : 'var(--bk-accent)' }}>Photographer</span>
-          )}
-          <span style={{ color: muted, fontSize: 11, marginLeft: 6 }}>{timeAgo(c.created_at)}</span>
-          <p style={{ margin: '2px 0 0', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{c.body}</p>
-        </div>
-      ))}
-      </div>
-      {canComment && (
-        <form onSubmit={handlePost} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-          <textarea value={body} onChange={e => setBody(e.target.value)} rows={1} maxLength={2000}
-            placeholder={placeholder} aria-label={placeholder}
-            onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handlePost(e) } }}
-            style={{ ...inputStyle, padding: '10px 12px', fontSize: 15, resize: 'vertical', minHeight: 42,
-              ...(dark ? { background: 'rgba(255,255,255,0.1)', border: '1.5px solid rgba(255,255,255,0.25)', color: '#fff' } : {}) }} />
-          <button type="submit" disabled={posting || !body.trim()}
-            style={{ padding: '10px 16px', borderRadius: 10, border: 'none', background: 'var(--bk-accent)', color: 'var(--bk-accent-button-text, #fff)', fontSize: 14, fontWeight: 600, cursor: 'pointer', opacity: posting || !body.trim() ? 0.5 : 1, fontFamily: 'inherit', flexShrink: 0 }}>
-            {posting ? 'Posting…' : 'Post'}
-          </button>
-        </form>
-      )}
-      {error && <p role="alert" style={{ fontSize: 12, color: '#ef4444', margin: 0 }}>{error}</p>}
-    </div>
-  )
-}
 
 function FavoriteButton({ item, canFavorite, onToggle, large }) {
   const count = item.favorited_by.length
@@ -290,16 +231,16 @@ const iconBtn = { width: 40, height: 40, borderRadius: 999, border: 'none', back
 
 // The larger view of a pose (layout option A, chosen Dec 14).
 // Desktop: the photo keeps the full height on the left; name, favorite,
-// note, tags, who favorited it and the comments sit in a column on the
-// right, where the comments scroll on their own and the box stays at the
-// bottom. Phone: the photo comes first, with a bar that pulls up the shared
-// BottomSheet (slides up, drag the handle down or tap outside to close) in
-// the page's own colors, where the comments scroll. Swipe left or right (phone) or use the arrows / keys to move
-// between poses.
-function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, onMove, onClose, comments, bkVars }) {
+// note, tags, who favorited it and the pose's conversation sit in a column
+// on the right (messages scroll, the box stays at the bottom). Phone: the
+// photo comes first, with a bar that pulls up the shared BottomSheet in the
+// page's own colors, holding the conversation. startWithComments opens that
+// sheet straight away (from the Comments tab). Swipe left or right (phone)
+// or use the arrows / keys to move between poses.
+function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, onMove, onClose, comments, bkVars, startWithComments }) {
   const item = items[index]
   const desktop = useMediaQuery('(min-width: 768px)')
-  const [sheetOpen, setSheetOpen] = useState(false)
+  const [sheetOpen, setSheetOpen] = useState(!!startWithComments)
   useEffect(() => {
     function onKey(e) {
       if (e.key === 'Escape') { if (sheetOpen) setSheetOpen(false); else onClose() }
@@ -311,12 +252,19 @@ function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, 
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [onClose, onMove, sheetOpen])
-  // The page behind stays put, on phones too (useScrollLock also blocks the
-  // touch scrolling iOS allows under a fixed overlay); the comments still
-  // scroll.
+  // The page behind stays put, on phones too; the messages still scroll.
   useScrollLock(true)
   const many = items.length > 1
   const swipe = useSwipe({ onLeft: () => onMove(1), onRight: () => onMove(-1), enabled: many && !sheetOpen })
+  const itemId = item?.id
+  const conversationShown = !!comments && (desktop || sheetOpen)
+  const markSeen = comments?.markSeen
+  const byItem = comments?.byItem
+  // Reading a pose's conversation clears its "new" count (again when new
+  // messages load while it's open).
+  useEffect(() => {
+    if (conversationShown && itemId) markSeen(itemId)
+  }, [conversationShown, itemId, markSeen, byItem])
   if (!item) return null
   const name = itemName(item)
   // A pending upload can't be favorited yet (toggle_shot_list_favorite only
@@ -324,12 +272,13 @@ function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, 
   const showFav = showFavorites && item.status === 'approved'
   const itemComments = comments ? (comments.byItem[item.id] || []) : []
   const showThread = !!comments && (comments.canComment || itemComments.length > 0)
+  const people = comments ? participants(itemComments, comments) : []
   const navBtn = { ...iconBtn, width: 44, height: 44, position: 'absolute', top: '50%', transform: 'translateY(-50%)' }
 
-  const thread = showThread && (
-    <CommentThread key={item.id} dark fill testId="client-pose-comments" comments={itemComments}
-      studioName={comments.studioName} canComment={comments.canComment}
-      placeholder="Comment on this pose…" onPost={text => comments.onPost(item.id, text)} />
+  const chat = dark => (
+    <ShotListChat key={item.id} dark={dark} fill={dark} testId="client-pose-comments" comments={itemComments}
+      studioName={comments.studioName} avatarUrl={comments.avatarUrl} canComment={comments.canComment}
+      placeholder="Message about this pose…" onPost={text => comments.onPost(item.id, text)} />
   )
   const details = (
     <>
@@ -361,23 +310,19 @@ function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, 
       <div role="dialog" aria-label={name} data-testid="client-pose-lightbox"
         style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(10,10,10,0.92)', display: 'flex' }}>
         {photo}
-        <aside data-testid="client-pose-panel" style={{ width: 380, flexShrink: 0, background: '#18181b', color: '#fff', display: 'flex', flexDirection: 'column', borderLeft: '1px solid rgba(255,255,255,0.08)' }}>
-          <div style={{ padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>{name}</h2>
+        <aside data-testid="client-pose-panel" style={{ width: 400, flexShrink: 0, background: '#18181b', color: '#fff', display: 'flex', flexDirection: 'column', borderLeft: '1px solid rgba(255,255,255,0.08)' }}>
+          <div style={{ padding: '16px 20px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+            <div style={{ minWidth: 0 }}>
+              <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>{name}</h2>
+              {people.length > 0 && <p style={{ margin: '2px 0 0', fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>{namesSentence(people)}</p>}
+            </div>
             <button type="button" onClick={onClose} aria-label="Close" style={iconBtn}><X size={18} /></button>
           </div>
           <div style={{ padding: '0 20px 14px', display: 'flex', flexDirection: 'column', gap: 10, borderBottom: showThread ? '1px solid rgba(255,255,255,0.1)' : 'none' }}>
             {showFav && <div><FavoriteButton item={item} canFavorite={canFavorite} onToggle={onToggle} large /></div>}
             {details}
           </div>
-          {showThread && (
-            <div style={{ flex: 1, minHeight: 0, padding: '14px 20px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <p style={{ margin: 0, fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)' }}>
-                {itemComments.length} {itemComments.length === 1 ? 'comment' : 'comments'}
-              </p>
-              <div style={{ flex: 1, minHeight: 0 }}>{thread}</div>
-            </div>
-          )}
+          {showThread && <div style={{ flex: 1, minHeight: 0, padding: '14px 18px 18px' }}>{chat(true)}</div>}
         </aside>
       </div>
     )
@@ -385,7 +330,7 @@ function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, 
 
   // Phone
   const barLabel = [
-    showThread ? `${itemComments.length} ${itemComments.length === 1 ? 'comment' : 'comments'}` : null,
+    showThread ? (itemComments.length ? `${itemComments.length} ${itemComments.length === 1 ? 'message' : 'messages'}` : 'Start a conversation') : null,
     showFav && item.favorited_by.length > 0 ? `${namesLine(item.favorited_by)} favorited` : null,
   ].filter(Boolean).join(' · ')
   return (
@@ -416,40 +361,206 @@ function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, 
         {many && <p style={{ margin: 0, textAlign: 'center', fontSize: 11, opacity: 0.5 }}>Swipe left or right for the next pose</p>}
       </div>
 
-      <BottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)} maxHeight="78dvh" zIndex={70}
+      <BottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)} maxHeight="80dvh" zIndex={70}
         sheetStyle={{ ...bkVars, background: 'var(--bk-surface)', borderColor: 'var(--bk-border)', color: 'var(--bk-ink)', fontFamily: 'var(--bk-font-body)' }}>
-        <div data-testid="client-pose-sheet" style={{ padding: '0 18px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <p style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{name}</p>
+        <div data-testid="client-pose-sheet" style={{ padding: '0 16px 20px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingBottom: 10, borderBottom: '1px solid var(--bk-border)' }}>
+            <img src={srcFor(item)} alt="" style={{ width: 34, height: 42, objectFit: 'cover', borderRadius: 6, flexShrink: 0 }} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <p style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>{name}</p>
+              <p style={{ margin: '1px 0 0', fontSize: 12, color: 'var(--bk-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {people.length > 0 ? namesSentence(people) : showFav && item.favorited_by.length > 0 ? `Favorited by ${namesLine(item.favorited_by)}` : 'No messages yet'}
+              </p>
+            </div>
             <button type="button" onClick={() => setSheetOpen(false)} aria-label="Back to the photo"
               style={{ ...iconBtn, background: 'var(--bk-bg-subtle)', color: 'var(--bk-ink)' }}><ChevronDown size={18} /></button>
           </div>
-          {showFav && item.favorited_by.length > 0 && (
-            <p style={{ margin: 0, fontSize: 12, color: 'var(--bk-muted)', display: 'flex', alignItems: 'center', gap: 5 }}>
-              <Heart size={12} fill="#f43f5e" style={{ color: '#f43f5e' }} />Favorited by {namesLine(item.favorited_by)}
-            </p>
-          )}
-          {showThread && (
-            <div style={{ borderTop: '1px solid var(--bk-border)', paddingTop: 12 }}>
-              <CommentThread key={item.id} testId="client-pose-comments" comments={itemComments}
-                studioName={comments.studioName} canComment={comments.canComment}
-                placeholder="Comment on this pose…" onPost={text => comments.onPost(item.id, text)} />
-            </div>
-          )}
+          {showThread && chat(false)}
         </div>
       </BottomSheet>
     </div>
   )
 }
 
+// The whole-list conversation, full screen on phones (from the Comments tab).
+function ListChatScreen({ comments, people, chatProps, onBack }) {
+  useScrollLock(true)
+  useEffect(() => {
+    function onKey(e) { if (e.key === 'Escape') onBack() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onBack])
+  return (
+    <div role="dialog" aria-label="The whole list" data-testid="client-list-chat-screen"
+      style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'var(--bk-bg)', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', background: 'var(--bk-surface)', borderBottom: '1px solid var(--bk-border)' }}>
+        <button type="button" onClick={onBack} aria-label="Back to comments"
+          style={{ ...iconBtn, background: 'var(--bk-bg-subtle)', color: 'var(--bk-ink)' }}><ArrowLeft size={20} /></button>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <p style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>The whole list</p>
+          <p style={{ margin: '1px 0 0', fontSize: 12, color: 'var(--bk-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {people.length ? namesSentence(people) : 'Everyone on the shot list sees these'}
+          </p>
+        </div>
+        {people.length > 0 && <FaceStack people={people} />}
+      </div>
+      <div style={{ flex: 1, minHeight: 0, padding: '14px 14px calc(14px + env(safe-area-inset-bottom))' }}>
+        <ShotListChat fill testId="client-list-chat" comments={comments} {...chatProps}
+          placeholder="Message everyone…" emptyText="Questions about the whole shoot go here: outfits, timing, what to bring." />
+      </div>
+    </div>
+  )
+}
+
+function ConversationRow({ r, onClick, srcFor, canComment }) {
+  const last = r.comments[r.comments.length - 1]
+  return (
+    <button type="button" onClick={onClick} data-testid="client-conversation" aria-label={`Open ${r.title}`}
+      style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', padding: '10px 12px', borderRadius: 14, border: '1px solid var(--bk-border)', background: 'var(--bk-surface)', color: 'var(--bk-ink)', textAlign: 'left', fontFamily: 'inherit', cursor: 'pointer' }}>
+      {r.item ? (
+        <img src={srcFor(r.item)} alt="" style={{ width: 48, height: 60, objectFit: 'cover', borderRadius: 8, flexShrink: 0, background: 'var(--bk-bg-subtle)' }} />
+      ) : (
+        <span style={{ width: 48, height: 48, borderRadius: 12, flexShrink: 0, background: 'rgba(var(--bk-accent-rgb), 0.12)', color: 'var(--bk-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Users size={22} /></span>
+      )}
+      <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+          <b style={{ fontSize: 14 }}>{r.title}</b>
+          {last && <span style={{ fontSize: 11, color: 'var(--bk-muted)', whiteSpace: 'nowrap' }}>{shortWhen(last.created_at)}</span>}
+        </span>
+        <span style={{ fontSize: 13, color: 'var(--bk-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {last ? <><b style={{ color: 'var(--bk-ink)', fontWeight: 600 }}>{last.mine ? 'You' : r.nameOf(last)}:</b> {last.body}</> : (canComment ? 'Start the conversation' : 'No messages yet')}
+        </span>
+        {r.comments.length > 0 && (
+          <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--bk-muted)' }}>
+            <FaceStack people={r.people} />{r.comments.length} {r.comments.length === 1 ? 'message' : 'messages'}
+          </span>
+        )}
+      </span>
+      {r.unread > 0 && (
+        <span data-testid="client-conversation-unread" style={{ minWidth: 20, height: 20, padding: '0 6px', boxSizing: 'border-box', borderRadius: 999, background: '#dc2626', color: '#fff', fontSize: 11, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{r.unread}</span>
+      )}
+      <ChevronRight size={18} style={{ color: 'var(--bk-muted)', flexShrink: 0 }} />
+    </button>
+  )
+}
+
+// Comments tab on phones: "The whole list" pinned first, then one row per
+// pose that has messages, newest first (option 3, chosen Dec 14).
+function Conversations({ rows, onOpenList, onOpenItem, srcFor, canComment }) {
+  const listRow = rows.find(r => r.key === 'list')
+  const poseRows = rows.filter(r => r.key !== 'list')
+  return (
+    <section data-testid="client-conversations" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div>
+        <h2 style={{ fontSize: 22, fontFamily: 'var(--bk-font-display)', fontWeight: 700, color: 'var(--bk-ink)', margin: 0 }}>Comments</h2>
+        <p style={{ fontSize: 13, color: 'var(--bk-muted)', margin: '2px 0 0' }}>Each pose has its own conversation</p>
+      </div>
+      {listRow && <ConversationRow r={listRow} onClick={onOpenList} srcFor={srcFor} canComment={canComment} />}
+      {poseRows.length > 0 && (
+        <>
+          <p style={{ margin: '6px 0 0', fontSize: 12, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--bk-muted)' }}>On poses</p>
+          {poseRows.map(r => <ConversationRow key={r.key} r={r} onClick={() => onOpenItem(r.item)} srcFor={srcFor} canComment={canComment} />)}
+        </>
+      )}
+      {poseRows.length === 0 && (
+        <p style={{ fontSize: 13, color: 'var(--bk-muted)', margin: '6px 0 0' }}>To talk about one pose, open it and tap the messages bar under the photo.</p>
+      )}
+    </section>
+  )
+}
+
+function shortWhen(value) {
+  const d = new Date(value)
+  if (d.toDateString() === new Date().toDateString()) return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
+
+// Remembers, per browser, when each conversation was last read (key 'list'
+// or a pose id), so the Comments tab can count what's new. The first visit
+// counts nothing as new.
+function useSeen(token) {
+  const storageKey = `fv-shotlist-seen-${token}`
+  const [seen, setSeen] = useState(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(storageKey) || 'null')
+      if (stored && typeof stored === 'object') return stored
+    } catch { /* storage unavailable */ }
+    const fresh = { init: new Date().toISOString() }
+    try { localStorage.setItem(storageKey, JSON.stringify(fresh)) } catch { /* storage unavailable */ }
+    return fresh
+  })
+  const markSeen = useCallback(key => {
+    setSeen(prev => {
+      const next = { ...prev, [key]: new Date().toISOString() }
+      try { localStorage.setItem(storageKey, JSON.stringify(next)) } catch { /* storage unavailable */ }
+      return next
+    })
+  }, [storageKey])
+  const unreadIn = useCallback((key, comments) => {
+    // Compared as times: the database sends its own offset (e.g. -05:00).
+    const since = Date.parse(seen[key] || seen.init)
+    return comments.filter(c => !c.mine && Date.parse(c.created_at) > since).length
+  }, [seen])
+  return { markSeen, unreadIn }
+}
+
+// A filter chip on the desktop toolbar.
+function Chip({ label, count, active, onClick, testId }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={active} data-testid={testId}
+      style={{ height: 36, padding: '0 14px', borderRadius: 999, border: `1px solid ${active ? 'var(--bk-ink)' : 'var(--bk-border)'}`, background: active ? 'var(--bk-ink)' : 'var(--bk-surface)', color: active ? 'var(--bk-surface)' : 'var(--bk-ink)', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+      {label}<span style={{ fontWeight: 500, opacity: 0.7 }}>{count}</span>
+    </button>
+  )
+}
+
+// A hidden file input inside a label, styled as a button.
+function PickPhotos({ label, onPick, disabled, multiple = true, capture, primary, testId, icon: Icon = ImagePlus, full }) {
+  const on = !disabled
+  return (
+    <label data-testid={testId}
+      style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, padding: '0 16px', borderRadius: 12, fontSize: 14, fontWeight: 600, cursor: on ? 'pointer' : 'default', width: full ? '100%' : undefined, boxSizing: 'border-box',
+        ...(primary
+          ? { background: on ? 'var(--bk-accent)' : 'var(--bk-bg-subtle)', color: on ? 'var(--bk-accent-button-text, #fff)' : 'var(--bk-muted)' }
+          : { background: 'var(--bk-surface)', border: '1px solid var(--bk-border)', color: on ? 'var(--bk-ink)' : 'var(--bk-muted)' }) }}>
+      <Icon size={18} />{label}
+      <input type="file" accept="image/*" multiple={multiple} capture={capture} disabled={disabled} aria-label={label}
+        onChange={e => { const f = [...(e.target.files || [])]; e.target.value = ''; onPick(f) }}
+        style={{ position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden', pointerEvents: 'none' }} />
+    </label>
+  )
+}
+
+function PoseGrid({ items, tileProps }) {
+  return (
+    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+      {items.map(item => <PoseTile key={item.id} item={item} {...tileProps(item)} />)}
+    </div>
+  )
+}
+
+function SectionTitle({ title, sub, big }) {
+  return (
+    <div style={{ margin: '0 0 12px' }}>
+      <h2 style={{ fontSize: big ? 22 : 17, fontFamily: 'var(--bk-font-display)', fontWeight: 700, color: 'var(--bk-ink)', margin: 0 }}>{title}</h2>
+      {sub && <p style={{ fontSize: 13, color: 'var(--bk-muted)', margin: '3px 0 0' }}>{sub}</p>}
+    </div>
+  )
+}
+
 export default function ShotListPage() {
   const { token } = useParams()
+  const desktop = useMediaQuery('(min-width: 768px)')
   const [data, setData] = useState(undefined) // undefined loading, null unavailable
   const [viewer, setViewer] = useState(() => getStoredShotListViewer(token))
-  const [open, setOpen] = useState(null)      // index into allItems
+  const [open, setOpen] = useState(null)      // { index, comments } into allItems
+  const [view, setView] = useState('all')     // all | poses | group | favorites | comments
+  const [listChat, setListChat] = useState(false)
+  const [addSheet, setAddSheet] = useState(false)
   const [actionError, setActionError] = useState('')
   const [uploading, setUploading] = useState(null)   // { n, of } while adding photos
-  const [uploadError, setUploadError] = useState('')
+  const [uploadNote, setUploadNote] = useState(null) // { error, text }
+  const { markSeen, unreadIn } = useSeen(token)
 
   const branding = data?.branding || { has_microsite: false, studio_name: null, logo_r2_key: null }
   const { bkVars } = useBookingBranding(branding)
@@ -482,7 +593,7 @@ export default function ShotListPage() {
   }, [token, apply])
 
   // The photographer's poses (top group, then sections), and the clients'
-  // own uploads in their own group at the end.
+  // own photos ("From the group") after them.
   const clientItems = useMemo(() => (data?.items || []).filter(i => i.source === 'client'), [data])
   const sections = useMemo(() => {
     if (!data) return []
@@ -492,8 +603,9 @@ export default function ShotListPage() {
       .filter(g => g.items.length > 0)
   }, [data])
   const allItems = useMemo(() => [...sections.flatMap(s => s.items), ...clientItems], [sections, clientItems])
+  const favoriteItems = useMemo(() => allItems.filter(i => i.favorited_by_me), [allItems])
 
-  // Comments on each pose, and on the whole list (item_id null).
+  // Messages on each pose, and on the whole list (item_id null).
   const commentsByItem = useMemo(() => {
     const by = { list: [] }
     for (const c of data?.comments || []) (c.item_id ? (by[c.item_id] ||= []) : by.list).push(c)
@@ -501,8 +613,10 @@ export default function ShotListPage() {
   }, [data])
 
   const srcFor = useCallback(item => shotListImageUrl(item.image_key, token, viewer?.id), [token, viewer])
-  const moveOpen = useCallback(dir => setOpen(i => (i + dir + allItems.length) % allItems.length), [allItems.length])
+  const avatarUrl = useCallback(key => shotListAvatarUrl(key, token, viewer?.id), [token, viewer])
+  const moveOpen = useCallback(dir => setOpen(o => ({ index: (o.index + dir + allItems.length) % allItems.length, comments: false })), [allItems.length])
   const closeOpen = useCallback(() => setOpen(null), [])
+  const closeListChat = useCallback(() => setListChat(false), [])
 
   if (data === undefined) return <LoadingScreen />
   if (!data) return <ErrorScreen title="Shot list unavailable" message="This link is wrong, or the shot list isn't shared right now. Check with your photographer." />
@@ -511,6 +625,12 @@ export default function ShotListPage() {
   const canFavorite = showFavorites && !data.is_locked && !!viewer
   const showComments = data.allow_comments
   const canComment = showComments && !data.is_locked && !!viewer
+  const signedIn = !!viewer && !!data.viewer
+  const canUpload = data.allow_uploads && !data.is_locked && signedIn
+  const showGroup = data.allow_uploads || clientItems.length > 0
+  const uploadsLeft = Math.max(0, (data.max_uploads_per_viewer || 0) - (data.viewer?.uploads_used || 0))
+  // On phones there is no "All": the bottom menu picks one part at a time.
+  const current = !desktop && view === 'all' ? 'poses' : (desktop && view === 'comments' ? 'all' : view)
 
   async function handleJoined(v) {
     setViewer(v)
@@ -521,6 +641,11 @@ export default function ShotListPage() {
     forgetShotListViewer(token)
     setViewer(null)
     load(null)
+  }
+
+  function choose(next) {
+    setView(next)
+    if (!desktop) window.scrollTo({ top: 0 })
   }
 
   async function handleToggle(item) {
@@ -544,41 +669,115 @@ export default function ShotListPage() {
   async function handlePostComment(itemId, text) {
     try {
       const comment = await addShotListComment(viewer.id, itemId, text)
-      setData(d => ({ ...d, comments: [...(d.comments || []), comment] }))
+      // The server's answer has no photo or author id; fill them in so the
+      // new bubble groups with the person's earlier ones.
+      const mine = { ...comment, author_id: comment.author_id ?? data.viewer.id, avatar_key: comment.avatar_key ?? data.viewer.avatar_key ?? null }
+      setData(d => ({ ...d, comments: [...(d.comments || []), mine] }))
     } catch (err) {
       load(viewer.id)
       if (err.message?.includes('locked')) throw new Error('This shot list was just locked, so comments are closed.')
       if (err.message?.includes('turned off')) throw new Error('Comments have been turned off for this shot list.')
-      throw new Error('Couldn’t post that. Please try again.')
+      throw new Error('Couldn’t send that. Please try again.')
     }
   }
 
-  const signedIn = !!viewer && !!data.viewer
-  const canUpload = data.allow_uploads && !data.is_locked && signedIn
-  const uploadsLeft = Math.max(0, (data.max_uploads_per_viewer || 0) - (data.viewer?.uploads_used || 0))
-  const showUploads = signedIn && (canUpload || clientItems.length > 0)
-
-  // Adds the chosen photos one at a time, up to the person's limit.
+  // Adds the chosen photos one at a time, up to the person's limit, then
+  // shows them in "From the group".
   async function handleUpload(files) {
     const list = [...files].slice(0, uploadsLeft)
     if (!list.length) return
-    setUploadError('')
+    setUploadNote(null)
+    let note = null
     try {
       for (let n = 0; n < list.length; n++) {
         setUploading({ n: n + 1, of: list.length })
         await uploadShotListReference(token, viewer.id, list[n])
       }
-      if (files.length > list.length) setUploadError(`Only ${list.length} added: that's your limit for this shot list.`)
+      if (files.length > list.length) note = { error: true, text: `Only ${list.length} added: that's your limit for this shot list.` }
+      else if (data.require_upload_approval) note = { error: false, text: `Thanks! ${studioName} will look at ${list.length === 1 ? 'it' : 'them'} before everyone sees ${list.length === 1 ? 'it' : 'them'}.` }
     } catch (err) {
-      setUploadError(err.message || 'Couldn’t add that photo. Please try again.')
+      note = { error: true, text: err.message || 'Couldn’t add that photo. Please try again.' }
     } finally {
       setUploading(null)
+      setAddSheet(false)
+      setUploadNote(note)
+      if (!desktop || view !== 'all') setView('group')
       load(viewer.id)
     }
   }
+
+  const chatProps = { studioName, avatarUrl, canComment, onPost: text => handlePostComment(null, text) }
   const lightboxComments = showComments
-    ? { byItem: commentsByItem, canComment, studioName, onPost: handlePostComment }
+    ? { byItem: commentsByItem, canComment, studioName, avatarUrl, onPost: handlePostComment, markSeen }
     : null
+  const nameOf = c => (c.from_photographer ? studioName : c.author)
+  const conversationRows = !showComments ? [] : [
+    ...(canComment || commentsByItem.list.length ? [{
+      key: 'list', title: 'The whole list', item: null, comments: commentsByItem.list,
+      people: participants(commentsByItem.list, { studioName, avatarUrl }), unread: unreadIn('list', commentsByItem.list), nameOf,
+    }] : []),
+    ...allItems.filter(i => commentsByItem[i.id]?.length).map(i => ({
+      key: i.id, title: itemName(i), item: i, comments: commentsByItem[i.id],
+      people: participants(commentsByItem[i.id], { studioName, avatarUrl }), unread: unreadIn(i.id, commentsByItem[i.id]), nameOf,
+    })).sort((a, b) => Date.parse(b.comments[b.comments.length - 1].created_at) - Date.parse(a.comments[a.comments.length - 1].created_at)),
+  ]
+  const unreadTotal = conversationRows.reduce((n, r) => n + r.unread, 0)
+  const openItem = (item, withComments) => {
+    const index = allItems.indexOf(item)
+    if (index >= 0) setOpen({ index, comments: !!withComments })
+  }
+  const tileProps = item => ({
+    src: srcFor(item), canFavorite, showFavorites: showFavorites && item.status === 'approved',
+    commentCount: showComments ? (commentsByItem[item.id]?.length || 0) : 0,
+    onOpen: it => openItem(it, false), onToggle: handleToggle,
+  })
+
+  const groupSub = canUpload
+    ? `Pose ideas people on this list have shared.${data.require_upload_approval ? ` ${studioName} looks at each one before everyone sees it.` : ''}`
+    : 'Pose ideas people on this list have shared.'
+  const posesPart = sections.length === 0 ? (
+    <p style={{ fontSize: 14, color: 'var(--bk-muted)', textAlign: 'center', padding: '40px 0' }}>
+      {studioName} hasn’t added any poses yet. Check back soon.
+    </p>
+  ) : sections.map(group => (
+    <section key={group.id || 'top'} style={{ marginBottom: 28 }} data-testid={group.id ? 'client-section' : 'client-top'}>
+      {group.title && <SectionTitle title={group.title} />}
+      <PoseGrid items={group.items} tileProps={tileProps} />
+    </section>
+  ))
+  const groupPart = (
+    <section data-testid="client-uploads" style={{ marginBottom: 28 }}>
+      <SectionTitle title="From the group" sub={groupSub} big={!desktop} />
+      {clientItems.length === 0 ? (
+        <p style={{ fontSize: 13, color: 'var(--bk-muted)', margin: 0 }}>
+          Nothing shared yet.{canUpload ? ` Tap “Add photo” to share a pose you’d love to try.` : ''}
+        </p>
+      ) : <PoseGrid items={clientItems} tileProps={tileProps} />}
+    </section>
+  )
+  const favoritesPart = (
+    <section data-testid="client-favorites" style={{ marginBottom: 28 }}>
+      <SectionTitle title="Your favorites" sub={favoriteItems.length ? `${favoriteItems.length} ${favoriteItems.length === 1 ? 'pose' : 'poses'}` : null} big={!desktop} />
+      {favoriteItems.length === 0
+        ? <p style={{ fontSize: 13, color: 'var(--bk-muted)', margin: 0 }}>Tap the heart on the poses you like and they’ll show up here.</p>
+        : <PoseGrid items={favoriteItems} tileProps={tileProps} />}
+    </section>
+  )
+
+  const uploadStatus = (uploading || uploadNote) && (
+    <p role={uploadNote?.error ? 'alert' : 'status'} data-testid="client-upload-status"
+      style={{ fontSize: 13, color: uploadNote?.error ? '#ef4444' : 'var(--bk-muted)', margin: '0 0 14px' }}>
+      {uploading ? `Adding ${uploading.n} of ${uploading.of}…` : uploadNote.text}
+    </p>
+  )
+
+  const navItems = [
+    { label: 'Poses', icon: LayoutGrid, onClick: () => choose('poses'), active: current === 'poses', testId: 'nav-poses' },
+    ...(showGroup ? [{ label: 'From group', icon: Users, onClick: () => choose('group'), active: current === 'group', testId: 'nav-group' }] : []),
+    ...(canUpload ? [{ label: 'Add photo', icon: ImagePlus, onClick: () => setAddSheet(true), color: 'var(--bk-accent)', testId: 'nav-add' }] : []),
+    ...(showFavorites ? [{ label: 'Favorites', icon: Heart, onClick: () => choose('favorites'), active: current === 'favorites', testId: 'nav-favorites' }] : []),
+    ...(showComments ? [{ label: 'Comments', icon: MessageCircle, onClick: () => choose('comments'), active: current === 'comments', testId: 'nav-comments', badge: unreadTotal }] : []),
+  ]
 
   return (
     <div style={{ ...bkVars, minHeight: '100vh', background: 'var(--bk-bg)', color: 'var(--bk-ink)', fontFamily: 'var(--bk-font-body)' }}>
@@ -600,7 +799,7 @@ export default function ShotListPage() {
         )}
       </TitleCard>
 
-      <div style={{ maxWidth: 960, margin: '0 auto', padding: '20px 16px 60px' }}>
+      <div style={{ maxWidth: 960, margin: '0 auto', padding: signedIn && !desktop ? '20px 16px calc(96px + env(safe-area-inset-bottom))' : '20px 16px 60px' }}>
         {!signedIn ? (
           <div style={{ maxWidth: 520, margin: '0 auto' }}>
             <JoinForm token={token} onJoined={handleJoined} />
@@ -612,87 +811,51 @@ export default function ShotListPage() {
                 <Lock size={14} /> {studioName} has locked this shot list. You can still look through it.
               </div>
             )}
-            {showFavorites && !data.is_locked && allItems.length > 0 && (
+
+            {desktop && (
+              <div data-testid="shot-list-toolbar"
+                style={{ position: 'sticky', top: 0, zIndex: 20, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '10px 12px', borderRadius: 14, background: 'var(--bk-surface)', border: '1px solid var(--bk-border)', marginBottom: 16 }}>
+                <Chip label="All" count={allItems.length} active={current === 'all'} onClick={() => choose('all')} testId="filter-all" />
+                <Chip label="Poses" count={allItems.length - clientItems.length} active={current === 'poses'} onClick={() => choose('poses')} testId="filter-poses" />
+                {showGroup && <Chip label="From the group" count={clientItems.length} active={current === 'group'} onClick={() => choose('group')} testId="filter-group" />}
+                {showFavorites && <Chip label="My favorites" count={favoriteItems.length} active={current === 'favorites'} onClick={() => choose('favorites')} testId="filter-favorites" />}
+                {canUpload && (
+                  <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                    <span data-testid="client-uploads-left" style={{ fontSize: 12, color: 'var(--bk-muted)' }}>{uploadsLeft} of {data.max_uploads_per_viewer} left</span>
+                    <PickPhotos label="Add a photo" primary onPick={handleUpload} disabled={!uploadsLeft || !!uploading} testId="client-add-photo" />
+                  </span>
+                )}
+              </div>
+            )}
+
+            {showFavorites && !data.is_locked && allItems.length > 0 && (current === 'all' || current === 'poses') && (
               <p style={{ fontSize: 13, color: 'var(--bk-muted)', margin: '0 0 16px' }}>
                 Tap the heart on the poses you like. Everyone on this list can see the favorites.
               </p>
             )}
             {actionError && <p role="alert" style={{ fontSize: 13, color: '#ef4444', margin: '0 0 12px' }}>{actionError}</p>}
+            {uploadStatus}
 
-            {allItems.length === 0 && !showUploads ? (
-              <p style={{ fontSize: 14, color: 'var(--bk-muted)', textAlign: 'center', padding: '40px 0' }}>
-                {studioName} hasn’t added any poses yet. Check back soon.
-              </p>
-            ) : sections.map(group => (
-              <section key={group.id || 'top'} style={{ marginBottom: 28 }} data-testid={group.id ? 'client-section' : 'client-top'}>
-                {group.title && (
-                  <h2 style={{ fontSize: 17, fontFamily: 'var(--bk-font-display)', fontWeight: 700, color: 'var(--bk-ink)', margin: '0 0 12px' }}>{group.title}</h2>
-                )}
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-                  {group.items.map(item => (
-                    <PoseTile key={item.id} item={item} src={srcFor(item)}
-                      canFavorite={canFavorite} showFavorites={showFavorites && item.status === 'approved'}
-                      commentCount={showComments ? (commentsByItem[item.id]?.length || 0) : 0}
-                      onOpen={it => setOpen(allItems.indexOf(it))} onToggle={handleToggle} />
-                  ))}
-                </div>
-              </section>
-            ))}
-
-            {showUploads && (
-              <section data-testid="client-uploads" style={{ marginBottom: 28 }}>
-                <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', margin: '0 0 12px' }}>
-                  <div>
-                    <h2 style={{ fontSize: 17, fontFamily: 'var(--bk-font-display)', fontWeight: 700, color: 'var(--bk-ink)', margin: 0 }}>Shared by the group</h2>
-                    <p style={{ fontSize: 13, color: 'var(--bk-muted)', margin: '4px 0 0' }}>
-                      {canUpload
-                        ? `Got a pose you love? Add a reference photo.${data.require_upload_approval ? ` ${studioName} will look at it before everyone sees it.` : ''}`
-                        : 'Reference photos people on this list have added.'}
-                    </p>
-                  </div>
-                  {canUpload && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span data-testid="client-uploads-left" style={{ fontSize: 12, color: 'var(--bk-muted)' }}>
-                        {uploadsLeft} of {data.max_uploads_per_viewer} left
-                      </span>
-                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '10px 14px', borderRadius: 10, background: uploadsLeft && !uploading ? 'var(--bk-accent)' : 'var(--bk-bg-subtle)', color: uploadsLeft && !uploading ? 'var(--bk-accent-button-text, #fff)' : 'var(--bk-muted)', fontSize: 14, fontWeight: 600, cursor: uploadsLeft && !uploading ? 'pointer' : 'default' }}>
-                        <ImagePlus size={16} />
-                        {uploading ? `Adding ${uploading.n} of ${uploading.of}…` : 'Add a reference photo'}
-                        <input type="file" accept="image/*" multiple disabled={!uploadsLeft || !!uploading}
-                          aria-label="Add a reference photo"
-                          onChange={e => { const f = [...(e.target.files || [])]; e.target.value = ''; handleUpload(f) }}
-                          style={{ position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden' }} />
-                      </label>
-                    </div>
-                  )}
-                </div>
-                {uploadError && <p role="alert" style={{ fontSize: 13, color: '#ef4444', margin: '0 0 12px' }}>{uploadError}</p>}
-                {clientItems.length === 0 ? (
-                  <p style={{ fontSize: 13, color: 'var(--bk-muted)', margin: 0, padding: '18px 16px', borderRadius: 12, border: '1.5px dashed var(--bk-border)', textAlign: 'center' }}>
-                    Nothing shared yet.
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-                    {clientItems.map(item => (
-                      <PoseTile key={item.id} item={item} src={srcFor(item)}
-                        canFavorite={canFavorite} showFavorites={showFavorites && item.status === 'approved'}
-                        commentCount={showComments ? (commentsByItem[item.id]?.length || 0) : 0}
-                        onOpen={it => setOpen(allItems.indexOf(it))} onToggle={handleToggle} />
-                    ))}
-                  </div>
-                )}
-              </section>
+            {current === 'all' && <>{posesPart}{clientItems.length > 0 && groupPart}</>}
+            {current === 'poses' && posesPart}
+            {current === 'group' && groupPart}
+            {current === 'favorites' && favoritesPart}
+            {current === 'comments' && (
+              <Conversations rows={conversationRows} srcFor={srcFor} canComment={canComment}
+                onOpenList={() => { markSeen('list'); setListChat(true) }} onOpenItem={item => openItem(item, true)} />
             )}
 
-            {showComments && (canComment || commentsByItem.list.length > 0) && (
+            {desktop && showComments && (canComment || commentsByItem.list.length > 0) && (
               <section data-testid="client-list-comments"
                 style={{ background: 'var(--bk-surface)', border: '1px solid var(--bk-border)', borderRadius: 16, padding: '18px 20px', marginTop: 8 }}>
-                <h2 style={{ fontSize: 17, fontFamily: 'var(--bk-font-display)', fontWeight: 700, color: 'var(--bk-ink)', margin: '0 0 4px' }}>Comments</h2>
-                <p style={{ fontSize: 13, color: 'var(--bk-muted)', margin: '0 0 14px' }}>
-                  Questions or ideas about the whole shoot. To comment on one pose, open it.
-                </p>
-                <CommentThread comments={commentsByItem.list} studioName={studioName} canComment={canComment}
-                  placeholder="Add a comment…" onPost={text => handlePostComment(null, text)} testId="client-list-thread" />
+                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
+                  <div>
+                    <h2 style={{ fontSize: 17, fontFamily: 'var(--bk-font-display)', fontWeight: 700, color: 'var(--bk-ink)', margin: 0 }}>Comments on the whole list</h2>
+                    <p style={{ fontSize: 13, color: 'var(--bk-muted)', margin: '3px 0 0' }}>For the whole shoot: outfits, timing, what to bring. To talk about one pose, open it.</p>
+                  </div>
+                  {commentsByItem.list.length > 0 && <FaceStack people={participants(commentsByItem.list, { studioName, avatarUrl })} />}
+                </div>
+                <ShotListChat comments={commentsByItem.list} {...chatProps} placeholder="Message everyone…" testId="client-list-thread" />
               </section>
             )}
           </>
@@ -700,9 +863,42 @@ export default function ShotListPage() {
         <FinalVaultFooter />
       </div>
 
+      {signedIn && !desktop && (
+        <MobileBottomNav items={navItems} activeColor="var(--bk-ink)" inactiveColor="var(--bk-muted)"
+          navStyle={{ background: 'var(--bk-surface)', borderTop: '1px solid var(--bk-border)' }} />
+      )}
+
+      <BottomSheet open={addSheet && !desktop} onClose={() => { if (!uploading) setAddSheet(false) }} zIndex={50}
+        sheetStyle={{ ...bkVars, background: 'var(--bk-surface)', borderColor: 'var(--bk-border)', color: 'var(--bk-ink)', fontFamily: 'var(--bk-font-body)' }}>
+        <div data-testid="client-add-sheet" style={{ padding: '0 18px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <p style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>Share a pose idea</p>
+          <p style={{ margin: 0, fontSize: 13, color: 'var(--bk-muted)', lineHeight: 1.5 }}>
+            A photo of a pose you’d love to try.{data.require_upload_approval ? ` ${studioName} looks at each one before everyone sees it.` : ''}
+          </p>
+          <p data-testid="client-uploads-left" style={{ margin: 0, fontSize: 12, fontWeight: 600, color: 'var(--bk-muted)' }}>{uploadsLeft} of {data.max_uploads_per_viewer} left</p>
+          {uploading ? (
+            <p role="status" style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Adding {uploading.n} of {uploading.of}…</p>
+          ) : uploadsLeft > 0 ? (
+            <>
+              <PickPhotos label="Take a photo" primary full capture="environment" multiple={false} icon={Camera} onPick={handleUpload} />
+              <PickPhotos label="Choose from your photos" full onPick={handleUpload} />
+            </>
+          ) : (
+            <p style={{ margin: 0, fontSize: 14 }}>You’ve shared as many as you can for this shot list.</p>
+          )}
+        </div>
+      </BottomSheet>
+
+      {listChat && !desktop && (
+        <div style={{ ...bkVars, color: 'var(--bk-ink)', fontFamily: 'var(--bk-font-body)' }}>
+          <ListChatScreen comments={commentsByItem.list} people={participants(commentsByItem.list, { studioName, avatarUrl })}
+            chatProps={chatProps} onBack={closeListChat} />
+        </div>
+      )}
+
       {open !== null && (
-        <Lightbox items={allItems} index={open} srcFor={srcFor} canFavorite={canFavorite} showFavorites={showFavorites}
-          comments={lightboxComments} bkVars={bkVars}
+        <Lightbox items={allItems} index={open.index} srcFor={srcFor} canFavorite={canFavorite} showFavorites={showFavorites}
+          comments={lightboxComments} bkVars={bkVars} startWithComments={open.comments}
           onToggle={handleToggle} onMove={moveOpen} onClose={closeOpen} />
       )}
     </div>

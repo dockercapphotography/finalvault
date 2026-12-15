@@ -31,6 +31,7 @@ create table photographers (
   display_name text,
   business_name text,
   logo_r2_key text,
+  avatar_r2_key text,
   payment_links jsonb default '{}'::jsonb,
   created_at timestamptz default now(),
   updated_at timestamptz default now()
@@ -55,6 +56,7 @@ create table clients (
   id uuid primary key default gen_random_uuid(),
   photographer_id uuid references photographers(id) on delete cascade,
   first_name text, last_name text, email text,
+  avatar_r2_key text,
   portal_token text unique,
   created_at timestamptz default now(), updated_at timestamptz default now()
 );
