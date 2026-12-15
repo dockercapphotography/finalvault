@@ -505,8 +505,15 @@ test.describe('on a phone, the bottom menu', () => {
     await expect(poseSheet).toBeVisible()
     await expect(poseSheet.locator('[data-from="photographer"]')).toContainText('pw blue is great')
     await expect(poseSheet.locator('[data-from="photographer"]')).toContainText('Photographer')
+    // Closing the sheet keeps the page behind locked while the pose is open,
+    // and closing the pose unlocks it (Dec 14: the page used to stay frozen).
+    const overflow = () => page.evaluate(() => [document.documentElement.style.overflow, document.body.style.overflow])
     await poseSheet.getByRole('button', { name: 'Back to the photo' }).click()
+    await expect(poseSheet).toHaveCount(0)
+    expect(await overflow()).toEqual(['hidden', 'hidden'])
     await page.getByRole('button', { name: 'Close' }).click()
+    await expect(page.getByTestId('client-pose-lightbox')).toHaveCount(0)
+    await expect.poll(overflow).toEqual(['', ''])
     await expect(page.getByTestId('nav-comments-badge')).toHaveCount(0)
 
     const { data: mine } = await sb().from('shot_list_comments').select('item_id, body').eq('shot_list_id', list.id).eq('body', 'pw matching blues!')
