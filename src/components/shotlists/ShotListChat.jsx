@@ -74,16 +74,16 @@ function timeLabel(d) {
   return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 }
 
-function Bubble({ c, first, dark, studioName, avatarUrl }) {
+function Bubble({ c, first, dark, studioName, avatarUrl, testId, actions }) {
   const when = timeLabel(new Date(c.created_at))
   const meta = { fontSize: 11, color: dark ? 'rgba(255,255,255,0.5)' : 'var(--bk-muted)', marginTop: 3 }
   const text = { padding: '9px 13px', fontSize: 14, lineHeight: 1.45, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }
 
   if (c.mine) {
     return (
-      <div data-testid="client-comment" data-from="me" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+      <div data-testid={testId} data-from="me" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
         <div style={{ ...text, maxWidth: '80%', borderRadius: '18px 18px 4px 18px', background: 'var(--bk-accent)', color: 'var(--bk-accent-button-text, #fff)' }}>{c.body}</div>
-        <span style={meta}>You · {when}</span>
+        <span style={meta}>You · {when}{actions?.(c)}</span>
       </div>
     )
   }
@@ -96,7 +96,7 @@ function Bubble({ c, first, dark, studioName, avatarUrl }) {
       ? { background: 'rgba(255,255,255,0.12)', color: '#fff' }
       : { background: 'color-mix(in srgb, var(--bk-ink) 6%, var(--bk-surface))', color: 'var(--bk-ink)' })
   return (
-    <div data-testid="client-comment" data-from={studio ? 'photographer' : 'other'} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+    <div data-testid={testId} data-from={studio ? 'photographer' : 'other'} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
       {first ? <ChatAvatar name={name} url={avatarUrl(c.avatar_key)} /> : <span style={{ width: 30, flexShrink: 0 }} />}
       <div style={{ maxWidth: '80%', minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
         {first && (
@@ -108,15 +108,17 @@ function Bubble({ c, first, dark, studioName, avatarUrl }) {
           </span>
         )}
         <div style={{ ...text, borderRadius: '18px 18px 18px 4px', ...bubble }}>{c.body}</div>
-        <span style={meta}>{when}</span>
+        <span style={meta}>{when}{actions?.(c)}</span>
       </div>
     </div>
   )
 }
 
 // One conversation. fill: the messages scroll on their own (newest in
-// view) and the box stays at the bottom.
-export default function ShotListChat({ comments, canComment, onPost, placeholder, dark, fill, testId, studioName, avatarUrl, emptyText }) {
+// view) and the box stays at the bottom. The photographer's Session page
+// card uses it too (step 7a), with itemTestId and actions (a Hide link
+// under each message); there "You" is the photographer.
+export default function ShotListChat({ comments, canComment, onPost, placeholder, dark, fill, testId, studioName, avatarUrl, emptyText, itemTestId = 'client-comment', actions, before }) {
   const [body, setBody] = useState('')
   const [posting, setPosting] = useState(false)
   const [error, setError] = useState('')
@@ -152,7 +154,7 @@ export default function ShotListChat({ comments, canComment, onPost, placeholder
       lastKey = null
     }
     const key = authorKey(c)
-    rows.push(<Bubble key={c.id} c={c} first={key !== lastKey} dark={dark} studioName={studioName} avatarUrl={avatarUrl} />)
+    rows.push(<Bubble key={c.id} c={c} first={key !== lastKey} dark={dark} studioName={studioName} avatarUrl={avatarUrl} testId={itemTestId} actions={actions} />)
     lastDay = day
     lastKey = key
   }
@@ -162,6 +164,7 @@ export default function ShotListChat({ comments, canComment, onPost, placeholder
     <div data-testid={testId} style={{ display: 'flex', flexDirection: 'column', gap: 12, ...(fill ? { height: '100%', minHeight: 0 } : {}) }}>
       <div ref={scroller}
         style={{ display: 'flex', flexDirection: 'column', gap: 10, ...(fill ? { flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', paddingRight: 4 } : {}) }}>
+        {before}
         {comments.length === 0 && (
           <p style={{ fontSize: 13, color: muted, margin: 0 }}>{emptyText || (canComment ? 'No messages yet. Start the conversation.' : 'No messages yet.')}</p>
         )}

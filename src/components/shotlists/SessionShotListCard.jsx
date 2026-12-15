@@ -8,7 +8,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import {
   Plus, MoreVertical, GripVertical, ImageOff, Pencil, Trash2, StickyNote, FolderInput, MessageCircle, Heart,
-  ArrowUp, ArrowDown, Settings, ListPlus, Lock, LinkIcon, ExternalLink,
+  ArrowUp, ArrowDown, Settings, ListPlus, Lock, LinkIcon, ExternalLink, Check, X, Clock,
 } from 'lucide-react'
 import PortalMenu from '../ui/PortalMenu.jsx'
 import Modal from '../ui/Modal.jsx'
@@ -21,10 +21,13 @@ import ShotListComments from './ShotListComments.jsx'
 import ShotListPoseDetail from './ShotListPoseDetail.jsx'
 import { usePosePreviews } from '../../hooks/usePosePreviews.js'
 import { getPublicBaseUrl } from '../../utils/publicBaseUrl.js'
+import { supabase } from '../../supabaseClient.js'
+import { getClientAvatarUrl } from '../../utils/crmApi.js'
 import {
   getShotList, createShotList, updateShotList, deleteShotList,
   createShotListSection, updateShotListSection, deleteShotListSection,
   addPosesToShotList, updateShotListItem, removeShotListItem, saveShotListOrder,
+  approveShotListUpload, removeClientUpload,
 } from '../../utils/shotListApi.js'
 
 // Session Detail → Shot List (v1.7.0 step 5a).
@@ -36,6 +39,11 @@ import {
 // clients favorited it and how many comments it has; clicking it opens the
 // pose detail panel (ShotListPoseDetail) with who favorited it and its
 // comments. Comments on the whole list sit at the bottom of the card.
+//
+// Step 7a: photos clients upload wait in "Waiting for your approval" at the
+// top (Approve / Reject -- rejecting deletes the photo) when the list asks
+// for approval; approved ones sit in their own "From clients" group, named
+// after who shared them. Comments read like the client page's chat.
 
 function SectionCard({ title, action, children }) {
   return (
@@ -53,8 +61,13 @@ function SectionCard({ title, action, children }) {
 const menuTriggerStyle = { width: 32, height: 32, color: 'var(--text-secondary)', cursor: 'pointer' }
 
 function poseName(item) {
+  if (item.source === 'client') return `${item.uploader?.display_name?.trim() || 'A client'}'s idea`
   return item.pose?.title?.trim() || 'Untitled pose'
 }
+
+// Previews are looked up by the pose for library items and by the item
+// itself for a client's photo.
+const previewId = item => item.pose?.id || item.id
 
 function ShotListItem({ item, previewUrl, previewFailed, menuItems, commentCount, favoriteCount, selected, onOpen }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id })
@@ -139,7 +152,7 @@ function ShotListGroup({ group, sensors, previewUrls, previewFailed, itemMenu, o
         <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
           {group.items.map(item => (
             <ShotListItem key={item.id} item={item}
-              previewUrl={previewUrls[item.pose?.id]} previewFailed={previewFailed[item.pose?.id]}
+              previewUrl={previewUrls[previewId(item)]} previewFailed={previewFailed[previewId(item)]}
               menuItems={itemMenu(item)} commentCount={commentCounts[item.id] || 0}
               favoriteCount={favoritesByItem[item.id]?.length || 0}
               selected={openId === item.id} onOpen={onOpen} />
@@ -207,14 +220,42 @@ export default function SessionShotListCard({ session, onToast }) {
     return by
   }, [list])
 
-  const poses = useMemo(() => (list?.items || []).map(i => i.pose).filter(Boolean), [list])
+  const poses = useMemo(() => (list?.items || [])
+    .map(i => i.pose || (i.source === 'client' ? { id: i.id, r2_key: i.r2_key } : null)).filter(Boolean), [list])
   const { previewUrls, previewFailed } = usePosePreviews(poses)
 
+  // Library poses: the top group, then each section. Clients' approved
+  // photos: their own group at the end. Pending ones: the approval queue.
   const groups = useMemo(() => {
     if (!list) return []
-    const top = { id: null, title: null, items: list.items.filter(i => !i.section_id) }
-    return [top, ...list.sections.map(s => ({ ...s, items: list.items.filter(i => i.section_id === s.id) }))]
+    const library = list.items.filter(i => i.source !== 'client')
+    const top = { id: null, title: null, items: library.filter(i => !i.section_id) }
+    const fromClients = list.items.filter(i => i.source === 'client' && i.status === 'approved')
+    return [
+      top,
+      ...list.sections.map(s => ({ ...s, items: library.filter(i => i.section_id === s.id) })),
+      ...(fromClients.length ? [{ id: 'clients', title: 'From clients', clients: true, items: fromClients }] : []),
+    ]
   }, [list])
+  const pending = useMemo(() => (list?.items || []).filter(i => i.source === 'client' && i.status === 'pending'), [list])
+
+  // The session's own client's photo, for their messages (same rule as the
+  // client page: matched by email, and only this session's client).
+  const [clientPhoto, setClientPhoto] = useState(null) // { email, url }
+  useEffect(() => {
+    if (!session.client_id) return
+    let cancelled = false
+    ;(async () => {
+      const { data: client } = await supabase.from('clients').select('email, avatar_r2_key').eq('id', session.client_id).maybeSingle()
+      if (!client?.email || !client.avatar_r2_key) return
+      const { data: { session: auth } } = await supabase.auth.getSession()
+      const url = await getClientAvatarUrl(client.avatar_r2_key, auth?.access_token)
+      if (!cancelled && url) setClientPhoto({ email: client.email.trim().toLowerCase(), url })
+    })().catch(() => {})
+    return () => { cancelled = true }
+  }, [session.client_id])
+  const avatarFor = useMemo(() => c =>
+    (clientPhoto && !c.photographer_id && c.viewer?.email?.trim().toLowerCase() === clientPhoto.email ? clientPhoto.url : null), [clientPhoto])
 
   function toast(message, type = 'success') { onToast?.({ message, type }) }
 
@@ -264,9 +305,27 @@ export default function SessionShotListCard({ session, onToast }) {
 
   function handleRemove(item) {
     run(async () => {
-      await removeShotListItem(item.id)
+      if (item.source === 'client') await removeClientUpload(item)
+      else await removeShotListItem(item.id)
       setList(l => ({ ...l, items: l.items.filter(i => i.id !== item.id) }))
+      if (openId === item.id) setOpenId(null)
     }, 'Couldn’t remove the pose.')
+  }
+
+  function handleApprove(item) {
+    run(async () => {
+      await approveShotListUpload(item.id)
+      patchItem(item.id, { status: 'approved' })
+      toast(`Approved ${poseName(item)}`)
+    }, 'Couldn’t approve the photo.')
+  }
+
+  function handleReject(item) {
+    run(async () => {
+      await removeClientUpload(item)
+      setList(l => ({ ...l, items: l.items.filter(i => i.id !== item.id) }))
+      toast(`Rejected ${poseName(item)}`)
+    }, 'Couldn’t reject the photo.')
   }
 
   function handleMove(item, sectionId) {
@@ -306,6 +365,12 @@ export default function SessionShotListCard({ session, onToast }) {
   }
 
   function itemMenu(item) {
+    if (item.source === 'client') {
+      return [
+        { label: item.note ? 'Edit note' : 'Add note', icon: <StickyNote size={13} />, onClick: () => setNoteDraft({ item, value: item.note || '' }) },
+        { label: 'Remove and delete photo', icon: <Trash2 size={13} />, onClick: () => handleRemove(item), danger: true },
+      ]
+    }
     const moveTargets = [
       ...(item.section_id ? [{ label: 'No section', onClick: () => handleMove(item, null) }] : []),
       ...list.sections.filter(s => s.id !== item.section_id).map(s => ({ label: s.title, onClick: () => handleMove(item, s.id) })),
@@ -397,12 +462,13 @@ export default function SessionShotListCard({ session, onToast }) {
     )
   }
 
-  const total = list.items.length
+  const total = list.items.filter(i => i.source !== 'client').length
+  const clientCount = list.items.filter(i => i.source === 'client' && i.status === 'approved').length
   const sectionCount = list.sections.length
   const listComments = list.comments.filter(c => !c.item_id)
   // Poses in the order the card shows them (top group, then each section),
   // for Previous / Next in the detail panel.
-  const ordered = groups.flatMap(g => g.items)
+  const ordered = [...pending, ...groups.flatMap(g => g.items)]
   const openIndex = ordered.findIndex(i => i.id === openId)
   const openItem = openIndex >= 0 ? ordered[openIndex] : null
 
@@ -431,10 +497,11 @@ export default function SessionShotListCard({ session, onToast }) {
       )}>
       {/* Counts and status on the left; the client link on the right. */}
       <div className="px-5 py-3 flex flex-wrap items-center gap-x-3 gap-y-2" style={{ borderBottom: '1px solid var(--border)' }}>
-        {total > 0 && (
+        {(total > 0 || clientCount > 0) && (
         <p className="text-xs" style={{ color: 'var(--text-muted)' }} data-testid="shot-list-summary">
           {total} {total === 1 ? 'pose' : 'poses'}
           {sectionCount > 0 && ` · ${sectionCount} ${sectionCount === 1 ? 'section' : 'sections'}`}
+          {clientCount > 0 && ` · ${clientCount} from clients`}
         </p>
         )}
         {(list.favorites.length > 0 || list.comments.length > 0) && (
@@ -467,14 +534,59 @@ export default function SessionShotListCard({ session, onToast }) {
         )}
       </div>
 
+      {pending.length > 0 && (
+        <div className="px-5 py-4" data-testid="shot-list-approvals"
+          style={{ borderBottom: '1px solid var(--border)', background: 'rgba(245, 158, 11, 0.06)' }}>
+          <p className="text-sm font-semibold flex items-center gap-1.5 mb-3" style={{ color: 'var(--text)' }}>
+            <Clock size={14} style={{ color: '#d97706' }} />Waiting for your approval
+            <span className="font-normal text-xs" style={{ color: 'var(--text-muted)' }}>{pending.length}</span>
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {pending.map(item => {
+              const name = poseName(item)
+              const url = previewUrls[previewId(item)]
+              return (
+                <div key={item.id} data-testid="shot-list-pending" data-item-id={item.id}>
+                  <button type="button" onClick={() => setOpenId(item.id)} aria-label={`Open ${name}`}
+                    className="block w-full rounded-lg overflow-hidden"
+                    style={{ aspectRatio: '4 / 5', background: 'var(--surface-raised)', border: 'none', padding: 0, cursor: 'pointer' }}>
+                    {url ? <img src={url} alt="" className="w-full h-full" style={{ objectFit: 'cover' }} />
+                      : previewFailed[previewId(item)] ? <span className="w-full h-full flex items-center justify-center" style={{ color: 'var(--text-muted)' }}><ImageOff size={18} /></span> : null}
+                  </button>
+                  <p className="text-xs font-medium mt-1.5 truncate" style={{ color: 'var(--text)' }}>{name}</p>
+                  <div className="flex gap-1.5 mt-1.5">
+                    <button type="button" onClick={() => handleApprove(item)} disabled={busy} aria-label={`Approve ${name}`}
+                      className="flex-1 flex items-center justify-center gap-1 text-xs font-medium rounded-lg py-1.5"
+                      style={{ background: '#10b981', color: '#fff', border: 'none', cursor: 'pointer' }}>
+                      <Check size={12} />Approve
+                    </button>
+                    <button type="button" onClick={() => handleReject(item)} disabled={busy} aria-label={`Reject ${name}`}
+                      className="flex-1 flex items-center justify-center gap-1 text-xs font-medium rounded-lg py-1.5"
+                      style={{ background: 'var(--surface-raised)', color: 'var(--text-secondary)', border: 'none', cursor: 'pointer' }}>
+                      <X size={12} />Reject
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
       {/* A line between groups only; the card's own border closes the last one. */}
       {groups.filter(g => g.id !== null || g.items.length > 0 || sectionCount === 0).map((group, n) => {
         const isTop = group.id === null
-        const index = isTop ? -1 : list.sections.findIndex(s => s.id === group.id)
+        const index = isTop || group.clients ? -1 : list.sections.findIndex(s => s.id === group.id)
         return (
           <div key={group.id || 'top'} className="px-5 py-4" style={{ borderTop: n > 0 ? '1px solid var(--border)' : 'none' }}
-            data-testid={isTop ? 'shot-list-top' : 'shot-list-section'} data-section-title={group.title || undefined}>
-            {!isTop && (
+            data-testid={isTop ? 'shot-list-top' : group.clients ? 'shot-list-from-clients' : 'shot-list-section'} data-section-title={group.title || undefined}>
+            {group.clients && (
+              <p className="text-sm font-semibold mb-3" style={{ color: 'var(--text)' }}>
+                From clients
+                <span className="font-normal text-xs ml-2" style={{ color: 'var(--text-muted)' }}>{group.items.length}</span>
+              </p>
+            )}
+            {!isTop && !group.clients && (
               <div className="flex items-center justify-between gap-2 mb-3">
                 <p className="text-sm font-semibold truncate" style={{ color: 'var(--text)' }}>
                   {group.title}
@@ -522,7 +634,7 @@ export default function SessionShotListCard({ session, onToast }) {
             <span className="font-normal text-xs" style={{ color: 'var(--text-muted)' }}>{listComments.length}</span>
           </p>
           <ShotListComments listId={list.id} comments={listComments} allComments={list.comments}
-            onChange={comments => setList(l => ({ ...l, comments }))} onToast={onToast}
+            onChange={comments => setList(l => ({ ...l, comments }))} onToast={onToast} avatarFor={avatarFor}
             testId="shot-list-list-comments" placeholder="Write to everyone on the list…"
             emptyText={list.allow_comments ? 'Nothing yet. Comments on a single pose are in its details (click the pose).' : 'Comments are turned off in Settings.'} />
         </div>
@@ -531,7 +643,8 @@ export default function SessionShotListCard({ session, onToast }) {
       {openItem && (
         <ShotListPoseDetail
           list={list} item={openItem} name={poseName(openItem)}
-          previewUrl={previewUrls[openItem.pose?.id]} previewFailed={previewFailed[openItem.pose?.id]}
+          previewUrl={previewUrls[previewId(openItem)]} previewFailed={previewFailed[previewId(openItem)]}
+          avatarFor={avatarFor}
           favoritedBy={favoritesByItem[openItem.id] || []}
           comments={list.comments.filter(c => c.item_id === openItem.id)}
           onChangeComments={comments => setList(l => ({ ...l, comments }))}

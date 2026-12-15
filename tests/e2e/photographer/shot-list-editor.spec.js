@@ -301,3 +301,85 @@ test('a pose opens in the detail panel with its favorites and comments; replies 
   const { data: hidden } = await sb().from('shot_list_comments').select('deleted_at').eq('body', 'pw should we bring a blanket?').single()
   expect(hidden.deleted_at).not.toBeNull()
 })
+
+// Step 7a: photos clients upload wait for approval on the card. Approving
+// moves one to "From clients"; rejecting deletes the item and its file
+// (the worker's delete is answered by the test), and so does deleting the
+// shot list.
+test('client photos wait for approval; reject and delete remove their files', async ({ page }) => {
+  const session = await seedSession()
+  const poses = await seedPoses(['a'])
+  const list = await seedList(session.id, [poses.a])
+  const { data: emma } = await sb().from('shot_list_viewers')
+    .insert({ shot_list_id: list.id, session_id: crypto.randomUUID().replace(/-/g, ''), display_name: 'Emma', email: 'emma@example.com' })
+    .select('id').single()
+  const { data: jake } = await sb().from('shot_list_viewers')
+    .insert({ shot_list_id: list.id, session_id: crypto.randomUUID().replace(/-/g, ''), display_name: 'Jake', email: 'jake@example.com' })
+    .select('id').single()
+  const key = name => `photographers/${pid}/poses/lists/${list.id}/pw-${name}-${crypto.randomUUID()}.webp`
+  const uploads = { emma: key('emma'), jake: key('jake'), mia: key('mia') }
+  const { error } = await sb().from('shot_list_items').insert([
+    { shot_list_id: list.id, source: 'client', r2_key: uploads.emma, file_size: 1, status: 'pending', uploaded_by_viewer_id: emma.id, sort_order: 5 },
+    { shot_list_id: list.id, source: 'client', r2_key: uploads.jake, file_size: 1, status: 'pending', uploaded_by_viewer_id: jake.id, sort_order: 6 },
+    { shot_list_id: list.id, source: 'client', r2_key: uploads.mia, file_size: 1, status: 'approved', uploaded_by_viewer_id: jake.id, sort_order: 7 },
+  ])
+  if (error) throw error
+  const deleted = []
+  await page.route('**/delete/**', route => {
+    deleted.push(decodeURIComponent(new URL(route.request().url()).pathname.replace(/^\/delete\//, '')))
+    return route.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: JSON.stringify({ ok: true }) })
+  })
+
+  const card = await openCard(page, session)
+  const queue = card.getByTestId('shot-list-approvals')
+  await expect(queue.getByTestId('shot-list-pending')).toHaveCount(2)
+  await expect(queue).toContainText("Emma's idea")
+  await expect(card.getByTestId('shot-list-from-clients').getByTestId('shot-list-item')).toHaveCount(1)
+  await expect(card.getByTestId('shot-list-summary')).toContainText('1 pose')
+  await expect(card.getByTestId('shot-list-summary')).toContainText('1 from clients')
+
+  // Approve Emma's
+  await queue.getByRole('button', { name: "Approve Emma's idea" }).click()
+  await expect(queue.getByTestId('shot-list-pending')).toHaveCount(1)
+  await expect(card.getByTestId('shot-list-from-clients').getByTestId('shot-list-item')).toHaveCount(2)
+  await expect.poll(async () => (await sb().from('shot_list_items').select('status').eq('r2_key', uploads.emma).single()).data.status).toBe('approved')
+
+  // Reject Jake's: gone, file deleted, queue closes
+  await queue.getByRole('button', { name: "Reject Jake's idea" }).click()
+  await expect(card.getByTestId('shot-list-approvals')).toHaveCount(0)
+  await expect.poll(async () => (await sb().from('shot_list_items').select('id').eq('r2_key', uploads.jake)).data.length).toBe(0)
+  expect(deleted).toEqual([uploads.jake])
+
+  // Deleting the list deletes the remaining client files too.
+  await chooseFromMenu(page, card.getByRole('button', { name: 'Shot list actions' }), 'Delete shot list')
+  await page.getByRole('button', { name: 'Delete shot list' }).last().click()
+  await expect(card.getByRole('button', { name: 'Create shot list' })).toBeVisible()
+  await expect.poll(() => [...deleted].sort()).toEqual([uploads.jake, uploads.emma, uploads.mia].sort())
+})
+
+// Step 7a: comments on the card read like the client page: your replies on
+// the right, clients on the left with their names; Hide still works.
+test('card comments are a chat: your replies on the right, clients on the left', async ({ page }) => {
+  const session = await seedSession()
+  const poses = await seedPoses(['a'])
+  const list = await seedList(session.id, [poses.a])
+  const { data: emma } = await sb().from('shot_list_viewers')
+    .insert({ shot_list_id: list.id, session_id: crypto.randomUUID().replace(/-/g, ''), display_name: 'Emma', email: 'emma@example.com' })
+    .select('id').single()
+  await sb().from('shot_list_comments').insert([
+    { shot_list_id: list.id, viewer_id: emma.id, body: 'pw what should we wear?' },
+    { shot_list_id: list.id, photographer_id: pid, body: 'pw blues and creams' },
+  ])
+  const card = await openCard(page, session)
+  const thread = card.getByTestId('shot-list-list-comments')
+  await expect(thread.locator('[data-from="other"]')).toContainText('Emma')
+  await expect(thread.locator('[data-from="other"]')).toContainText('pw what should we wear?')
+  await expect(thread.locator('[data-from="me"]')).toContainText('pw blues and creams')
+  await expect(thread.locator('[data-from="me"]')).toContainText('You ·')
+
+  await thread.getByRole('textbox', { name: 'Write to everyone on the list…' }).fill('pw see you Saturday')
+  await thread.getByRole('button', { name: 'Post' }).click()
+  await expect(thread.locator('[data-from="me"]')).toHaveCount(2)
+  await thread.getByRole('button', { name: 'Hide comment from Emma' }).click()
+  await expect(thread.locator('[data-from="other"]')).toHaveCount(0)
+})

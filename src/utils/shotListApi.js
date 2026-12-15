@@ -1,4 +1,5 @@
 import { supabase } from '../supabaseClient.js'
+import { deleteFromR2 } from './r2.js'
 
 // ── Session shot lists (v1.7.0) ──────────────────────────────────────────
 // Tables from sql/123: session_shot_lists (one per session), shot_list_sections,
@@ -11,8 +12,8 @@ import { supabase } from '../supabaseClient.js'
 
 const LIST_FIELDS = 'id, session_id, share_token, intro_note, is_active, allow_favorites, allow_comments, allow_uploads, require_upload_approval, max_uploads_per_viewer, is_locked, created_at, updated_at'
 // Comments shown on the card: not hidden ones (deleted_at), oldest first.
-const COMMENT_FIELDS = 'id, item_id, body, created_at, deleted_at, photographer_id, viewer:shot_list_viewers(display_name)'
-const ITEM_FIELDS = 'id, section_id, source, library_image_id, r2_key, width, height, status, note, sort_order, created_at, pose:pose_library_images(id, r2_key, title, tags, width, height, archived_at)'
+const COMMENT_FIELDS = 'id, item_id, body, created_at, deleted_at, photographer_id, viewer_id, viewer:shot_list_viewers(display_name, email)'
+const ITEM_FIELDS = 'id, section_id, source, library_image_id, r2_key, width, height, status, note, sort_order, created_at, uploaded_by_viewer_id, uploader:shot_list_viewers(display_name, email), pose:pose_library_images(id, r2_key, title, tags, width, height, archived_at)'
 
 function byOrder(a, b) {
   return (a.sort_order - b.sort_order) || String(a.created_at).localeCompare(String(b.created_at))
@@ -64,10 +65,51 @@ export async function updateShotList(id, fields) {
 }
 
 // Removes the list, its sections, items, favorites and comments. Poses stay
-// in the library.
+// in the library. Clients' uploaded photos are files of their own (rows
+// cascade, files don't), so they are deleted from storage too, after the
+// rows are gone.
 export async function deleteShotList(id) {
+  const keys = await clientUploadKeys({ listId: id })
   const { error } = await supabase.from('session_shot_lists').delete().eq('id', id)
   if (error) throw error
+  await deleteShotListFiles(keys)
+}
+
+// ── Client uploads (v1.7.0 step 7a) ──────────────────────────────────────
+
+// Storage keys of the photos clients uploaded to a list (listId) or to the
+// list of a session (sessionId).
+export async function clientUploadKeys({ listId, sessionId }) {
+  let query = supabase.from('shot_list_items').select('r2_key, list:session_shot_lists!inner(id, session_id)').eq('source', 'client')
+  query = listId ? query.eq('shot_list_id', listId) : query.eq('list.session_id', sessionId)
+  const { data, error } = await query
+  if (error) throw error
+  return (data || []).map(r => r.r2_key).filter(Boolean)
+}
+
+// Deletes files through the worker, which also gives the space back to the
+// photographer's storage. Best effort: a file that fails is logged, not
+// thrown, because the rows that pointed at it are already gone.
+export async function deleteShotListFiles(keys) {
+  if (!keys?.length) return
+  const { data: { session } } = await supabase.auth.getSession()
+  const token = session?.access_token
+  await Promise.all(keys.map(key => deleteFromR2({ key, token })
+    .catch(err => console.error('Couldn’t delete shot list upload', key, err))))
+}
+
+// Approving shows a client's photo to everyone on the list.
+export async function approveShotListUpload(id) {
+  const { error } = await supabase.from('shot_list_items').update({ status: 'approved' }).eq('id', id).eq('source', 'client')
+  if (error) throw error
+}
+
+// Rejecting (or removing an approved one) deletes the item and its file.
+// The person gets that upload back toward their limit.
+export async function removeClientUpload(item) {
+  const { error } = await supabase.from('shot_list_items').delete().eq('id', item.id).eq('source', 'client')
+  if (error) throw error
+  await deleteShotListFiles([item.r2_key])
 }
 
 // ── Sections ─────────────────────────────────────────────────────────────

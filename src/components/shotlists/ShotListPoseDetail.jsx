@@ -14,7 +14,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery.js'
 
 export default function ShotListPoseDetail({
   list, item, name, previewUrl, previewFailed, favoritedBy, comments,
-  onChangeComments, onEditNote, onPrev, onNext, onClose, onToast,
+  onChangeComments, onEditNote, onPrev, onNext, onClose, onToast, avatarFor,
 }) {
   const desktop = useMediaQuery('(min-width: 768px)')
 
@@ -99,7 +99,7 @@ export default function ShotListPoseDetail({
             Comments <span className="font-normal text-xs" style={{ color: 'var(--text-muted)' }}>{comments.length}</span>
           </p>
           <ShotListComments key={item.id} listId={list.id} itemId={item.id} comments={comments} allComments={list.comments}
-            onChange={onChangeComments} onToast={onToast} testId="shot-list-pose-comments"
+            onChange={onChangeComments} onToast={onToast} testId="shot-list-pose-comments" avatarFor={avatarFor}
             placeholder={`Reply on ${name}…`}
             emptyText={list.allow_comments ? 'No comments on this pose yet.' : 'Comments are turned off in Settings.'} />
         </div>

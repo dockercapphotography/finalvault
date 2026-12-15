@@ -1,55 +1,64 @@
 import { useState } from 'react'
-import Button from '../ui/Button.jsx'
+import ShotListChat from './ShotListChat.jsx'
 import { replyOnShotList, hideShotListComment } from '../../utils/shotListApi.js'
 
-// One comment thread on the Shot List (v1.7.0): either a pose's (itemId)
-// or the whole list's (itemId null). Shows who said what, oldest first
-// (the newest few until "Show all"), Hide on each, and a box to post a
-// reply to the same place. Clients see the photographer's replies under
-// the studio name. Used in the pose detail panel and at the bottom of the
-// Shot List card.
+// One conversation on the Shot List card (v1.7.0): either a pose's (itemId)
+// or the whole list's (itemId null). Since step 7a it reads like the
+// client page -- the same ShotListChat bubbles, seen from the photographer's
+// side: your replies on the right, clients on the left with their name and
+// photo (the session's own client, matched by email) or initials. Each
+// message has a Hide link. Clients see your replies under the studio name.
+// Used in the pose detail panel and at the bottom of the Shot List card.
 //
 // Props:
 //   listId, itemId : where replies go
-//   comments       : this thread's comments (already filtered)
+//   comments       : this conversation's comments (already filtered)
 //   allComments    : every comment on the list, so onChange can hand back the whole set
 //   onChange       : (allComments) => void
 //   placeholder    : reply box placeholder
 //   emptyText      : shown when there are no comments
+//   avatarFor      : (comment) => photo URL or null
 //   onToast
 
 const SHOWN = 5
 
-function timeAgo(value) {
-  const then = new Date(value)
-  const mins = Math.round((Date.now() - then.getTime()) / 60000)
-  if (mins < 1) return 'just now'
-  if (mins < 60) return `${mins} min ago`
-  const hours = Math.round(mins / 60)
-  if (hours < 24) return `${hours} h ago`
-  return then.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+// The chat's colors come from the page's --bk-* variables; on the card
+// they follow the app's own theme.
+const APP_CHAT_VARS = {
+  '--bk-surface': 'var(--surface)',
+  '--bk-ink': 'var(--text)',
+  '--bk-muted': 'var(--text-muted)',
+  '--bk-border': 'var(--border)',
+  '--bk-bg-subtle': 'var(--surface-raised)',
+  '--bk-accent': '#6366f1',
+  '--bk-accent-rgb': '99, 102, 241',
+  '--bk-accent-button-text': '#ffffff',
 }
 
-export default function ShotListComments({ listId, itemId = null, comments, allComments, onChange, placeholder = 'Write a reply…', emptyText, onToast, testId = 'shot-list-comments' }) {
+export default function ShotListComments({ listId, itemId = null, comments, allComments, onChange, placeholder = 'Write a reply…', emptyText, onToast, testId = 'shot-list-comments', avatarFor }) {
   const [showAll, setShowAll] = useState(false)
-  const [body, setBody] = useState('')
-  const [saving, setSaving] = useState(false)
-
   const shown = showAll ? comments : comments.slice(-SHOWN)
 
-  async function handleReply(e) {
-    e.preventDefault()
-    const text = body.trim()
-    if (!text) return
-    setSaving(true)
+  // The photographer's own replies are "You" here.
+  const chat = shown.map(c => ({
+    id: c.id,
+    body: c.body,
+    created_at: c.created_at,
+    mine: !!c.photographer_id,
+    from_photographer: false,
+    author: c.viewer?.display_name || 'Client',
+    author_id: c.viewer_id || null,
+    avatar_key: c.id,
+    raw: c,
+  }))
+  const urls = Object.fromEntries(shown.map(c => [c.id, avatarFor?.(c) || null]))
+
+  async function handleReply(text) {
     try {
-      const reply = await replyOnShotList(listId, itemId, text.slice(0, 2000))
+      const reply = await replyOnShotList(listId, itemId, text)
       onChange([...allComments, reply])
-      setBody('')
     } catch (err) {
-      onToast?.({ message: err.message || 'Couldn’t post the reply.', type: 'error' })
-    } finally {
-      setSaving(false)
+      throw new Error(err.message || 'Couldn’t post the reply.')
     }
   }
 
@@ -64,45 +73,27 @@ export default function ShotListComments({ listId, itemId = null, comments, allC
   }
 
   return (
-    <div className="space-y-3" data-testid={testId}>
-      {comments.length === 0 ? (
-        emptyText ? <p className="text-sm" style={{ color: 'var(--text-muted)' }}>{emptyText}</p> : null
-      ) : (
-        <div className="space-y-3">
-          {comments.length > SHOWN && !showAll && (
-            <button type="button" onClick={() => setShowAll(true)} className="text-xs"
-              style={{ color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
-              Show all {comments.length} comments
+    <div style={{ ...APP_CHAT_VARS, color: 'var(--text)' }}>
+      <ShotListChat testId={testId} itemTestId="shot-list-comment" comments={chat}
+        canComment onPost={handleReply} placeholder={placeholder}
+        emptyText={emptyText || 'No comments yet.'} studioName="You"
+        avatarUrl={key => urls[key] || null}
+        before={comments.length > SHOWN && !showAll ? (
+          <button type="button" onClick={() => setShowAll(true)} className="text-xs self-start"
+            style={{ color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+            Show all {comments.length} comments
+          </button>
+        ) : null}
+        actions={c => (
+          <>
+            {' · '}
+            <button type="button" onClick={() => handleHide(c.raw)}
+              aria-label={`Hide comment from ${c.mine ? 'you' : c.author}`}
+              style={{ color: 'inherit', background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: 'inherit', fontFamily: 'inherit', textDecoration: 'underline' }}>
+              Hide
             </button>
-          )}
-          {shown.map(c => {
-            const mine = !!c.photographer_id
-            const who = mine ? 'You' : (c.viewer?.display_name || 'Client')
-            return (
-              <div key={c.id} data-testid="shot-list-comment" className="text-sm">
-                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  <span className="font-semibold" style={{ color: 'var(--text)' }}>{who}</span>
-                  {' · '}{timeAgo(c.created_at)}
-                </p>
-                <p className="mt-0.5" style={{ color: 'var(--text)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{c.body}</p>
-                <button type="button" onClick={() => handleHide(c)} className="text-xs mt-1"
-                  aria-label={`Hide comment from ${mine ? 'you' : who}`}
-                  style={{ color: 'var(--text-muted)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
-                  Hide
-                </button>
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      <form onSubmit={handleReply} className="flex gap-2 items-end">
-        <textarea value={body} onChange={e => setBody(e.target.value)} rows={2} maxLength={2000}
-          placeholder={placeholder} aria-label={placeholder}
-          className="flex-1 text-sm rounded-lg px-3 py-2"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)', outline: 'none', resize: 'vertical', fontFamily: 'inherit', minWidth: 0 }} />
-        <Button type="submit" disabled={saving || !body.trim()}>{saving ? 'Posting…' : 'Post'}</Button>
-      </form>
+          </>
+        )} />
     </div>
   )
 }
