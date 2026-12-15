@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { Heart, Lock, X, ChevronLeft, ChevronRight, ImageOff } from 'lucide-react'
+import { Heart, Lock, X, ChevronLeft, ChevronRight, ImageOff, MessageCircle } from 'lucide-react'
 import { useBookingBranding } from '../utils/bookingBranding.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import BrandHeader from '../components/booking/BrandHeader.jsx'
@@ -8,7 +8,7 @@ import BookingCover from '../components/booking/BookingCover.jsx'
 import { LoadingScreen, ErrorScreen } from './SubmitForm.jsx'
 import {
   getShotListByToken, joinShotList, toggleShotListFavorite, shotListImageUrl,
-  getStoredShotListViewer, forgetShotListViewer,
+  getStoredShotListViewer, forgetShotListViewer, addShotListComment,
 } from '../utils/shotListPublicApi.js'
 
 // Client shot list page, /poses/:token (v1.7.0 step 6a).
@@ -17,8 +17,9 @@ import {
 // BrandHeader, --bk-* variables). A visitor gives their name and email
 // once per browser; after that they see the photographer's note, the
 // poses in their sections, and can favorite poses (everyone on the list
-// sees who favorited what). A locked list can still be viewed. Comments
-// and the visitor's own uploads come in later steps.
+// sees who favorited what) and comment, on a pose (in its larger view) or
+// on the whole list (at the bottom). A locked list can still be viewed and
+// read. The visitor's own uploads come in a later step.
 
 const TOP_SCRIM = 'linear-gradient(180deg, rgba(20,17,13,0.6) 0%, rgba(20,17,13,0) 100%)'
 const NAME_MAX = 80
@@ -135,6 +136,71 @@ function JoinForm({ token, onJoined }) {
   )
 }
 
+function timeAgo(value) {
+  const then = new Date(value)
+  const mins = Math.round((Date.now() - then.getTime()) / 60000)
+  if (mins < 1) return 'just now'
+  if (mins < 60) return `${mins} min ago`
+  const hours = Math.round(mins / 60)
+  if (hours < 24) return `${hours} h ago`
+  return then.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
+
+// Comments on a pose or on the whole list, oldest first, with a box to add
+// one. dark = inside the larger view.
+function CommentThread({ comments, studioName, canComment, onPost, placeholder, dark, testId }) {
+  const [body, setBody] = useState('')
+  const [posting, setPosting] = useState(false)
+  const [error, setError] = useState('')
+  const ink = dark ? '#fff' : 'var(--bk-ink)'
+  const muted = dark ? 'rgba(255,255,255,0.65)' : 'var(--bk-muted)'
+
+  async function handlePost(e) {
+    e.preventDefault()
+    const text = body.trim()
+    if (!text) return
+    setPosting(true)
+    setError('')
+    try {
+      await onPost(text.slice(0, 2000))
+      setBody('')
+    } catch (err) {
+      setError(err.message || 'Couldn’t post that. Please try again.')
+    } finally {
+      setPosting(false)
+    }
+  }
+
+  return (
+    <div data-testid={testId} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {comments.map(c => (
+        <div key={c.id} data-testid="client-comment" style={{ fontSize: 13, lineHeight: 1.5, color: ink }}>
+          <span style={{ fontWeight: 600 }}>{c.from_photographer ? studioName : c.author}</span>
+          {c.from_photographer && (
+            <span style={{ fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginLeft: 6, padding: '1px 6px', borderRadius: 999, background: dark ? 'rgba(255,255,255,0.18)' : 'var(--bk-bg-subtle)', color: dark ? '#fff' : 'var(--bk-accent)' }}>Photographer</span>
+          )}
+          <span style={{ color: muted, fontSize: 11, marginLeft: 6 }}>{timeAgo(c.created_at)}</span>
+          <p style={{ margin: '2px 0 0', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{c.body}</p>
+        </div>
+      ))}
+      {canComment && (
+        <form onSubmit={handlePost} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+          <textarea value={body} onChange={e => setBody(e.target.value)} rows={1} maxLength={2000}
+            placeholder={placeholder} aria-label={placeholder}
+            onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handlePost(e) } }}
+            style={{ ...inputStyle, padding: '10px 12px', fontSize: 15, resize: 'vertical', minHeight: 42,
+              ...(dark ? { background: 'rgba(255,255,255,0.1)', border: '1.5px solid rgba(255,255,255,0.25)', color: '#fff' } : {}) }} />
+          <button type="submit" disabled={posting || !body.trim()}
+            style={{ padding: '10px 16px', borderRadius: 10, border: 'none', background: 'var(--bk-accent)', color: 'var(--bk-accent-button-text, #fff)', fontSize: 14, fontWeight: 600, cursor: 'pointer', opacity: posting || !body.trim() ? 0.5 : 1, fontFamily: 'inherit', flexShrink: 0 }}>
+            {posting ? 'Posting…' : 'Post'}
+          </button>
+        </form>
+      )}
+      {error && <p role="alert" style={{ fontSize: 12, color: '#ef4444', margin: 0 }}>{error}</p>}
+    </div>
+  )
+}
+
 function FavoriteButton({ item, canFavorite, onToggle, large }) {
   const count = item.favorited_by.length
   const on = item.favorited_by_me
@@ -153,7 +219,7 @@ function FavoriteButton({ item, canFavorite, onToggle, large }) {
   )
 }
 
-function PoseTile({ item, src, canFavorite, showFavorites, onOpen, onToggle }) {
+function PoseTile({ item, src, canFavorite, showFavorites, commentCount, onOpen, onToggle }) {
   const [failed, setFailed] = useState(false)
   const name = item.title?.trim() || 'Pose'
   return (
@@ -186,16 +252,24 @@ function PoseTile({ item, src, canFavorite, showFavorites, onOpen, onToggle }) {
             <Heart size={11} style={{ display: 'inline', verticalAlign: '-1px', marginRight: 4 }} />{namesLine(item.favorited_by)}
           </p>
         )}
+        {commentCount > 0 && (
+          <button type="button" onClick={() => onOpen(item)} data-testid="client-pose-comment-count"
+            style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--bk-muted)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', marginTop: showFavorites && item.favorited_by.length > 0 ? 0 : 'auto' }}>
+            <MessageCircle size={12} />{commentCount} {commentCount === 1 ? 'comment' : 'comments'}
+          </button>
+        )}
       </div>
     </div>
   )
 }
 
-function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, onMove, onClose }) {
+function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, onMove, onClose, comments }) {
   const item = items[index]
   useEffect(() => {
     function onKey(e) {
       if (e.key === 'Escape') onClose()
+      // Arrows move between poses, but not while typing a comment.
+      if (e.target.closest?.('textarea, input')) return
       if (e.key === 'ArrowRight') onMove(1)
       if (e.key === 'ArrowLeft') onMove(-1)
     }
@@ -227,7 +301,7 @@ function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, 
           </>
         )}
       </div>
-      <div style={{ padding: '14px 20px 20px', color: '#fff', maxWidth: 720, width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ padding: '14px 20px 20px', color: '#fff', maxWidth: 720, width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '45vh', overflowY: 'auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <p style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>{name}</p>
           {showFavorites && <FavoriteButton item={item} canFavorite={canFavorite} onToggle={onToggle} large />}
@@ -236,6 +310,13 @@ function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, 
         {item.tags.length > 0 && <p style={{ fontSize: 12, margin: 0, opacity: 0.7 }}>{item.tags.join(' · ')}</p>}
         {showFavorites && item.favorited_by.length > 0 && (
           <p style={{ fontSize: 12, margin: 0, opacity: 0.7 }}>Favorited by {namesLine(item.favorited_by)}</p>
+        )}
+        {comments && (comments.canComment || comments.byItem[item.id]?.length > 0) && (
+          <div style={{ borderTop: '1px solid rgba(255,255,255,0.15)', paddingTop: 12, marginTop: 4 }}>
+            <CommentThread key={item.id} dark testId="client-pose-comments" comments={comments.byItem[item.id] || []}
+              studioName={comments.studioName} canComment={comments.canComment}
+              placeholder="Comment on this pose…" onPost={text => comments.onPost(item.id, text)} />
+          </div>
         )}
       </div>
     </div>
@@ -288,6 +369,13 @@ export default function ShotListPage() {
   }, [data])
   const allItems = useMemo(() => sections.flatMap(s => s.items), [sections])
 
+  // Comments on each pose, and on the whole list (item_id null).
+  const commentsByItem = useMemo(() => {
+    const by = { list: [] }
+    for (const c of data?.comments || []) (c.item_id ? (by[c.item_id] ||= []) : by.list).push(c)
+    return by
+  }, [data])
+
   const srcFor = useCallback(item => shotListImageUrl(item.image_key, token, viewer?.id), [token, viewer])
   const moveOpen = useCallback(dir => setOpen(i => (i + dir + allItems.length) % allItems.length), [allItems.length])
   const closeOpen = useCallback(() => setOpen(null), [])
@@ -297,6 +385,8 @@ export default function ShotListPage() {
 
   const showFavorites = data.allow_favorites
   const canFavorite = showFavorites && !data.is_locked && !!viewer
+  const showComments = data.allow_comments
+  const canComment = showComments && !data.is_locked && !!viewer
 
   async function handleJoined(v) {
     setViewer(v)
@@ -327,7 +417,22 @@ export default function ShotListPage() {
     }
   }
 
+  async function handlePostComment(itemId, text) {
+    try {
+      const comment = await addShotListComment(viewer.id, itemId, text)
+      setData(d => ({ ...d, comments: [...(d.comments || []), comment] }))
+    } catch (err) {
+      load(viewer.id)
+      if (err.message?.includes('locked')) throw new Error('This shot list was just locked, so comments are closed.')
+      if (err.message?.includes('turned off')) throw new Error('Comments have been turned off for this shot list.')
+      throw new Error('Couldn’t post that. Please try again.')
+    }
+  }
+
   const signedIn = !!viewer && !!data.viewer
+  const lightboxComments = showComments
+    ? { byItem: commentsByItem, canComment, studioName, onPost: handlePostComment }
+    : null
 
   return (
     <div style={{ ...bkVars, minHeight: '100vh', background: 'var(--bk-bg)', color: 'var(--bk-ink)', fontFamily: 'var(--bk-font-body)' }}>
@@ -381,11 +486,24 @@ export default function ShotListPage() {
                   {group.items.map(item => (
                     <PoseTile key={item.id} item={item} src={srcFor(item)}
                       canFavorite={canFavorite} showFavorites={showFavorites}
+                      commentCount={showComments ? (commentsByItem[item.id]?.length || 0) : 0}
                       onOpen={it => setOpen(allItems.indexOf(it))} onToggle={handleToggle} />
                   ))}
                 </div>
               </section>
             ))}
+
+            {showComments && (canComment || commentsByItem.list.length > 0) && (
+              <section data-testid="client-list-comments"
+                style={{ background: 'var(--bk-surface)', border: '1px solid var(--bk-border)', borderRadius: 16, padding: '18px 20px', marginTop: 8 }}>
+                <h2 style={{ fontSize: 17, fontFamily: 'var(--bk-font-display)', fontWeight: 700, color: 'var(--bk-ink)', margin: '0 0 4px' }}>Comments</h2>
+                <p style={{ fontSize: 13, color: 'var(--bk-muted)', margin: '0 0 14px' }}>
+                  Questions or ideas about the whole shoot. To comment on one pose, open it.
+                </p>
+                <CommentThread comments={commentsByItem.list} studioName={studioName} canComment={canComment}
+                  placeholder="Add a comment…" onPost={text => handlePostComment(null, text)} testId="client-list-thread" />
+              </section>
+            )}
           </>
         )}
         <FinalVaultFooter />
@@ -393,6 +511,7 @@ export default function ShotListPage() {
 
       {open !== null && (
         <Lightbox items={allItems} index={open} srcFor={srcFor} canFavorite={canFavorite} showFavorites={showFavorites}
+          comments={lightboxComments}
           onToggle={handleToggle} onMove={moveOpen} onClose={closeOpen} />
       )}
     </div>

@@ -161,3 +161,48 @@ test('a link that is off, or wrong, says the list is unavailable', async ({ page
   await page.goto('/poses/not-a-real-link')
   await expect(page.getByRole('heading', { name: 'Shot list unavailable' })).toBeVisible({ timeout: 15000 })
 })
+
+test('clients comment on a pose and on the list; replies show under the studio name', async ({ page }) => {
+  const { list, items } = await seedList()
+  // The photographer has already replied on pose a.
+  await sb().from('shot_list_comments').insert({ shot_list_id: list.id, item_id: items.a, photographer_id: pid, body: 'pw reply from the photographer' })
+
+  await openPage(page, list.share_token)
+  await join(page)
+  await expect(pose(page, 'a').getByTestId('client-pose-comment-count')).toHaveText('1 comment')
+
+  // On a pose, in its larger view
+  await pose(page, 'a').getByRole('button', { name: 'Open pw-sl-client-a' }).click()
+  const thread = page.getByTestId('client-pose-comments')
+  await expect(thread.getByTestId('client-comment')).toHaveCount(1)
+  await expect(thread).toContainText('pw reply from the photographer')
+  // Shown under the studio name (from the account's branding) with a Photographer badge
+  await expect(thread).toContainText('Photographer')
+  await thread.getByRole('textbox', { name: 'Comment on this pose…' }).fill('Can we do this by the river?')
+  await thread.getByRole('button', { name: 'Post' }).click()
+  await expect(thread.getByTestId('client-comment')).toHaveCount(2)
+  await page.keyboard.press('Escape')
+  await expect(pose(page, 'a').getByTestId('client-pose-comment-count')).toHaveText('2 comments')
+
+  // On the whole list
+  const listThread = page.getByTestId('client-list-comments')
+  await listThread.getByRole('textbox', { name: 'Add a comment…' }).fill('Should we bring a blanket?')
+  await listThread.getByRole('button', { name: 'Post' }).click()
+  await expect(listThread.getByTestId('client-comment')).toHaveCount(1)
+
+  const { data: rows } = await sb().from('shot_list_comments').select('item_id, body, viewer_id').eq('shot_list_id', list.id).not('viewer_id', 'is', null)
+  expect(rows.map(r => [r.item_id, r.body]).sort()).toEqual([[items.a, 'Can we do this by the river?'], [null, 'Should we bring a blanket?']].sort())
+
+  // Locked: comments stay readable, the box goes away
+  await sb().from('session_shot_lists').update({ is_locked: true }).eq('id', list.id)
+  await page.reload()
+  await expect(page.getByTestId('client-list-comments').getByTestId('client-comment')).toHaveCount(1, { timeout: 15000 })
+  await expect(page.getByRole('textbox', { name: 'Add a comment…' })).toHaveCount(0)
+
+  // Comments off: none shown at all
+  await sb().from('session_shot_lists').update({ is_locked: false, allow_comments: false }).eq('id', list.id)
+  await page.reload()
+  await expect(pose(page, 'a')).toBeVisible({ timeout: 15000 })
+  await expect(page.getByTestId('client-list-comments')).toHaveCount(0)
+  await expect(page.getByTestId('client-pose-comment-count')).toHaveCount(0)
+})

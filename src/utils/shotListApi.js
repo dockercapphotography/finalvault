@@ -10,6 +10,8 @@ import { supabase } from '../supabaseClient.js'
 // (shot_list_items_library_once), and can't be deleted while it's on one.
 
 const LIST_FIELDS = 'id, session_id, share_token, intro_note, is_active, allow_favorites, allow_comments, allow_uploads, require_upload_approval, max_uploads_per_viewer, is_locked, created_at, updated_at'
+// Comments shown on the card: not hidden ones (deleted_at), oldest first.
+const COMMENT_FIELDS = 'id, item_id, body, created_at, deleted_at, photographer_id, viewer:shot_list_viewers(display_name)'
 const ITEM_FIELDS = 'id, section_id, source, library_image_id, r2_key, width, height, status, note, sort_order, created_at, pose:pose_library_images(id, r2_key, title, tags, width, height, archived_at)'
 
 function byOrder(a, b) {
@@ -20,7 +22,7 @@ function byOrder(a, b) {
 export async function getShotList(sessionId) {
   const { data, error } = await supabase
     .from('session_shot_lists')
-    .select(`${LIST_FIELDS}, sections:shot_list_sections(id, title, sort_order, created_at), items:shot_list_items(${ITEM_FIELDS})`)
+    .select(`${LIST_FIELDS}, sections:shot_list_sections(id, title, sort_order, created_at), items:shot_list_items(${ITEM_FIELDS}), comments:shot_list_comments(${COMMENT_FIELDS})`)
     .eq('session_id', sessionId)
     .maybeSingle()
   if (error) throw error
@@ -29,6 +31,8 @@ export async function getShotList(sessionId) {
     ...data,
     sections: (data.sections || []).sort(byOrder),
     items: (data.items || []).sort(byOrder),
+    comments: (data.comments || []).filter(c => !c.deleted_at)
+      .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))),
   }
 }
 
@@ -43,7 +47,7 @@ export async function createShotList(sessionId) {
     if (error.code === '23505') throw new Error('This session already has a shot list.')
     throw error
   }
-  return { ...data, sections: [], items: [] }
+  return { ...data, sections: [], items: [], comments: [] }
 }
 
 export async function updateShotList(id, fields) {
@@ -132,4 +136,25 @@ export async function saveShotListOrder(table, rows) {
   ))
   const failed = results.find(r => r.error)
   if (failed) throw failed.error
+}
+
+// ── Comments ─────────────────────────────────────────────────────────────
+
+// The photographer's reply, on one pose (itemId) or on the whole list.
+// Clients see it under the studio name.
+export async function replyOnShotList(listId, itemId, body) {
+  const { data: { session } } = await supabase.auth.getSession()
+  const { data, error } = await supabase
+    .from('shot_list_comments')
+    .insert({ shot_list_id: listId, item_id: itemId || null, photographer_id: session.user.id, body: body.trim() })
+    .select(COMMENT_FIELDS)
+    .single()
+  if (error) throw error
+  return data
+}
+
+// Hides a comment from everyone (it is kept, with deleted_at set).
+export async function hideShotListComment(id) {
+  const { error } = await supabase.from('shot_list_comments').update({ deleted_at: new Date().toISOString() }).eq('id', id)
+  if (error) throw error
 }

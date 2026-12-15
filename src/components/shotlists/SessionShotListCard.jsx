@@ -7,7 +7,7 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import {
-  Plus, MoreVertical, GripVertical, ImageOff, Pencil, Trash2, StickyNote, FolderInput,
+  Plus, MoreVertical, GripVertical, ImageOff, Pencil, Trash2, StickyNote, FolderInput, MessageCircle,
   ArrowUp, ArrowDown, Settings, ListPlus, Lock, LinkIcon, ExternalLink,
 } from 'lucide-react'
 import PortalMenu from '../ui/PortalMenu.jsx'
@@ -17,6 +17,7 @@ import Input from '../ui/Input.jsx'
 import RenameModal from '../ui/RenameModal.jsx'
 import ShotListPosePicker from './ShotListPosePicker.jsx'
 import ShotListSettingsModal from './ShotListSettingsModal.jsx'
+import ShotListComments from './ShotListComments.jsx'
 import { usePosePreviews } from '../../hooks/usePosePreviews.js'
 import { getPublicBaseUrl } from '../../utils/publicBaseUrl.js'
 import {
@@ -52,7 +53,7 @@ function poseName(item) {
   return item.pose?.title?.trim() || 'Untitled pose'
 }
 
-function ShotListItem({ item, previewUrl, previewFailed, menuItems }) {
+function ShotListItem({ item, previewUrl, previewFailed, menuItems, commentCount }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id })
   const name = poseName(item)
   return (
@@ -88,6 +89,13 @@ function ShotListItem({ item, previewUrl, previewFailed, menuItems }) {
           <span className="absolute bottom-1.5 left-1.5 text-xs font-medium px-2 py-0.5 rounded-full"
             style={{ background: 'rgba(17,24,39,0.7)', color: '#fff' }}>Archived</span>
         )}
+        {commentCount > 0 && (
+          <span className="absolute bottom-1.5 right-1.5 flex items-center gap-1 text-xs font-medium px-1.5 py-0.5 rounded-full"
+            data-testid="shot-list-item-comment-count" title={`${commentCount} ${commentCount === 1 ? 'comment' : 'comments'}`}
+            style={{ background: 'rgba(17,24,39,0.7)', color: '#fff' }}>
+            <MessageCircle size={11} />{commentCount}
+          </span>
+        )}
       </div>
       <p className="text-xs font-medium mt-1.5 truncate" style={{ color: 'var(--text)' }}>{name}</p>
       {item.note && (
@@ -100,7 +108,7 @@ function ShotListItem({ item, previewUrl, previewFailed, menuItems }) {
   )
 }
 
-function ShotListGroup({ group, sensors, previewUrls, previewFailed, itemMenu, onReorder }) {
+function ShotListGroup({ group, sensors, previewUrls, previewFailed, itemMenu, onReorder, commentCounts }) {
   function handleDragEnd({ active, over }) {
     if (!over || active.id === over.id) return
     const from = group.items.findIndex(i => i.id === active.id)
@@ -115,7 +123,7 @@ function ShotListGroup({ group, sensors, previewUrls, previewFailed, itemMenu, o
           {group.items.map(item => (
             <ShotListItem key={item.id} item={item}
               previewUrl={previewUrls[item.pose?.id]} previewFailed={previewFailed[item.pose?.id]}
-              menuItems={itemMenu(item)} />
+              menuItems={itemMenu(item)} commentCount={commentCounts[item.id] || 0} />
           ))}
         </div>
       </SortableContext>
@@ -165,6 +173,12 @@ export default function SessionShotListCard({ session, onToast }) {
       window.prompt('Copy this link:', shareUrl)
     }
   }
+
+  const commentCounts = useMemo(() => {
+    const counts = {}
+    for (const c of list?.comments || []) if (c.item_id) counts[c.item_id] = (counts[c.item_id] || 0) + 1
+    return counts
+  }, [list])
 
   const poses = useMemo(() => (list?.items || []).map(i => i.pose).filter(Boolean), [list])
   const { previewUrls, previewFailed } = usePosePreviews(poses)
@@ -455,11 +469,17 @@ export default function SessionShotListCard({ session, onToast }) {
             ) : (
               <ShotListGroup group={group} sensors={sensors}
                 previewUrls={previewUrls} previewFailed={previewFailed}
-                itemMenu={itemMenu} onReorder={handleReorder} />
+                itemMenu={itemMenu} onReorder={handleReorder} commentCounts={commentCounts} />
             )}
           </div>
         )
       })}
+
+      {(list.allow_comments || list.comments.length > 0) && (
+        <ShotListComments list={list} onToast={onToast}
+          poseName={id => poseName(list.items.find(i => i.id === id) || {})}
+          onChange={comments => setList(l => ({ ...l, comments }))} />
+      )}
 
       {picker && (
         <ShotListPosePicker

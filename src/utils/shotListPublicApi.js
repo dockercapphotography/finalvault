@@ -59,3 +59,13 @@ export function shotListImageUrl(key, token, viewerId) {
   if (viewerId) params.set('viewer', viewerId)
   return `${WORKER_URL}/preview/${encodeURIComponent(key)}?${params}`
 }
+
+// A comment on one pose (itemId) or on the whole list (itemId null).
+// Returns the new comment in the same shape the list's comments come in.
+export async function addShotListComment(viewerId, itemId, body) {
+  const { data, error } = await supabase.rpc('add_shot_list_comment', {
+    p_viewer_id: viewerId, p_item_id: itemId, p_body: body,
+  })
+  if (error) throw error
+  return data
+}
