@@ -12,11 +12,19 @@ import { useEffect } from 'react'
 // everything behind it is truly locked. Centralized here so every
 // consumer (BottomSheet, PickerModal, MovePickerModal, etc.) gets real
 // scroll-lock automatically instead of each needing its own workaround.
+//
+// The page scrolls on <html>, not <body>: index.css gives html
+// `overflow-x: hidden`, which makes html the element whose overflow
+// controls the window's scrolling. So <html> has to be locked too, or a
+// mouse wheel / trackpad keeps scrolling the page behind an overlay.
 export function useScrollLock(active) {
   useEffect(() => {
     if (!active) return
+    const root = document.documentElement
     const prevOverflow = document.body.style.overflow
+    const prevRootOverflow = root.style.overflow
     document.body.style.overflow = 'hidden'
+    root.style.overflow = 'hidden'
 
     function isWithinScrollable(target) {
       let el = target
@@ -44,6 +52,7 @@ export function useScrollLock(active) {
 
     return () => {
       document.body.style.overflow = prevOverflow
+      root.style.overflow = prevRootOverflow
       document.removeEventListener('touchmove', blockTouch)
     }
   }, [active])

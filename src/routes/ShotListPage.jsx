@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { Heart, Lock, X, ChevronLeft, ChevronRight, ImageOff, MessageCircle } from 'lucide-react'
 import { useBookingBranding } from '../utils/bookingBranding.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
+import { useScrollLock } from '../hooks/useScrollLock.js'
 import BrandHeader from '../components/booking/BrandHeader.jsx'
 import BookingCover from '../components/booking/BookingCover.jsx'
 import { LoadingScreen, ErrorScreen } from './SubmitForm.jsx'
@@ -274,10 +275,12 @@ function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, 
       if (e.key === 'ArrowLeft') onMove(-1)
     }
     document.addEventListener('keydown', onKey)
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
+    return () => document.removeEventListener('keydown', onKey)
   }, [onClose, onMove])
+  // The page behind stays put, on phones too (useScrollLock also blocks the
+  // touch scrolling iOS allows under a fixed overlay); the comments panel
+  // still scrolls.
+  useScrollLock(true)
   if (!item) return null
   const name = item.title?.trim() || 'Pose'
   const navBtn = { position: 'absolute', top: '50%', transform: 'translateY(-50%)', width: 44, height: 44, borderRadius: 999, border: 'none', background: 'rgba(255,255,255,0.15)', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }

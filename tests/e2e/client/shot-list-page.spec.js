@@ -206,3 +206,74 @@ test('clients comment on a pose and on the list; replies show under the studio n
   await expect(page.getByTestId('client-list-comments')).toHaveCount(0)
   await expect(page.getByTestId('client-pose-comment-count')).toHaveCount(0)
 })
+
+// Phone size with touch. The larger view must hold the page behind it still:
+// iOS scrolls the document under a fixed overlay unless touchmove is
+// blocked (useScrollLock does that).
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 640 }, hasTouch: true, isMobile: true })
+
+  test('the page behind the larger view does not scroll', async ({ page, context }) => {
+    const { list } = await seedList()
+    await openPage(page, list.share_token)
+    await join(page)
+    const cdp = await context.newCDPSession(page)
+    async function swipeUp(fromY, toY) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: fromY }] })
+      for (let i = 1; i <= 10; i++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y: fromY + (toY - fromY) * i / 10 }] })
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+    const scrollY = () => page.evaluate(() => window.scrollY)
+
+    // The page itself scrolls with a swipe...
+    await swipeUp(560, 200)
+    await expect.poll(scrollY).toBeGreaterThan(0)
+
+    // ...but not while a pose is open.
+    await pose(page, 'b').getByRole('button', { name: 'Open pw-sl-client-b' }).click()
+    await expect(page.getByTestId('client-pose-lightbox')).toBeVisible()
+    const opened = await scrollY()
+    await swipeUp(300, 80)
+    await swipeUp(500, 150)
+    await page.waitForTimeout(300)
+    expect(await scrollY()).toBe(opened)
+
+    // And scrolls again once it's closed (whichever way there is room).
+    await page.getByRole('button', { name: 'Close' }).click()
+    await expect(page.getByTestId('client-pose-lightbox')).toHaveCount(0)
+    if (opened > 0) await swipeUp(200, 560)
+    else await swipeUp(560, 200)
+    await expect.poll(scrollY).not.toBe(opened)
+  })
+})
+
+// Desktop: a mouse wheel or trackpad over the dark area must not scroll the
+// page either. The page scrolls on <html> (index.css), so useScrollLock has
+// to lock <html>, not just <body>.
+test.describe('on a desktop', () => {
+  test.use({ viewport: { width: 1280, height: 420 } })
+
+  test('the mouse wheel does not scroll the page behind the larger view', async ({ page }) => {
+    const { list } = await seedList()
+    await openPage(page, list.share_token)
+    await join(page)
+    const scrollY = () => page.evaluate(() => window.scrollY)
+
+    await pose(page, 'a').getByRole('button', { name: 'Open pw-sl-client-a' }).click()
+    await expect(page.getByTestId('client-pose-lightbox')).toBeVisible()
+    const opened = await scrollY()
+    await page.mouse.move(60, 200) // the dark area beside the photo
+    await page.mouse.wheel(0, 800)
+    await page.mouse.move(640, 200) // over the photo
+    await page.mouse.wheel(0, 800)
+    await page.waitForTimeout(400)
+    expect(await scrollY()).toBe(opened)
+
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('client-pose-lightbox')).toHaveCount(0)
+    await page.mouse.wheel(0, 800)
+    await expect.poll(scrollY).toBeGreaterThan(opened)
+  })
+})

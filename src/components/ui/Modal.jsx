@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { X } from 'lucide-react'
+import { useScrollLock } from '../../hooks/useScrollLock.js'
 
 export default function Modal({ title, onClose, children, size = 'md' }) {
   useEffect(() => {
@@ -7,6 +8,9 @@ export default function Modal({ title, onClose, children, size = 'md' }) {
     document.addEventListener('keydown', handleKey)
     return () => document.removeEventListener('keydown', handleKey)
   }, [onClose])
+  // The page behind stays put while the dialog is open (also on iPhone);
+  // the dialog's own body still scrolls. Same as BottomSheet / PickerModal.
+  useScrollLock(true)
 
   const sizes = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' }
 
