@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { Heart, Lock, X, ChevronLeft, ChevronRight, ImageOff, MessageCircle } from 'lucide-react'
+import { Heart, Lock, X, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, ImageOff, MessageCircle } from 'lucide-react'
 import { useBookingBranding } from '../utils/bookingBranding.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useScrollLock } from '../hooks/useScrollLock.js'
+import { useSwipe } from '../hooks/useSwipe.js'
+import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import BrandHeader from '../components/booking/BrandHeader.jsx'
 import BookingCover from '../components/booking/BookingCover.jsx'
 import { LoadingScreen, ErrorScreen } from './SubmitForm.jsx'
@@ -149,7 +151,7 @@ function timeAgo(value) {
 
 // Comments on a pose or on the whole list, oldest first, with a box to add
 // one. dark = inside the larger view.
-function CommentThread({ comments, studioName, canComment, onPost, placeholder, dark, testId }) {
+function CommentThread({ comments, studioName, canComment, onPost, placeholder, dark, testId, fill }) {
   const [body, setBody] = useState('')
   const [posting, setPosting] = useState(false)
   const [error, setError] = useState('')
@@ -173,7 +175,12 @@ function CommentThread({ comments, studioName, canComment, onPost, placeholder, 
   }
 
   return (
-    <div data-testid={testId} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div data-testid={testId} style={{ display: 'flex', flexDirection: 'column', gap: 10, ...(fill ? { height: '100%', minHeight: 0 } : {}) }}>
+      {/* fill: the comments scroll on their own and the box stays at the bottom */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, ...(fill ? { flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', paddingRight: 4 } : {}) }}>
+      {fill && comments.length === 0 && (
+        <p style={{ fontSize: 13, color: muted, margin: 0 }}>No comments yet{canComment ? '. Be the first.' : '.'}</p>
+      )}
       {comments.map(c => (
         <div key={c.id} data-testid="client-comment" style={{ fontSize: 13, lineHeight: 1.5, color: ink }}>
           <span style={{ fontWeight: 600 }}>{c.from_photographer ? studioName : c.author}</span>
@@ -184,6 +191,7 @@ function CommentThread({ comments, studioName, canComment, onPost, placeholder, 
           <p style={{ margin: '2px 0 0', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{c.body}</p>
         </div>
       ))}
+      </div>
       {canComment && (
         <form onSubmit={handlePost} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
           <textarea value={body} onChange={e => setBody(e.target.value)} rows={1} maxLength={2000}
@@ -264,11 +272,22 @@ function PoseTile({ item, src, canFavorite, showFavorites, commentCount, onOpen,
   )
 }
 
+const iconBtn = { width: 40, height: 40, borderRadius: 999, border: 'none', background: 'rgba(255,255,255,0.15)', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }
+
+// The larger view of a pose (layout option A, chosen Dec 14).
+// Desktop: the photo keeps the full height on the left; name, favorite,
+// note, tags, who favorited it and the comments sit in a column on the
+// right, where the comments scroll on their own and the box stays at the
+// bottom. Phone: the photo comes first, with a bar that pulls up a sheet of
+// comments. Swipe left or right (phone) or use the arrows / keys to move
+// between poses.
 function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, onMove, onClose, comments }) {
   const item = items[index]
+  const desktop = useMediaQuery('(min-width: 768px)')
+  const [sheetOpen, setSheetOpen] = useState(false)
   useEffect(() => {
     function onKey(e) {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') { if (sheetOpen) setSheetOpen(false); else onClose() }
       // Arrows move between poses, but not while typing a comment.
       if (e.target.closest?.('textarea, input')) return
       if (e.key === 'ArrowRight') onMove(1)
@@ -276,52 +295,127 @@ function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, 
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [onClose, onMove])
+  }, [onClose, onMove, sheetOpen])
   // The page behind stays put, on phones too (useScrollLock also blocks the
-  // touch scrolling iOS allows under a fixed overlay); the comments panel
-  // still scrolls.
+  // touch scrolling iOS allows under a fixed overlay); the comments still
+  // scroll.
   useScrollLock(true)
+  const many = items.length > 1
+  const swipe = useSwipe({ onLeft: () => onMove(1), onRight: () => onMove(-1), enabled: many && !sheetOpen })
   if (!item) return null
   const name = item.title?.trim() || 'Pose'
-  const navBtn = { position: 'absolute', top: '50%', transform: 'translateY(-50%)', width: 44, height: 44, borderRadius: 999, border: 'none', background: 'rgba(255,255,255,0.15)', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }
+  const itemComments = comments ? (comments.byItem[item.id] || []) : []
+  const showThread = !!comments && (comments.canComment || itemComments.length > 0)
+  const navBtn = { ...iconBtn, width: 44, height: 44, position: 'absolute', top: '50%', transform: 'translateY(-50%)' }
+
+  const thread = showThread && (
+    <CommentThread key={item.id} dark fill testId="client-pose-comments" comments={itemComments}
+      studioName={comments.studioName} canComment={comments.canComment}
+      placeholder="Comment on this pose…" onPost={text => comments.onPost(item.id, text)} />
+  )
+  const details = (
+    <>
+      {item.note && <p style={{ fontSize: 14, margin: 0, opacity: 0.9, lineHeight: 1.5 }}>{item.note}</p>}
+      {item.tags.length > 0 && <p style={{ fontSize: 12, margin: 0, opacity: 0.65 }}>{item.tags.join(' · ')}</p>}
+      {showFavorites && item.favorited_by.length > 0 && (
+        <p data-testid="client-pose-lightbox-favorited-by" style={{ fontSize: 12, margin: 0, opacity: 0.75, display: 'flex', alignItems: 'center', gap: 5 }}>
+          <Heart size={12} fill="#fda4af" style={{ color: '#fda4af' }} />Favorited by {namesLine(item.favorited_by)}
+        </p>
+      )}
+    </>
+  )
+  const photo = (
+    <div {...swipe} style={{ position: 'relative', flex: 1, minHeight: 0, minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: desktop ? '56px 72px' : '0 12px' }}
+      onClick={e => { if (e.target === e.currentTarget) onClose() }}>
+      <img src={srcFor(item)} alt={name} draggable={false} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 6 }} />
+      {many && desktop && (
+        <>
+          <button type="button" onClick={() => onMove(-1)} aria-label="Previous pose" style={{ ...navBtn, left: 14 }}><ChevronLeft size={22} /></button>
+          <button type="button" onClick={() => onMove(1)} aria-label="Next pose" style={{ ...navBtn, right: 14 }}><ChevronRight size={22} /></button>
+        </>
+      )}
+      {desktop && <span style={{ position: 'absolute', top: 18, left: 22, color: 'rgba(255,255,255,0.8)', fontSize: 13 }}>{index + 1} / {items.length}</span>}
+    </div>
+  )
+
+  if (desktop) {
+    return (
+      <div role="dialog" aria-label={name} data-testid="client-pose-lightbox"
+        style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(10,10,10,0.92)', display: 'flex' }}>
+        {photo}
+        <aside data-testid="client-pose-panel" style={{ width: 380, flexShrink: 0, background: '#18181b', color: '#fff', display: 'flex', flexDirection: 'column', borderLeft: '1px solid rgba(255,255,255,0.08)' }}>
+          <div style={{ padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>{name}</h2>
+            <button type="button" onClick={onClose} aria-label="Close" style={iconBtn}><X size={18} /></button>
+          </div>
+          <div style={{ padding: '0 20px 14px', display: 'flex', flexDirection: 'column', gap: 10, borderBottom: showThread ? '1px solid rgba(255,255,255,0.1)' : 'none' }}>
+            {showFavorites && <div><FavoriteButton item={item} canFavorite={canFavorite} onToggle={onToggle} large /></div>}
+            {details}
+          </div>
+          {showThread && (
+            <div style={{ flex: 1, minHeight: 0, padding: '14px 20px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <p style={{ margin: 0, fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)' }}>
+                {itemComments.length} {itemComments.length === 1 ? 'comment' : 'comments'}
+              </p>
+              <div style={{ flex: 1, minHeight: 0 }}>{thread}</div>
+            </div>
+          )}
+        </aside>
+      </div>
+    )
+  }
+
+  // Phone
+  const barLabel = [
+    showThread ? `${itemComments.length} ${itemComments.length === 1 ? 'comment' : 'comments'}` : null,
+    showFavorites && item.favorited_by.length > 0 ? `${namesLine(item.favorited_by)} favorited` : null,
+  ].filter(Boolean).join(' · ')
   return (
     <div role="dialog" aria-label={name} data-testid="client-pose-lightbox"
-      style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(10,10,10,0.92)', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', color: '#fff' }}>
+      style={{ position: 'fixed', inset: 0, zIndex: 60, background: '#0b0b0b', display: 'flex', flexDirection: 'column', color: '#fff' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px' }}>
         <span style={{ fontSize: 13, opacity: 0.8 }}>{index + 1} / {items.length}</span>
-        <button type="button" onClick={onClose} aria-label="Close"
-          style={{ width: 40, height: 40, borderRadius: 999, border: 'none', background: 'rgba(255,255,255,0.15)', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <X size={20} />
-        </button>
+        <button type="button" onClick={onClose} aria-label="Close" style={iconBtn}><X size={18} /></button>
       </div>
-      <div style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 56px' }}
-        onClick={e => { if (e.target === e.currentTarget) onClose() }}>
-        <img src={srcFor(item)} alt={name} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 6 }} />
-        {items.length > 1 && (
-          <>
-            <button type="button" onClick={() => onMove(-1)} aria-label="Previous pose" style={{ ...navBtn, left: 8 }}><ChevronLeft size={22} /></button>
-            <button type="button" onClick={() => onMove(1)} aria-label="Next pose" style={{ ...navBtn, right: 8 }}><ChevronRight size={22} /></button>
-          </>
-        )}
-      </div>
-      <div style={{ padding: '14px 20px 20px', color: '#fff', maxWidth: 720, width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '45vh', overflowY: 'auto' }}>
+      {photo}
+      <div style={{ padding: '14px 18px 22px', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <p style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>{name}</p>
+          <p style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>{name}</p>
           {showFavorites && <FavoriteButton item={item} canFavorite={canFavorite} onToggle={onToggle} large />}
         </div>
         {item.note && <p style={{ fontSize: 14, margin: 0, opacity: 0.9, lineHeight: 1.5 }}>{item.note}</p>}
-        {item.tags.length > 0 && <p style={{ fontSize: 12, margin: 0, opacity: 0.7 }}>{item.tags.join(' · ')}</p>}
-        {showFavorites && item.favorited_by.length > 0 && (
-          <p style={{ fontSize: 12, margin: 0, opacity: 0.7 }}>Favorited by {namesLine(item.favorited_by)}</p>
+        {item.tags.length > 0 && <p style={{ fontSize: 12, margin: 0, opacity: 0.65 }}>{item.tags.join(' · ')}</p>}
+        {barLabel && (
+          <button type="button" onClick={() => setSheetOpen(true)} data-testid="client-pose-comments-bar"
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, width: '100%', minHeight: 50, padding: '0 16px', borderRadius: 14, border: 'none', background: 'rgba(255,255,255,0.12)', color: '#fff', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+              <MessageCircle size={16} style={{ flexShrink: 0 }} />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{barLabel}</span>
+            </span>
+            <ChevronUp size={16} style={{ flexShrink: 0 }} />
+          </button>
         )}
-        {comments && (comments.canComment || comments.byItem[item.id]?.length > 0) && (
-          <div style={{ borderTop: '1px solid rgba(255,255,255,0.15)', paddingTop: 12, marginTop: 4 }}>
-            <CommentThread key={item.id} dark testId="client-pose-comments" comments={comments.byItem[item.id] || []}
-              studioName={comments.studioName} canComment={comments.canComment}
-              placeholder="Comment on this pose…" onPost={text => comments.onPost(item.id, text)} />
-          </div>
-        )}
+        {many && <p style={{ margin: 0, textAlign: 'center', fontSize: 11, opacity: 0.5 }}>Swipe left or right for the next pose</p>}
       </div>
+
+      {sheetOpen && (
+        <>
+          <div aria-hidden="true" onClick={() => setSheetOpen(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.5)' }} />
+          <div data-testid="client-pose-sheet" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '72%', background: '#18181b', borderRadius: '20px 20px 0 0', display: 'flex', flexDirection: 'column' }}>
+            <span aria-hidden="true" style={{ width: 40, height: 4, borderRadius: 999, background: 'rgba(255,255,255,0.3)', margin: '10px auto 2px' }} />
+            <div style={{ padding: '8px 18px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+              <p style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{name}</p>
+              <button type="button" onClick={() => setSheetOpen(false)} aria-label="Back to the photo" style={iconBtn}><ChevronDown size={18} /></button>
+            </div>
+            {showFavorites && item.favorited_by.length > 0 && (
+              <p style={{ margin: 0, padding: '10px 18px 0', fontSize: 12, opacity: 0.75, display: 'flex', alignItems: 'center', gap: 5 }}>
+                <Heart size={12} fill="#fda4af" style={{ color: '#fda4af' }} />Favorited by {namesLine(item.favorited_by)}
+              </p>
+            )}
+            <div style={{ flex: 1, minHeight: 0, padding: '12px 18px 22px' }}>{thread}</div>
+          </div>
+        </>
+      )}
     </div>
   )
 }

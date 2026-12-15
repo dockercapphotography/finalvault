@@ -7,7 +7,7 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import {
-  Plus, MoreVertical, GripVertical, ImageOff, Pencil, Trash2, StickyNote, FolderInput, MessageCircle,
+  Plus, MoreVertical, GripVertical, ImageOff, Pencil, Trash2, StickyNote, FolderInput, MessageCircle, Heart,
   ArrowUp, ArrowDown, Settings, ListPlus, Lock, LinkIcon, ExternalLink,
 } from 'lucide-react'
 import PortalMenu from '../ui/PortalMenu.jsx'
@@ -18,6 +18,7 @@ import RenameModal from '../ui/RenameModal.jsx'
 import ShotListPosePicker from './ShotListPosePicker.jsx'
 import ShotListSettingsModal from './ShotListSettingsModal.jsx'
 import ShotListComments from './ShotListComments.jsx'
+import ShotListPoseDetail from './ShotListPoseDetail.jsx'
 import { usePosePreviews } from '../../hooks/usePosePreviews.js'
 import { getPublicBaseUrl } from '../../utils/publicBaseUrl.js'
 import {
@@ -31,8 +32,10 @@ import {
 // One shot list per session: poses from the Pose Library, in optional
 // sections. Poses with no section sit at the top. Within a group, poses are
 // reordered by dragging the handle; "Move to" moves them between groups.
-// Each pose can carry a note for this shoot. The client-facing page, share
-// link and Send dialog come in later steps.
+// Each pose can carry a note for this shoot. Each thumbnail shows how many
+// clients favorited it and how many comments it has; clicking it opens the
+// pose detail panel (ShotListPoseDetail) with who favorited it and its
+// comments. Comments on the whole list sit at the bottom of the card.
 
 function SectionCard({ title, action, children }) {
   return (
@@ -53,23 +56,27 @@ function poseName(item) {
   return item.pose?.title?.trim() || 'Untitled pose'
 }
 
-function ShotListItem({ item, previewUrl, previewFailed, menuItems, commentCount }) {
+function ShotListItem({ item, previewUrl, previewFailed, menuItems, commentCount, favoriteCount, selected, onOpen }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id })
   const name = poseName(item)
   return (
     <div ref={setNodeRef} data-testid="shot-list-item" data-item-id={item.id}
       style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1, zIndex: isDragging ? 2 : undefined, position: 'relative' }}>
-      <div className="relative rounded-lg overflow-hidden" style={{ aspectRatio: '4 / 5', background: 'var(--surface-raised)' }}>
-        {previewUrl ? (
-          <img src={previewUrl} alt={name} className="w-full h-full" draggable={false} style={{ objectFit: 'cover' }} />
-        ) : previewFailed ? (
-          <div className="w-full h-full flex items-center justify-center" style={{ color: 'var(--text-muted)' }}><ImageOff size={18} /></div>
-        ) : (
-          <div className="w-full h-full flex items-center justify-center">
-            <div className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin"
-              style={{ borderColor: 'var(--border-strong)', borderTopColor: 'transparent' }} />
-          </div>
-        )}
+      <div className="relative rounded-lg overflow-hidden"
+        style={{ aspectRatio: '4 / 5', background: 'var(--surface-raised)', boxShadow: selected ? '0 0 0 3px var(--accent)' : 'none' }}>
+        <button type="button" onClick={() => onOpen(item)} aria-label={`Open ${name}`} aria-pressed={selected}
+          className="absolute inset-0 w-full h-full" style={{ padding: 0, border: 'none', background: 'none', cursor: 'pointer' }}>
+          {previewUrl ? (
+            <img src={previewUrl} alt="" className="w-full h-full" draggable={false} style={{ objectFit: 'cover' }} />
+          ) : previewFailed ? (
+            <span className="w-full h-full flex items-center justify-center" style={{ color: 'var(--text-muted)' }}><ImageOff size={18} /></span>
+          ) : (
+            <span className="w-full h-full flex items-center justify-center">
+              <span className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin"
+                style={{ borderColor: 'var(--border-strong)', borderTopColor: 'transparent' }} />
+            </span>
+          )}
+        </button>
         <button ref={setActivatorNodeRef} {...attributes} {...listeners} type="button"
           aria-label={`Drag to reorder ${name}`}
           className="absolute top-1.5 left-1.5 flex items-center justify-center rounded-md"
@@ -89,11 +96,21 @@ function ShotListItem({ item, previewUrl, previewFailed, menuItems, commentCount
           <span className="absolute bottom-1.5 left-1.5 text-xs font-medium px-2 py-0.5 rounded-full"
             style={{ background: 'rgba(17,24,39,0.7)', color: '#fff' }}>Archived</span>
         )}
-        {commentCount > 0 && (
-          <span className="absolute bottom-1.5 right-1.5 flex items-center gap-1 text-xs font-medium px-1.5 py-0.5 rounded-full"
-            data-testid="shot-list-item-comment-count" title={`${commentCount} ${commentCount === 1 ? 'comment' : 'comments'}`}
-            style={{ background: 'rgba(17,24,39,0.7)', color: '#fff' }}>
-            <MessageCircle size={11} />{commentCount}
+        {(favoriteCount > 0 || commentCount > 0) && (
+          <span className="absolute bottom-1.5 right-1.5 flex items-center gap-2 text-xs font-semibold px-2 py-0.5 rounded-full pointer-events-none"
+            style={{ background: 'rgba(17,24,39,0.72)', color: '#fff' }}>
+            {favoriteCount > 0 && (
+              <span className="flex items-center gap-1" data-testid="shot-list-item-favorite-count"
+                title={`${favoriteCount} ${favoriteCount === 1 ? 'favorite' : 'favorites'}`}>
+                <Heart size={11} fill="#fda4af" style={{ color: '#fda4af' }} />{favoriteCount}
+              </span>
+            )}
+            {commentCount > 0 && (
+              <span className="flex items-center gap-1" data-testid="shot-list-item-comment-count"
+                title={`${commentCount} ${commentCount === 1 ? 'comment' : 'comments'}`}>
+                <MessageCircle size={11} />{commentCount}
+              </span>
+            )}
           </span>
         )}
       </div>
@@ -108,7 +125,7 @@ function ShotListItem({ item, previewUrl, previewFailed, menuItems, commentCount
   )
 }
 
-function ShotListGroup({ group, sensors, previewUrls, previewFailed, itemMenu, onReorder, commentCounts }) {
+function ShotListGroup({ group, sensors, previewUrls, previewFailed, itemMenu, onReorder, commentCounts, favoritesByItem, openId, onOpen }) {
   function handleDragEnd({ active, over }) {
     if (!over || active.id === over.id) return
     const from = group.items.findIndex(i => i.id === active.id)
@@ -123,7 +140,9 @@ function ShotListGroup({ group, sensors, previewUrls, previewFailed, itemMenu, o
           {group.items.map(item => (
             <ShotListItem key={item.id} item={item}
               previewUrl={previewUrls[item.pose?.id]} previewFailed={previewFailed[item.pose?.id]}
-              menuItems={itemMenu(item)} commentCount={commentCounts[item.id] || 0} />
+              menuItems={itemMenu(item)} commentCount={commentCounts[item.id] || 0}
+              favoriteCount={favoritesByItem[item.id]?.length || 0}
+              selected={openId === item.id} onOpen={onOpen} />
           ))}
         </div>
       </SortableContext>
@@ -140,6 +159,7 @@ export default function SessionShotListCard({ session, onToast }) {
   const [noteDraft, setNoteDraft] = useState(null)    // { item, value }
   const [sectionDialog, setSectionDialog] = useState(null) // { mode: 'new' } | { mode: 'rename', section }
   const [confirm, setConfirm] = useState(null)        // { kind: 'list' } | { kind: 'section', section }
+  const [openId, setOpenId] = useState(null)          // pose open in the detail panel
   const [baseUrl, setBaseUrl] = useState(window.location.origin)
   const [copied, setCopied] = useState(false)
 
@@ -178,6 +198,13 @@ export default function SessionShotListCard({ session, onToast }) {
     const counts = {}
     for (const c of list?.comments || []) if (c.item_id) counts[c.item_id] = (counts[c.item_id] || 0) + 1
     return counts
+  }, [list])
+
+  // Names of the clients who favorited each pose.
+  const favoritesByItem = useMemo(() => {
+    const by = {}
+    for (const f of list?.favorites || []) (by[f.item_id] ||= []).push(f.viewer?.display_name || 'Client')
+    return by
   }, [list])
 
   const poses = useMemo(() => (list?.items || []).map(i => i.pose).filter(Boolean), [list])
@@ -372,6 +399,12 @@ export default function SessionShotListCard({ session, onToast }) {
 
   const total = list.items.length
   const sectionCount = list.sections.length
+  const listComments = list.comments.filter(c => !c.item_id)
+  // Poses in the order the card shows them (top group, then each section),
+  // for Previous / Next in the detail panel.
+  const ordered = groups.flatMap(g => g.items)
+  const openIndex = ordered.findIndex(i => i.id === openId)
+  const openItem = openIndex >= 0 ? ordered[openIndex] : null
 
   return (
     <SectionCard title="Shot List"
@@ -403,6 +436,12 @@ export default function SessionShotListCard({ session, onToast }) {
           {total} {total === 1 ? 'pose' : 'poses'}
           {sectionCount > 0 && ` · ${sectionCount} ${sectionCount === 1 ? 'section' : 'sections'}`}
         </p>
+        )}
+        {(list.favorites.length > 0 || list.comments.length > 0) && (
+          <span className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }} data-testid="shot-list-activity">
+            {list.favorites.length > 0 && <span className="flex items-center gap-1"><Heart size={11} fill="#f43f5e" style={{ color: '#f43f5e' }} />{list.favorites.length} {list.favorites.length === 1 ? 'favorite' : 'favorites'}</span>}
+            {list.comments.length > 0 && <span className="flex items-center gap-1"><MessageCircle size={11} />{list.comments.length} {list.comments.length === 1 ? 'comment' : 'comments'}</span>}
+          </span>
         )}
         {list.is_locked && (
           <span className="flex items-center gap-1 text-xs" style={{ color: 'var(--text-muted)' }}><Lock size={11} />Locked</span>
@@ -469,16 +508,37 @@ export default function SessionShotListCard({ session, onToast }) {
             ) : (
               <ShotListGroup group={group} sensors={sensors}
                 previewUrls={previewUrls} previewFailed={previewFailed}
-                itemMenu={itemMenu} onReorder={handleReorder} commentCounts={commentCounts} />
+                itemMenu={itemMenu} onReorder={handleReorder} commentCounts={commentCounts}
+                favoritesByItem={favoritesByItem} openId={openId} onOpen={it => setOpenId(it.id)} />
             )}
           </div>
         )
       })}
 
-      {(list.allow_comments || list.comments.length > 0) && (
-        <ShotListComments list={list} onToast={onToast}
-          poseName={id => poseName(list.items.find(i => i.id === id) || {})}
-          onChange={comments => setList(l => ({ ...l, comments }))} />
+      {(list.allow_comments || listComments.length > 0) && (
+        <div className="px-5 py-4 space-y-3" style={{ borderTop: '1px solid var(--border)' }}>
+          <p className="text-sm font-semibold flex items-center gap-1.5" style={{ color: 'var(--text)' }}>
+            <MessageCircle size={14} />Comments on the whole list
+            <span className="font-normal text-xs" style={{ color: 'var(--text-muted)' }}>{listComments.length}</span>
+          </p>
+          <ShotListComments listId={list.id} comments={listComments} allComments={list.comments}
+            onChange={comments => setList(l => ({ ...l, comments }))} onToast={onToast}
+            testId="shot-list-list-comments" placeholder="Write to everyone on the list…"
+            emptyText={list.allow_comments ? 'Nothing yet. Comments on a single pose are in its details (click the pose).' : 'Comments are turned off in Settings.'} />
+        </div>
+      )}
+
+      {openItem && (
+        <ShotListPoseDetail
+          list={list} item={openItem} name={poseName(openItem)}
+          previewUrl={previewUrls[openItem.pose?.id]} previewFailed={previewFailed[openItem.pose?.id]}
+          favoritedBy={favoritesByItem[openItem.id] || []}
+          comments={list.comments.filter(c => c.item_id === openItem.id)}
+          onChangeComments={comments => setList(l => ({ ...l, comments }))}
+          onEditNote={() => setNoteDraft({ item: openItem, value: openItem.note || '' })}
+          onPrev={openIndex > 0 ? () => setOpenId(ordered[openIndex - 1].id) : null}
+          onNext={openIndex < ordered.length - 1 ? () => setOpenId(ordered[openIndex + 1].id) : null}
+          onClose={() => setOpenId(null)} onToast={onToast} />
       )}
 
       {picker && (

@@ -213,7 +213,7 @@ test('clients comment on a pose and on the list; replies show under the studio n
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 640 }, hasTouch: true, isMobile: true })
 
-  test('the page behind the larger view does not scroll', async ({ page, context }) => {
+  test('the page behind stays still; the comments sheet and swiping work', async ({ page, context }) => {
     const { list } = await seedList()
     await openPage(page, list.share_token)
     await join(page)
@@ -239,6 +239,32 @@ test.describe('on a phone', () => {
     await swipeUp(500, 150)
     await page.waitForTimeout(300)
     expect(await scrollY()).toBe(opened)
+
+    // Comments live in a sheet the bar pulls up; posting there works.
+    await page.getByTestId('client-pose-comments-bar').click()
+    const sheet = page.getByTestId('client-pose-sheet')
+    await expect(sheet).toBeVisible()
+    await sheet.getByRole('textbox', { name: 'Comment on this pose…' }).fill('pw from my phone')
+    await sheet.getByRole('button', { name: 'Post' }).click()
+    await expect(sheet.getByTestId('client-comment')).toHaveCount(1)
+    await sheet.getByRole('button', { name: 'Back to the photo' }).click()
+    await expect(sheet).toHaveCount(0)
+
+    // A sideways swipe on the photo moves to the next pose, and back.
+    const lb = page.getByTestId('client-pose-lightbox')
+    const counter = async () => (await lb.textContent()).match(/(\d+) \/ \d+/)[1]
+    const before = Number(await counter())
+    async function swipeSideways(fromX, toX) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: fromX, y: 250 }] })
+      for (let i = 1; i <= 8; i++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: fromX + (toX - fromX) * i / 8, y: 250 }] })
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+    await swipeSideways(330, 60)
+    await expect.poll(async () => Number(await counter())).toBe(before === 3 ? 1 : before + 1)
+    await swipeSideways(60, 330)
+    await expect.poll(async () => Number(await counter())).toBe(before)
 
     // And scrolls again once it's closed (whichever way there is room).
     await page.getByRole('button', { name: 'Close' }).click()

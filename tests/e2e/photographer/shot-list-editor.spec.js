@@ -239,44 +239,65 @@ test('the card shows the client link, and says when it is off', async ({ page })
   await expect(card.getByTestId('shot-list-open-link')).toHaveCount(0)
 })
 
-test('client comments show on the card; the photographer replies and hides', async ({ page }) => {
+test('a pose opens in the detail panel with its favorites and comments; replies and hides', async ({ page }) => {
   const session = await seedSession()
   const poses = await seedPoses(['a', 'b'])
   const list = await seedList(session.id, [poses.a, poses.b])
   const { data: items } = await sb().from('shot_list_items').select('id, library_image_id').eq('shot_list_id', list.id)
   const itemA = items.find(i => i.library_image_id === poses.a.id).id
-  const { data: viewer } = await sb().from('shot_list_viewers')
-    .insert({ shot_list_id: list.id, session_id: crypto.randomUUID().replace(/-/g, ''), display_name: 'Emma', email: 'emma@example.com' })
-    .select('id').single()
+  const viewer = async name => (await sb().from('shot_list_viewers')
+    .insert({ shot_list_id: list.id, session_id: crypto.randomUUID().replace(/-/g, ''), display_name: name, email: `${name.toLowerCase()}@example.com` })
+    .select('id').single()).data
+  const emma = await viewer('Emma')
+  const jake = await viewer('Jake')
+  await sb().from('shot_list_favorites').insert([
+    { shot_list_id: list.id, item_id: itemA, viewer_id: emma.id },
+    { shot_list_id: list.id, item_id: itemA, viewer_id: jake.id },
+  ])
   await sb().from('shot_list_comments').insert([
-    { shot_list_id: list.id, item_id: itemA, viewer_id: viewer.id, body: 'pw can we do this by the river?' },
-    { shot_list_id: list.id, item_id: null, viewer_id: viewer.id, body: 'pw should we bring a blanket?' },
+    { shot_list_id: list.id, item_id: itemA, viewer_id: emma.id, body: 'pw can we do this by the river?' },
+    { shot_list_id: list.id, item_id: null, viewer_id: jake.id, body: 'pw should we bring a blanket?' },
   ])
 
   const card = await openCard(page, session)
-  const comments = card.getByTestId('shot-list-comments')
-  await expect(comments.getByTestId('shot-list-comment')).toHaveCount(2)
-  await expect(comments).toContainText('Emma · on pw-sl-a')
-  await expect(comments).toContainText('Emma · on the list')
+  // Counts on the thumbnail and in the summary row
+  await expect(item(card, 'a').getByTestId('shot-list-item-favorite-count')).toHaveText('2')
   await expect(item(card, 'a').getByTestId('shot-list-item-comment-count')).toHaveText('1')
+  await expect(card.getByTestId('shot-list-activity')).toContainText('2 favorites')
+  // Only the whole-list comment is at the bottom of the card
+  const listComments = card.getByTestId('shot-list-list-comments')
+  await expect(listComments.getByTestId('shot-list-comment')).toHaveCount(1)
+  await expect(listComments).toContainText('blanket')
 
-  // Reply on the pose comment
-  await comments.getByTestId('shot-list-comment').filter({ hasText: 'river' }).getByRole('button', { name: 'Reply to Emma' }).click()
-  await expect(comments.getByTestId('shot-list-reply-target')).toHaveText('Replying on pw-sl-a')
-  await comments.getByRole('textbox', { name: 'Write a reply' }).fill('pw yes, around 5')
-  await comments.getByRole('button', { name: 'Post' }).click()
-  await expect(comments.getByTestId('shot-list-comment')).toHaveCount(3)
-  await expect(comments.getByTestId('shot-list-reply-target')).toHaveText('Write to everyone on the list')
+  // Open pose a
+  await item(card, 'a').getByRole('button', { name: 'Open pw-sl-a' }).click()
+  const panel = page.getByTestId('shot-list-pose-detail')
+  await expect(panel.getByRole('heading', { name: 'pw-sl-a' })).toBeVisible()
+  await expect(panel.getByTestId('shot-list-pose-favorites')).toContainText('Emma')
+  await expect(panel.getByTestId('shot-list-pose-favorites')).toContainText('Jake')
+  const thread = panel.getByTestId('shot-list-pose-comments')
+  await expect(thread.getByTestId('shot-list-comment')).toHaveCount(1)
+  await expect(thread).toContainText('river')
+
+  // Reply on the pose
+  await thread.getByRole('textbox', { name: 'Reply on pw-sl-a…' }).fill('pw yes, around 5')
+  await thread.getByRole('button', { name: 'Post' }).click()
+  await expect(thread.getByTestId('shot-list-comment')).toHaveCount(2)
   await expect(item(card, 'a').getByTestId('shot-list-item-comment-count')).toHaveText('2')
   const { data: reply } = await sb().from('shot_list_comments').select('item_id, photographer_id, viewer_id').eq('body', 'pw yes, around 5').single()
   expect(reply).toEqual({ item_id: itemA, photographer_id: pid, viewer_id: null })
 
+  // Next pose, then close
+  await panel.getByRole('button', { name: 'Next pose' }).click()
+  await expect(panel.getByRole('heading', { name: 'pw-sl-b' })).toBeVisible()
+  await expect(panel.getByTestId('shot-list-pose-favorites')).toContainText('No favorites yet')
+  await panel.getByRole('button', { name: 'Close' }).click()
+  await expect(panel).toHaveCount(0)
+
   // Hide the list comment
-  await comments.getByTestId('shot-list-comment').filter({ hasText: 'blanket' }).getByRole('button', { name: 'Hide comment from Emma' }).click()
+  await listComments.getByRole('button', { name: 'Hide comment from Jake' }).click()
   await expect(page.getByText('Comment hidden')).toBeVisible()
-  await expect(comments.getByTestId('shot-list-comment')).toHaveCount(2)
+  await expect(listComments.getByTestId('shot-list-comment')).toHaveCount(0)
   const { data: hidden } = await sb().from('shot_list_comments').select('deleted_at').eq('body', 'pw should we bring a blanket?').single()
   expect(hidden.deleted_at).not.toBeNull()
-  await page.reload()
-  await expect(card.getByTestId('shot-list-comments').getByTestId('shot-list-comment')).toHaveCount(2, { timeout: 15000 })
 })

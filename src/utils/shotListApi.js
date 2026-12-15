@@ -22,7 +22,7 @@ function byOrder(a, b) {
 export async function getShotList(sessionId) {
   const { data, error } = await supabase
     .from('session_shot_lists')
-    .select(`${LIST_FIELDS}, sections:shot_list_sections(id, title, sort_order, created_at), items:shot_list_items(${ITEM_FIELDS}), comments:shot_list_comments(${COMMENT_FIELDS})`)
+    .select(`${LIST_FIELDS}, sections:shot_list_sections(id, title, sort_order, created_at), items:shot_list_items(${ITEM_FIELDS}), comments:shot_list_comments(${COMMENT_FIELDS}), favorites:shot_list_favorites(item_id, created_at, viewer:shot_list_viewers(display_name))`)
     .eq('session_id', sessionId)
     .maybeSingle()
   if (error) throw error
@@ -32,6 +32,8 @@ export async function getShotList(sessionId) {
     sections: (data.sections || []).sort(byOrder),
     items: (data.items || []).sort(byOrder),
     comments: (data.comments || []).filter(c => !c.deleted_at)
+      .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))),
+    favorites: (data.favorites || [])
       .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))),
   }
 }
@@ -47,7 +49,7 @@ export async function createShotList(sessionId) {
     if (error.code === '23505') throw new Error('This session already has a shot list.')
     throw error
   }
-  return { ...data, sections: [], items: [], comments: [] }
+  return { ...data, sections: [], items: [], comments: [], favorites: [] }
 }
 
 export async function updateShotList(id, fields) {
