@@ -6,6 +6,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useScrollLock } from '../hooks/useScrollLock.js'
 import { useSwipe } from '../hooks/useSwipe.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
+import BottomSheet from '../components/layout/BottomSheet.jsx'
 import BrandHeader from '../components/booking/BrandHeader.jsx'
 import BookingCover from '../components/booking/BookingCover.jsx'
 import { LoadingScreen, ErrorScreen } from './SubmitForm.jsx'
@@ -278,10 +279,11 @@ const iconBtn = { width: 40, height: 40, borderRadius: 999, border: 'none', back
 // Desktop: the photo keeps the full height on the left; name, favorite,
 // note, tags, who favorited it and the comments sit in a column on the
 // right, where the comments scroll on their own and the box stays at the
-// bottom. Phone: the photo comes first, with a bar that pulls up a sheet of
-// comments. Swipe left or right (phone) or use the arrows / keys to move
+// bottom. Phone: the photo comes first, with a bar that pulls up the shared
+// BottomSheet (slides up, drag the handle down or tap outside to close) in
+// the page's own colors, where the comments scroll. Swipe left or right (phone) or use the arrows / keys to move
 // between poses.
-function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, onMove, onClose, comments }) {
+function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, onMove, onClose, comments, bkVars }) {
   const item = items[index]
   const desktop = useMediaQuery('(min-width: 768px)')
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -398,24 +400,28 @@ function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, 
         {many && <p style={{ margin: 0, textAlign: 'center', fontSize: 11, opacity: 0.5 }}>Swipe left or right for the next pose</p>}
       </div>
 
-      {sheetOpen && (
-        <>
-          <div aria-hidden="true" onClick={() => setSheetOpen(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.5)' }} />
-          <div data-testid="client-pose-sheet" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '72%', background: '#18181b', borderRadius: '20px 20px 0 0', display: 'flex', flexDirection: 'column' }}>
-            <span aria-hidden="true" style={{ width: 40, height: 4, borderRadius: 999, background: 'rgba(255,255,255,0.3)', margin: '10px auto 2px' }} />
-            <div style={{ padding: '8px 18px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
-              <p style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{name}</p>
-              <button type="button" onClick={() => setSheetOpen(false)} aria-label="Back to the photo" style={iconBtn}><ChevronDown size={18} /></button>
-            </div>
-            {showFavorites && item.favorited_by.length > 0 && (
-              <p style={{ margin: 0, padding: '10px 18px 0', fontSize: 12, opacity: 0.75, display: 'flex', alignItems: 'center', gap: 5 }}>
-                <Heart size={12} fill="#fda4af" style={{ color: '#fda4af' }} />Favorited by {namesLine(item.favorited_by)}
-              </p>
-            )}
-            <div style={{ flex: 1, minHeight: 0, padding: '12px 18px 22px' }}>{thread}</div>
+      <BottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)} maxHeight="78dvh" zIndex={70}
+        sheetStyle={{ ...bkVars, background: 'var(--bk-surface)', borderColor: 'var(--bk-border)', color: 'var(--bk-ink)', fontFamily: 'var(--bk-font-body)' }}>
+        <div data-testid="client-pose-sheet" style={{ padding: '0 18px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <p style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{name}</p>
+            <button type="button" onClick={() => setSheetOpen(false)} aria-label="Back to the photo"
+              style={{ ...iconBtn, background: 'var(--bk-bg-subtle)', color: 'var(--bk-ink)' }}><ChevronDown size={18} /></button>
           </div>
-        </>
-      )}
+          {showFavorites && item.favorited_by.length > 0 && (
+            <p style={{ margin: 0, fontSize: 12, color: 'var(--bk-muted)', display: 'flex', alignItems: 'center', gap: 5 }}>
+              <Heart size={12} fill="#f43f5e" style={{ color: '#f43f5e' }} />Favorited by {namesLine(item.favorited_by)}
+            </p>
+          )}
+          {showThread && (
+            <div style={{ borderTop: '1px solid var(--bk-border)', paddingTop: 12 }}>
+              <CommentThread key={item.id} testId="client-pose-comments" comments={itemComments}
+                studioName={comments.studioName} canComment={comments.canComment}
+                placeholder="Comment on this pose…" onPost={text => comments.onPost(item.id, text)} />
+            </div>
+          )}
+        </div>
+      </BottomSheet>
     </div>
   )
 }
@@ -608,7 +614,7 @@ export default function ShotListPage() {
 
       {open !== null && (
         <Lightbox items={allItems} index={open} srcFor={srcFor} canFavorite={canFavorite} showFavorites={showFavorites}
-          comments={lightboxComments}
+          comments={lightboxComments} bkVars={bkVars}
           onToggle={handleToggle} onMove={moveOpen} onClose={closeOpen} />
       )}
     </div>
