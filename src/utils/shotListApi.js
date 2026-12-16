@@ -10,7 +10,7 @@ import { deleteFromR2 } from './r2.js'
 // Library items point at the pose (no copy). A pose can be on a list once
 // (shot_list_items_library_once), and can't be deleted while it's on one.
 
-const LIST_FIELDS = 'id, session_id, share_token, intro_note, is_active, allow_favorites, allow_comments, allow_uploads, require_upload_approval, max_uploads_per_viewer, is_locked, created_at, updated_at'
+const LIST_FIELDS = 'id, session_id, share_token, intro_note, is_active, allow_favorites, allow_comments, allow_uploads, require_upload_approval, max_uploads_per_viewer, is_locked, access_code, require_access_code, created_at, updated_at'
 // Comments shown on the card: not hidden ones (deleted_at), oldest first.
 const COMMENT_FIELDS = 'id, item_id, body, created_at, deleted_at, photographer_id, viewer_id, viewer:shot_list_viewers(display_name, email)'
 const ITEM_FIELDS = 'id, section_id, source, library_image_id, r2_key, width, height, status, note, sort_order, created_at, uploaded_by_viewer_id, uploader:shot_list_viewers(display_name, email), pose:pose_library_images(id, r2_key, title, tags, width, height, archived_at)'

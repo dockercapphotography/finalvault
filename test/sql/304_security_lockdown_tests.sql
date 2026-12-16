@@ -53,7 +53,7 @@ select t_eq('no trigger function is callable from outside',
       and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))), 0::bigint);
 select t_eq('signed-out visitors can''t delete folders', has_function_privilege('anon', 'public.delete_folder_tree(uuid)', 'execute'), false);
 select t_eq('photographers still can', has_function_privilege('authenticated', 'public.delete_folder_tree(uuid)', 'execute'), true);
-select t_eq('public token RPCs stay open', has_function_privilege('anon', 'public.get_shot_list_by_token(text, uuid)', 'execute'), true);
+select t_eq('public token RPCs stay open', has_function_privilege('anon', 'public.get_shot_list_by_token(text, uuid, text)', 'execute'), true);
 select t_eq('password check stays open', has_function_privilege('anon', 'public.gallery_password_matches(uuid, text)', 'execute'), true);
 
 \echo '── defaults for new objects'

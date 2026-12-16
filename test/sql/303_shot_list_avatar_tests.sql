@@ -1,4 +1,6 @@
--- Behaviour tests for 134 (profile photos on the client shot list page). Fresh copy, as postgres.
+-- Behaviour tests for 134 (profile photos on the client shot list page), as changed by
+-- 138: the photographer's photo stays; a client's photo is never shown, even
+-- to a visitor whose email matches the session's client. Fresh copy, as postgres.
 \set ON_ERROR_STOP 1
 \pset footer off
 create or replace function t_eq(p_label text, p_got anyelement, p_want anyelement) returns text language plpgsql as $$
@@ -50,14 +52,14 @@ select id, 'aaaaaaaa-0000-0000-0000-000000000001', 'Hi from Ann' from session_sh
 
 set role anon;
 \echo '── visitors'
-select t_eq('matching visitor gets the client photo', get_shot_list_by_token('tok-a', (select id from v where who = 'emma')) -> 'viewer' ->> 'avatar_key', 'photographers/a/clients/emma.jpg');
+select t_eq('a visitor matching the client gets no photo (138)', get_shot_list_by_token('tok-a', (select id from v where who = 'emma')) -> 'viewer' ->> 'avatar_key', null);
 select t_eq('other visitor gets none', get_shot_list_by_token('tok-a', (select id from v where who = 'jake')) -> 'viewer' ->> 'avatar_key', null);
 select t_eq('another client of the photographer gets none', get_shot_list_by_token('tok-a', (select id from v where who = 'zoe')) -> 'viewer' ->> 'avatar_key', null);
 select t_eq('same email on a list whose session has another client gets none', get_shot_list_by_token('tok-b', (select id from v where who = 'bobv')) -> 'viewer' ->> 'avatar_key', null);
 
 \echo '── comments'
 create temp table c as select json_array_elements(get_shot_list_by_token('tok-a') -> 'comments') j;
-select t_eq('Emma''s comment has her photo', (select j ->> 'avatar_key' from c where j ->> 'body' = 'Hi from Emma'), 'photographers/a/clients/emma.jpg');
+select t_eq('Emma''s comment has no photo (138)', (select j ->> 'avatar_key' from c where j ->> 'body' = 'Hi from Emma'), null);
 select t_eq('Emma''s comment has her id', (select (j ->> 'author_id')::uuid from c where j ->> 'body' = 'Hi from Emma'), (select id from v where who = 'emma'));
 select t_eq('Jake''s comment has no photo', (select j ->> 'avatar_key' from c where j ->> 'body' = 'Hi from Jake'), null);
 select t_eq('Zoe''s comment has no photo', (select j ->> 'avatar_key' from c where j ->> 'body' = 'Hi from Zoe'), null);
@@ -69,7 +71,7 @@ reset role;
 
 \echo '── preview check (service role)'
 set role service_role;
-select t_eq('session client photo visible through its list', shot_list_key_visible('tok-a', 'photographers/a/clients/emma.jpg'), true);
+select t_eq('the session client''s photo is not served (138)', shot_list_key_visible('tok-a', 'photographers/a/clients/emma.jpg'), false);
 select t_eq('another client''s photo is not', shot_list_key_visible('tok-a', 'photographers/a/clients/zoe.jpg'), false);
 select t_eq('not through another list', shot_list_key_visible('tok-b', 'photographers/a/clients/emma.jpg'), false);
 reset role;

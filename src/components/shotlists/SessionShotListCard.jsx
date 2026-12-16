@@ -22,7 +22,6 @@ import ShotListPoseDetail from './ShotListPoseDetail.jsx'
 import { usePosePreviews } from '../../hooks/usePosePreviews.js'
 import { getPublicBaseUrl } from '../../utils/publicBaseUrl.js'
 import { supabase } from '../../supabaseClient.js'
-import { getClientAvatarUrl } from '../../utils/crmApi.js'
 import {
   getShotList, createShotList, updateShotList, deleteShotList,
   createShotListSection, updateShotListSection, deleteShotListSection,
@@ -207,6 +206,17 @@ export default function SessionShotListCard({ session, onToast }) {
     }
   }
 
+  const [codeCopied, setCodeCopied] = useState(false)
+  async function handleCopyCode() {
+    try {
+      await navigator.clipboard.writeText(list.access_code)
+      setCodeCopied(true)
+      setTimeout(() => setCodeCopied(false), 2000)
+    } catch {
+      window.prompt('Copy this code:', list.access_code)
+    }
+  }
+
   const commentCounts = useMemo(() => {
     const counts = {}
     for (const c of list?.comments || []) if (c.item_id) counts[c.item_id] = (counts[c.item_id] || 0) + 1
@@ -239,23 +249,8 @@ export default function SessionShotListCard({ session, onToast }) {
   }, [list])
   const pending = useMemo(() => (list?.items || []).filter(i => i.source === 'client' && i.status === 'pending'), [list])
 
-  // The session's own client's photo, for their messages (same rule as the
-  // client page: matched by email, and only this session's client).
-  const [clientPhoto, setClientPhoto] = useState(null) // { email, url }
-  useEffect(() => {
-    if (!session.client_id) return
-    let cancelled = false
-    ;(async () => {
-      const { data: client } = await supabase.from('clients').select('email, avatar_r2_key').eq('id', session.client_id).maybeSingle()
-      if (!client?.email || !client.avatar_r2_key) return
-      const { data: { session: auth } } = await supabase.auth.getSession()
-      const url = await getClientAvatarUrl(client.avatar_r2_key, auth?.access_token)
-      if (!cancelled && url) setClientPhoto({ email: client.email.trim().toLowerCase(), url })
-    })().catch(() => {})
-    return () => { cancelled = true }
-  }, [session.client_id])
-  const avatarFor = useMemo(() => c =>
-    (clientPhoto && !c.photographer_id && c.viewer?.email?.trim().toLowerCase() === clientPhoto.email ? clientPhoto.url : null), [clientPhoto])
+  // Clients show as initials: an email typed on the list proves nothing
+  // about who someone is (decided Dec 15, sql/138).
 
   function toast(message, type = 'success') { onToast?.({ message, type }) }
 
@@ -526,6 +521,16 @@ export default function SessionShotListCard({ session, onToast }) {
               style={{ background: 'var(--surface-raised)', color: 'var(--text-muted)', textDecoration: 'none' }}>
               <ExternalLink size={11} />Open
             </a>
+            {list.require_access_code && list.access_code && (
+              <>
+                <span className="text-xs ml-2 mr-1 flex items-center gap-1" style={{ color: 'var(--text-muted)' }}><Lock size={11} />Code</span>
+                <button type="button" onClick={handleCopyCode} data-testid="shot-list-copy-code" title="Copy the access code"
+                  className="text-xs px-2.5 py-1.5 rounded-lg"
+                  style={{ background: codeCopied ? 'rgba(16,185,129,0.1)' : 'var(--surface-raised)', border: 'none', cursor: 'pointer', color: codeCopied ? '#10b981' : 'var(--text)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', letterSpacing: '0.06em', transition: 'all 0.15s' }}>
+                  {codeCopied ? '✓ Copied' : list.access_code}
+                </button>
+              </>
+            )}
           </div>
         ) : (
           <span className="flex items-center gap-1 text-xs ml-auto" style={{ color: 'var(--text-muted)' }}>
@@ -634,7 +639,7 @@ export default function SessionShotListCard({ session, onToast }) {
             <span className="font-normal text-xs" style={{ color: 'var(--text-muted)' }}>{listComments.length}</span>
           </p>
           <ShotListComments listId={list.id} comments={listComments} allComments={list.comments}
-            onChange={comments => setList(l => ({ ...l, comments }))} onToast={onToast} avatarFor={avatarFor}
+            onChange={comments => setList(l => ({ ...l, comments }))} onToast={onToast}
             testId="shot-list-list-comments" placeholder="Write to everyone on the list…"
             emptyText={list.allow_comments ? 'Nothing yet. Comments on a single pose are in its details (click the pose).' : 'Comments are turned off in Settings.'} />
         </div>
@@ -644,7 +649,7 @@ export default function SessionShotListCard({ session, onToast }) {
         <ShotListPoseDetail
           list={list} item={openItem} name={poseName(openItem)}
           previewUrl={previewUrls[previewId(openItem)]} previewFailed={previewFailed[previewId(openItem)]}
-          avatarFor={avatarFor}
+         
           favoritedBy={favoritesByItem[openItem.id] || []}
           comments={list.comments.filter(c => c.item_id === openItem.id)}
           onChangeComments={comments => setList(l => ({ ...l, comments }))}

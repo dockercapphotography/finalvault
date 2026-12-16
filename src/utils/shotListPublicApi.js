@@ -13,6 +13,24 @@ function storageKey(token) {
   return `fv-shotlist-viewer-${token}`
 }
 
+// The list's access code (sql/138), remembered per link once it worked, so
+// the visitor isn't asked again before they join.
+function codeKey(token) {
+  return `fv-shotlist-code-${token}`
+}
+
+export function getStoredShotListCode(token) {
+  try { return localStorage.getItem(codeKey(token)) } catch { return null }
+}
+
+export function storeShotListCode(token, code) {
+  try { localStorage.setItem(codeKey(token), code) } catch { /* private mode */ }
+}
+
+export function forgetShotListCode(token) {
+  try { localStorage.removeItem(codeKey(token)) } catch { /* private mode */ }
+}
+
 export function getStoredShotListViewer(token) {
   try {
     const raw = localStorage.getItem(storageKey(token))
@@ -27,19 +45,24 @@ export function forgetShotListViewer(token) {
 }
 
 // Everything the page shows, or null when the link is wrong or turned off.
-export async function getShotListByToken(token, viewerId = null) {
-  const { data, error } = await supabase.rpc('get_shot_list_by_token', { p_token: token, p_viewer_id: viewerId })
+// A list with an access code answers { code_required, code_wrong?,
+// too_many_attempts?, branding, session } until the visitor has joined or
+// passes the right code.
+export async function getShotListByToken(token, viewerId = null, code = null) {
+  const { data, error } = await supabase.rpc('get_shot_list_by_token', { p_token: token, p_viewer_id: viewerId, p_code: code })
   if (error) throw error
   return data || null
 }
 
 // Signs the visitor in to this list by name and email. The same email on
 // another device gets the same viewer back (and so the same favorites).
-export async function joinShotList(token, { name, email }) {
+// A list with an access code needs it here too; a wrong one gets no viewer.
+export async function joinShotList(token, { name, email, code = null }) {
   const { data, error } = await supabase.rpc('get_or_create_shot_list_viewer_by_token', {
-    p_token: token, p_email: email, p_display_name: name,
+    p_token: token, p_email: email, p_display_name: name, p_code: code,
   })
   if (error) throw error
+  if (!data?.id) throw new Error('Access code required')
   const viewer = { id: data.id, display_name: data.display_name }
   try { localStorage.setItem(storageKey(token), JSON.stringify(viewer)) } catch { /* private mode */ }
   return viewer
@@ -60,14 +83,11 @@ export function shotListImageUrl(key, token, viewerId) {
   return `${WORKER_URL}/preview/${encodeURIComponent(key)}?${params}`
 }
 
-// A profile photo in the conversations (v1.7.0 step 6d). The photographer's
-// photo is public through the worker's /avatar/ route; a client's photo is
-// served through the shot list's own preview check (shot_list_key_visible,
-// sql/134), which only allows the photo of this session's client.
-export function shotListAvatarUrl(key, token, viewerId) {
-  if (!key) return null
-  if (/\/watermarks\/avatar-[^/]+$/.test(key)) return `${WORKER_URL}/avatar/${encodeURIComponent(key)}`
-  return shotListImageUrl(key, token, viewerId)
+// A profile photo in the conversations: only the photographer's, public
+// through the worker's /avatar/ route. Clients show as initials (sql/138).
+export function shotListAvatarUrl(key) {
+  if (!key || !/\/watermarks\/avatar-[^/]+$/.test(key)) return null
+  return `${WORKER_URL}/avatar/${encodeURIComponent(key)}`
 }
 
 // A comment on one pose (itemId) or on the whole list (itemId null).

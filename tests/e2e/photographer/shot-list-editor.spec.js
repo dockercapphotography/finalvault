@@ -239,6 +239,43 @@ test('the card shows the client link, and says when it is off', async ({ page })
   await expect(card.getByTestId('shot-list-open-link')).toHaveCount(0)
 })
 
+// Access code (sql/138): turning it on fills in a readable code, which can be
+// edited; the card shows it next to the link. Turning it off keeps the code.
+test('an access code can be turned on, changed and shown on the card', async ({ page }) => {
+  const session = await seedSession()
+  const poses = await seedPoses(['a'])
+  const list = await seedList(session.id, [poses.a])
+  const card = await openCard(page, session)
+  await expect(item(card, 'a')).toBeVisible()
+  await expect(card.getByTestId('shot-list-copy-code')).toHaveCount(0)
+
+  await chooseFromMenu(page, card.getByRole('button', { name: 'Shot list actions' }), 'Settings')
+  const settings = page.getByTestId('shot-list-settings')
+  await settings.getByText('Require an access code', { exact: true }).click()
+  const codeBox = settings.getByPlaceholder('The code clients type')
+  await expect(codeBox).toHaveValue(/^[A-HJKMNP-Z2-9]{6}$/)
+  await codeBox.fill('ab')
+  await expect(settings.getByText('Use 4 to 40 characters.')).toBeVisible()
+  await expect(settings.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
+  await codeBox.fill('PWROSE42')
+  await settings.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Shot list settings saved')).toBeVisible()
+  await expect(card.getByTestId('shot-list-copy-code')).toHaveText('PWROSE42')
+
+  const { data: saved } = await sb().from('session_shot_lists')
+    .select('access_code, require_access_code').eq('id', list.id).single()
+  expect(saved).toEqual({ access_code: 'PWROSE42', require_access_code: true })
+
+  await chooseFromMenu(page, card.getByRole('button', { name: 'Shot list actions' }), 'Settings')
+  await page.getByTestId('shot-list-settings').getByText('Require an access code', { exact: true }).click()
+  await page.getByTestId('shot-list-settings').getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Shot list settings saved')).toBeVisible()
+  await expect(card.getByTestId('shot-list-copy-code')).toHaveCount(0)
+  const { data: off } = await sb().from('session_shot_lists')
+    .select('access_code, require_access_code').eq('id', list.id).single()
+  expect(off).toEqual({ access_code: 'PWROSE42', require_access_code: false })
+})
+
 test('a pose opens in the detail panel with its favorites and comments; replies and hides', async ({ page }) => {
   const session = await seedSession()
   const poses = await seedPoses(['a', 'b'])

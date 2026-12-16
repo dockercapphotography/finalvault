@@ -16,6 +16,7 @@ import { LoadingScreen, ErrorScreen } from './SubmitForm.jsx'
 import {
   getShotListByToken, joinShotList, toggleShotListFavorite, shotListImageUrl,
   getStoredShotListViewer, forgetShotListViewer, addShotListComment, uploadShotListReference, shotListAvatarUrl,
+  getStoredShotListCode, storeShotListCode, forgetShotListCode,
 } from '../utils/shotListPublicApi.js'
 
 // Client shot list page, /poses/:token (v1.7.0 step 6a).
@@ -36,7 +37,14 @@ import {
 // bottom; on phones the shared MobileBottomNav (Poses / From group / Add
 // photo / Favorites / Comments), where Comments lists the conversations
 // ("The whole list" first, then one per pose). Comments read like a
-// messaging app (ShotListChat), with profile photos.
+// messaging app (ShotListChat), with the photographer's profile photo;
+// everyone else shows as initials (sql/138).
+//
+// Access code (sql/138, optional per list): until the visitor has joined,
+// a list with a code only answers with its title and branding, and the page
+// asks for the code first (CodeForm). A code that worked is remembered per
+// link and sent with the name and email; after joining, the viewer id is
+// enough.
 
 const TOP_SCRIM = 'linear-gradient(180deg, rgba(20,17,13,0.6) 0%, rgba(20,17,13,0) 100%)'
 const NAME_MAX = 80
@@ -113,7 +121,7 @@ function TitleCard({ data, studioName, children }) {
   )
 }
 
-function JoinForm({ token, onJoined }) {
+function JoinForm({ token, code, onJoined, onCodeRejected }) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [error, setError] = useState('')
@@ -127,10 +135,12 @@ function JoinForm({ token, onJoined }) {
     setSaving(true)
     setError('')
     try {
-      onJoined(await joinShotList(token, { name: n.slice(0, NAME_MAX), email: em }))
-    } catch {
-      setError('Something went wrong. Please try again.')
+      onJoined(await joinShotList(token, { name: n.slice(0, NAME_MAX), email: em, code }))
+    } catch (err) {
       setSaving(false)
+      if (err.message?.includes('Access code')) return onCodeRejected()
+      if (err.message?.includes('Too many attempts')) return setError(err.message)
+      setError('Something went wrong. Please try again.')
     }
   }
 
@@ -159,6 +169,55 @@ function JoinForm({ token, onJoined }) {
   )
 }
 
+// The list's access code, asked before the name and email (sql/138).
+function CodeForm({ token, studioName, initialError, onUnlocked }) {
+  const [code, setCode] = useState('')
+  const [error, setError] = useState(initialError || '')
+  const [saving, setSaving] = useState(false)
+
+  async function handleSubmit(e) {
+    e.preventDefault()
+    const c = code.trim()
+    if (!c) return setError('Please enter the access code.')
+    setSaving(true)
+    setError('')
+    try {
+      const result = await getShotListByToken(token, null, c)
+      if (!result) return setError('This shot list isn’t shared right now.')
+      if (result.too_many_attempts) return setError('Too many attempts. Please wait a few minutes and try again.')
+      if (result.code_required) return setError('That code didn’t work. Check it and try again.')
+      storeShotListCode(token, c)
+      onUnlocked(result, c)
+    } catch {
+      setError('Something went wrong. Please try again.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} data-testid="shot-list-code"
+      style={{ background: 'var(--bk-surface)', border: '1px solid var(--bk-border)', borderRadius: 16, padding: '24px 22px', display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+        <span style={{ flexShrink: 0, width: 36, height: 36, borderRadius: 10, background: 'var(--bk-bg-subtle)', color: 'var(--bk-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Lock size={16} />
+        </span>
+        <p style={{ fontSize: 14, color: 'var(--bk-muted)', margin: 0, lineHeight: 1.6 }}>
+          This shot list has an access code. {studioName} sent it to you with the link.
+        </p>
+      </div>
+      <div>
+        <label htmlFor="sl-code" style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--bk-ink)', marginBottom: 6 }}>Access code</label>
+        <input id="sl-code" value={code} onChange={e => { setCode(e.target.value); setError('') }} autoComplete="off" autoCapitalize="characters" spellCheck={false} style={inputStyle} />
+      </div>
+      {error && <p role="alert" style={{ fontSize: 13, color: '#ef4444', margin: 0 }}>{error}</p>}
+      <button type="submit" disabled={saving}
+        style={{ padding: '13px 16px', borderRadius: 10, border: 'none', background: 'var(--bk-accent)', color: 'var(--bk-accent-button-text, #fff)', fontSize: 15, fontWeight: 600, cursor: saving ? 'default' : 'pointer', opacity: saving ? 0.7 : 1, fontFamily: 'inherit' }}>
+        {saving ? 'One moment…' : 'Continue'}
+      </button>
+    </form>
+  )
+}
 
 function FavoriteButton({ item, canFavorite, onToggle, large }) {
   const count = item.favorited_by.length
@@ -553,6 +612,8 @@ export default function ShotListPage() {
   const desktop = useMediaQuery('(min-width: 768px)')
   const [data, setData] = useState(undefined) // undefined loading, null unavailable
   const [viewer, setViewer] = useState(() => getStoredShotListViewer(token))
+  const [code, setCode] = useState(() => getStoredShotListCode(token))
+  const [codeNote, setCodeNote] = useState('')
   const [open, setOpen] = useState(null)      // { index, comments } into allItems
   const [view, setView] = useState('all')     // all | poses | group | favorites | comments
   const [listChat, setListChat] = useState(false)
@@ -569,16 +630,25 @@ export default function ShotListPage() {
 
   // Applies a loaded list. A viewer the list doesn't know any more (removed
   // by the photographer) has to sign in again.
-  const apply = useCallback((result, viewerId) => {
+  // A remembered code that no longer works (the photographer changed it)
+  // is forgotten, and the code screen says so.
+  const apply = useCallback((result, viewerId, sentCode) => {
     if (result && viewerId && !result.viewer) {
       forgetShotListViewer(token)
       setViewer(null)
     }
+    if (result?.code_required && sentCode) {
+      forgetShotListCode(token)
+      setCode(null)
+      setCodeNote(result.too_many_attempts
+        ? 'Too many attempts. Please wait a few minutes and try again.'
+        : 'The access code has changed. Please enter the new one.')
+    }
     setData(result)
   }, [token])
 
-  const load = useCallback(viewerId => getShotListByToken(token, viewerId)
-    .then(result => apply(result, viewerId))
+  const load = useCallback((viewerId, withCode = getStoredShotListCode(token)) => getShotListByToken(token, viewerId, viewerId ? null : withCode)
+    .then(result => apply(result, viewerId, viewerId ? null : withCode))
     .catch(() => setData(null)), [token, apply])
 
   // First load, with whoever this browser remembers. Same cancelled-flag
@@ -586,8 +656,9 @@ export default function ShotListPage() {
   useEffect(() => {
     let cancelled = false
     const viewerId = getStoredShotListViewer(token)?.id || null
-    getShotListByToken(token, viewerId)
-      .then(result => { if (!cancelled) apply(result, viewerId) })
+    const storedCode = viewerId ? null : getStoredShotListCode(token)
+    getShotListByToken(token, viewerId, storedCode)
+      .then(result => { if (!cancelled) apply(result, viewerId, storedCode) })
       .catch(() => { if (!cancelled) setData(null) })
     return () => { cancelled = true }
   }, [token, apply])
@@ -613,13 +684,27 @@ export default function ShotListPage() {
   }, [data])
 
   const srcFor = useCallback(item => shotListImageUrl(item.image_key, token, viewer?.id), [token, viewer])
-  const avatarUrl = useCallback(key => shotListAvatarUrl(key, token, viewer?.id), [token, viewer])
+  const avatarUrl = useCallback(key => shotListAvatarUrl(key), [])
   const moveOpen = useCallback(dir => setOpen(o => ({ index: (o.index + dir + allItems.length) % allItems.length, comments: false })), [allItems.length])
   const closeOpen = useCallback(() => setOpen(null), [])
   const closeListChat = useCallback(() => setListChat(false), [])
 
   if (data === undefined) return <LoadingScreen />
   if (!data) return <ErrorScreen title="Shot list unavailable" message="This link is wrong, or the shot list isn't shared right now. Check with your photographer." />
+
+  if (data.code_required) {
+    return (
+      <div style={{ ...bkVars, minHeight: '100vh', background: 'var(--bk-bg)', color: 'var(--bk-ink)', fontFamily: 'var(--bk-font-body)' }}>
+        <CoverHeader branding={branding} />
+        <TitleCard data={data} studioName={studioName} />
+        <div style={{ maxWidth: 520, margin: '0 auto', padding: '20px 16px 60px' }}>
+          <CodeForm token={token} studioName={studioName}
+            initialError={data.too_many_attempts ? 'Too many attempts. Please wait a few minutes and try again.' : codeNote}
+            onUnlocked={(result, c) => { setCode(c); setCodeNote(''); setData(result) }} />
+        </div>
+      </div>
+    )
+  }
 
   const showFavorites = data.allow_favorites
   const canFavorite = showFavorites && !data.is_locked && !!viewer
@@ -640,6 +725,11 @@ export default function ShotListPage() {
   function handleNotMe() {
     forgetShotListViewer(token)
     setViewer(null)
+    load(null)
+  }
+
+  // The code changed between unlocking and joining: ask for it again.
+  function handleCodeRejected() {
     load(null)
   }
 
@@ -802,7 +892,7 @@ export default function ShotListPage() {
       <div style={{ maxWidth: 960, margin: '0 auto', padding: signedIn && !desktop ? '20px 16px calc(96px + env(safe-area-inset-bottom))' : '20px 16px 60px' }}>
         {!signedIn ? (
           <div style={{ maxWidth: 520, margin: '0 auto' }}>
-            <JoinForm token={token} onJoined={handleJoined} />
+            <JoinForm token={token} code={data.requires_code ? code : null} onJoined={handleJoined} onCodeRejected={handleCodeRejected} />
           </div>
         ) : (
           <>

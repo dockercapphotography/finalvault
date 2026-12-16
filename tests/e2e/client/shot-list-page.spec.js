@@ -321,9 +321,10 @@ test('uploads: errors are explained, and locked or turned-off lists have no butt
   await expect(page.getByTestId('filter-group')).toHaveCount(0) // nothing shared, uploads off
 })
 
-// Step 6d: profile photos. The session's own client gets their photo when
-// they join with their email; nobody else does (sql/134).
-test('messages show the session client\'s profile photo, and only theirs', async ({ page, browser }) => {
+// Profile photos: since sql/138 no client photo is shown, not even to the
+// session's own client joining with their email (an email typed on the list
+// proves nothing). Everyone shows as initials.
+test('clients show as initials, even the session\'s own client', async ({ page, browser }) => {
   const { data: client, error } = await sb().from('clients').insert({
     photographer_id: pid, first_name: 'pw-sl', last_name: `Avatar ${crypto.randomUUID().slice(0, 8)}`,
     email: 'PW-SL-Emma@Example.com', avatar_r2_key: `photographers/${pid}/clients/pw-sl-${crypto.randomUUID()}.jpg`,
@@ -349,10 +350,10 @@ test('messages show the session client\'s profile photo, and only theirs', async
     await page2.getByRole('button', { name: 'Post' }).click()
     await expect(thread2.locator('[data-from="me"]')).toHaveCount(1)
 
-    // Jo sees Emma's photo next to her message...
+    // Jo sees initials for Emma, not her client photo...
     const emmas = thread2.locator('[data-from="other"]').filter({ hasText: 'pw hello from Emma' })
-    const img = emmas.getByTestId('chat-avatar').locator('img')
-    await expect(img).toHaveAttribute('src', new RegExp(encodeURIComponent(client.avatar_r2_key).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+    await expect(emmas.getByTestId('chat-avatar')).toHaveText('E')
+    await expect(emmas.getByTestId('chat-avatar').locator('img')).toHaveCount(0)
     // ...and Emma sees initials for Jo.
     await page.reload()
     const jos = page.getByTestId('client-list-thread').locator('[data-from="other"]').filter({ hasText: 'pw hi from Jo' })
@@ -362,6 +363,50 @@ test('messages show the session client\'s profile photo, and only theirs', async
     await sb().from('sessions').delete().eq('client_id', client.id)
     await sb().from('clients').delete().eq('id', client.id)
   }
+})
+
+// Access code (sql/138): the code screen comes first and shows nothing of the
+// list; a wrong code says so; the right one leads to the name form, and is
+// remembered. A new code asks again, but people who joined stay in.
+test('a list with an access code asks for it first, then remembers it', async ({ page, browser }) => {
+  const { list } = await seedList({ access_code: 'PWROSE42', require_access_code: true })
+  await openPage(page, list.share_token)
+  const codeForm = page.getByTestId('shot-list-code')
+  await expect(codeForm).toBeVisible({ timeout: 15000 })
+  await expect(page.getByTestId('shot-list-join')).toHaveCount(0)
+  await expect(page.getByText('Pick your favorites before Saturday')).toHaveCount(0)
+
+  await codeForm.getByLabel('Access code').fill('wrong1')
+  await codeForm.getByRole('button', { name: 'Continue' }).click()
+  await expect(codeForm.getByRole('alert')).toHaveText(/didn’t work/)
+
+  await codeForm.getByLabel('Access code').fill(' pwrose42 ')
+  await codeForm.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.getByTestId('shot-list-intro')).toHaveText('Pick your favorites before Saturday')
+  await join(page, 'Emma', 'emma@example.com')
+
+  // A reload goes straight back in.
+  await page.reload()
+  await expect(page.getByTestId('client-pose').first()).toBeVisible({ timeout: 15000 })
+
+  // Before joining, a remembered code skips the code screen.
+  const other = await browser.newContext({ serviceWorkers: 'block' })
+  const page2 = await other.newPage()
+  await openPage(page2, list.share_token)
+  await page2.getByTestId('shot-list-code').getByLabel('Access code').fill('PWROSE42')
+  await page2.getByTestId('shot-list-code').getByRole('button', { name: 'Continue' }).click()
+  await expect(page2.getByTestId('shot-list-join')).toBeVisible()
+  await page2.reload()
+  await expect(page2.getByTestId('shot-list-join')).toBeVisible({ timeout: 15000 })
+
+  // The photographer changes the code: the visitor who hasn't joined is
+  // asked for the new one; Emma, who joined, stays in.
+  await sb().from('session_shot_lists').update({ access_code: 'PWTULIP7' }).eq('id', list.id)
+  await page2.reload()
+  await expect(page2.getByTestId('shot-list-code').getByRole('alert')).toHaveText(/code has changed/, { timeout: 15000 })
+  await page.reload()
+  await expect(page.getByTestId('client-pose').first()).toBeVisible({ timeout: 15000 })
+  await other.close()
 })
 
 // Phone size with touch. The larger view must hold the page behind it still:
