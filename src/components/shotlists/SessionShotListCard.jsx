@@ -8,7 +8,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import {
   Plus, MoreVertical, GripVertical, ImageOff, Pencil, Trash2, StickyNote, FolderInput, MessageCircle, Heart,
-  ArrowUp, ArrowDown, Settings, ListPlus, Lock, LinkIcon, ExternalLink, Check, X, Clock, ListChecks, ChevronDown,
+  ArrowUp, ArrowDown, Settings, ListPlus, Lock, LinkIcon, ExternalLink, Check, X, Clock, ListChecks, ChevronDown, Mail,
 } from 'lucide-react'
 import PortalMenu from '../ui/PortalMenu.jsx'
 import Modal from '../ui/Modal.jsx'
@@ -21,6 +21,7 @@ import ShotListComments from './ShotListComments.jsx'
 import ShotListPoseDetail from './ShotListPoseDetail.jsx'
 import SessionSection from '../sessions/SessionSection.jsx'
 import ShotListInbox from './ShotListInbox.jsx'
+import SendShotListModal from './SendShotListModal.jsx'
 import { useNewUi } from '../../hooks/useNewUi.js'
 import { useMediaQuery } from '../../hooks/useMediaQuery.js'
 import { usePosePreviews } from '../../hooks/usePosePreviews.js'
@@ -165,6 +166,7 @@ export default function SessionShotListCard({ session, onToast }) {
   const [busy, setBusy] = useState(false)
   const [picker, setPicker] = useState(null)          // { sectionId }
   const [showSettings, setShowSettings] = useState(false)
+  const [showSend, setShowSend] = useState(false)
   const [noteDraft, setNoteDraft] = useState(null)    // { item, value }
   const [sectionDialog, setSectionDialog] = useState(null) // { mode: 'new' } | { mode: 'rename', section }
   const [confirm, setConfirm] = useState(null)        // { kind: 'list' } | { kind: 'section', section }
@@ -617,6 +619,13 @@ export default function SessionShotListCard({ session, onToast }) {
         />
       )}
 
+      {showSend && (
+        <SendShotListModal list={list} session={session} onClose={() => setShowSend(false)}
+          onSent={({ sent, failed }) => toast(failed?.length
+            ? `Emailed ${sent.length}; couldn't send to ${failed.join(', ')}`
+            : `Shot list emailed to ${sent.length === 1 ? sent[0] : `${sent.length} people`}`)} />
+      )}
+
       {showSettings && (
         <ShotListSettingsModal list={list} onSave={handleSaveSettings} onClose={() => setShowSettings(false)}
           shareUrl={list.is_active ? shareUrl : null} onDelete={() => { setShowSettings(false); setConfirm({ kind: 'list' }) }} />
@@ -708,6 +717,7 @@ export default function SessionShotListCard({ session, onToast }) {
           </span>
         )}
         items={list.is_active ? [
+          { label: 'Email to clients', icon: <Mail size={13} />, onClick: () => setShowSend(true) },
           { label: 'Copy client link', icon: <LinkIcon size={13} />, onClick: handleCopyLink },
           ...(hasCode ? [{ label: 'Copy access code', icon: <Lock size={13} />, onClick: handleCopyCode }] : []),
           { label: 'Open client page', icon: <ExternalLink size={13} />, onClick: () => window.open(shareUrl, '_blank', 'noopener') },
@@ -838,6 +848,7 @@ export default function SessionShotListCard({ session, onToast }) {
             triggerStyle={menuTriggerStyle}
             items={[
               { label: 'Add section', icon: <ListPlus size={13} />, onClick: () => setSectionDialog({ mode: 'new' }) },
+              { label: 'Email to clients', icon: <Mail size={13} />, onClick: () => setShowSend(true) },
               { label: 'Settings', icon: <Settings size={13} />, onClick: () => setShowSettings(true) },
               { type: 'divider' },
               { label: 'Delete shot list', icon: <Trash2 size={13} />, onClick: () => setConfirm({ kind: 'list' }), danger: true },

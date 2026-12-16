@@ -1,14 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { X, Copy, Trash2 } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Copy, Trash2 } from 'lucide-react'
 import Modal from '../ui/Modal.jsx'
 import Button from '../ui/Button.jsx'
 import Input from '../ui/Input.jsx'
 import Toggle from '../ui/Toggle.jsx'
 import { useNewUi } from '../../hooks/useNewUi.js'
-import { useScrollLock } from '../../hooks/useScrollLock.js'
-import { useMediaQuery } from '../../hooks/useMediaQuery.js'
-import BottomSheet from '../layout/BottomSheet.jsx'
+import SlidePanel from '../ui/SlidePanel.jsx'
 
 // Shot list settings: what clients can do on the list's page, the note shown
 // at the top, the switches to lock the list or turn its link off, and an
@@ -17,75 +14,6 @@ import BottomSheet from '../layout/BottomSheet.jsx'
 // New UI (Dec 15 mockups): a side panel (the slide-up sheet on phones) grouped as
 // Sharing (link, access code, lock), What clients can do, and the note for
 // clients, with the client link's Copy and Delete shot list inside it.
-
-// Desktop: a panel that slides in from the right over a dimmed page, and
-// slides back out when closed. Phones: the app's slide-up BottomSheet, with
-// the title at the top and Cancel / Save kept in view at the bottom.
-//
-// closeRef.current() closes it with the animation, then calls onClose.
-function SettingsPanel({ title, onClose, footer, children, closeRef }) {
-  const phone = useMediaQuery('(max-width: 767px)')
-  const [visible, setVisible] = useState(false)
-  const sheetRef = useRef(null)
-  const closing = useRef(false)
-
-  useScrollLock(!phone)
-  useEffect(() => {
-    if (phone) return
-    const frame = requestAnimationFrame(() => requestAnimationFrame(() => setVisible(true)))
-    return () => cancelAnimationFrame(frame)
-  }, [phone])
-
-  function requestClose() {
-    if (closing.current) return
-    closing.current = true
-    if (phone) { sheetRef.current ? sheetRef.current.close() : onClose(); return }
-    setVisible(false)
-    setTimeout(onClose, 250)
-  }
-  useEffect(() => {
-    if (closeRef) closeRef.current = requestClose
-    function onKey(e) { if (e.key === 'Escape') requestClose() }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  })
-
-  const header = (
-    <div className="flex items-center px-5 py-4 shrink-0" style={{ borderBottom: '1px solid var(--border)' }}>
-      <h2 className="flex-1 text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>{title}</h2>
-      <button type="button" onClick={requestClose} aria-label="Close" className="flex items-center justify-center rounded-lg"
-        style={{ width: 34, height: 34, background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}><X size={18} /></button>
-    </div>
-  )
-
-  if (phone) {
-    return (
-      <BottomSheet ref={sheetRef} open onClose={onClose} maxHeight="92vh">
-        <div role="dialog" aria-label={title} data-testid="shot-list-settings-panel">
-          <div className="flex items-center px-5 pb-3" style={{ borderBottom: '1px solid var(--border)' }}>
-            <h2 className="flex-1 text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>{title}</h2>
-          </div>
-          <div className="px-4 py-4">{children}</div>
-          <div className="flex gap-2 px-4 pt-3 [&>*]:flex-1" style={{ position: 'sticky', bottom: 0, background: 'var(--surface)', borderTop: '1px solid var(--border)', paddingBottom: 'calc(12px + env(safe-area-inset-bottom))' }}>{footer}</div>
-        </div>
-      </BottomSheet>
-    )
-  }
-
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex justify-end"
-      style={{ background: visible ? 'rgba(17,24,39,0.35)' : 'rgba(17,24,39,0)', transition: 'background 0.25s ease' }}
-      onMouseDown={e => { if (e.target === e.currentTarget) requestClose() }}>
-      <aside role="dialog" aria-label={title} data-testid="shot-list-settings-panel" className="flex flex-col w-[500px] max-w-full h-full shadow-xl"
-        style={{ background: 'var(--surface)', borderLeft: '1px solid var(--border)', transform: visible ? 'translateX(0)' : 'translateX(100%)', transition: 'transform 0.25s cubic-bezier(0.32, 0.72, 0, 1)' }}>
-        {header}
-        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4" style={{ overscrollBehavior: 'contain' }}>{children}</div>
-        <div className="flex justify-end gap-2 px-5 py-3.5 shrink-0" style={{ borderTop: '1px solid var(--border)' }}>{footer}</div>
-      </aside>
-    </div>,
-    document.body,
-  )
-}
 
 function Group({ title, children }) {
   return (
@@ -231,7 +159,7 @@ export default function ShotListSettingsModal({ list, onSave, onClose, shareUrl,
 
   if (newUi) {
     return (
-      <SettingsPanel title="Shot list settings" onClose={onClose} footer={buttons} closeRef={closeRef}>
+      <SlidePanel title="Shot list settings" onClose={onClose} footer={buttons} closeRef={closeRef} testId="shot-list-settings-panel">
         <div className="space-y-4" data-testid="shot-list-settings">
           <Group title="Sharing">
             {linkToggle}
@@ -257,7 +185,7 @@ export default function ShotListSettingsModal({ list, onSave, onClose, shareUrl,
             </div>
           )}
         </div>
-      </SettingsPanel>
+      </SlidePanel>
     )
   }
 

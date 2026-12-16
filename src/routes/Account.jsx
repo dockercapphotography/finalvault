@@ -34,6 +34,11 @@ import {
   deleteReviewRequestTemplate, duplicateReviewRequestTemplate, setDefaultReviewRequestTemplate,
   REVIEW_REQUEST_VARIABLES,
 } from '../utils/reviewApi.js'
+import {
+  getShotListEmailTemplates, createShotListEmailTemplate, updateShotListEmailTemplate,
+  deleteShotListEmailTemplate, duplicateShotListEmailTemplate, setDefaultShotListEmailTemplate,
+  SHOT_LIST_EMAIL_VARIABLES,
+} from '../utils/shotListEmailApi.js'
 import { THEMES, getTheme } from '../utils/themes.js'
 import Toggle from '../components/ui/Toggle.jsx'
 import WatermarkCard from '../components/watermarks/WatermarkCard.jsx'
@@ -1808,12 +1813,16 @@ function QuestionnaireCoverThumb({ r2Key }) {
   return <div className="w-full h-full" style={{ background: 'var(--bg-subtle)' }}>{url && <img src={url} alt="" className="w-full h-full object-cover" />}</div>
 }
 
-// ── Review Request Templates (v1.5.17) ────────────────────────────────────────
+// ── Templates with a default (v1.5.17; shared with shot list emails, v1.7.0) ──
 // Same layout and TemplateEditorModal as EmailTemplatesTab. The star sets
-// the template pre-selected in Session Detail's Request a review modal --
-// one default at a time (set_default_review_request_template).
+// the template pre-selected in the matching Send dialog -- one default at a
+// time (set_default_review_request_template / set_default_shot_list_email_template).
+//
+//   api          { get, create, update, remove, duplicate }
+//   setDefault   (templateId | null) => Promise
+//   title, description, emptyText, editorTitle, formFields, variables
 
-function ReviewRequestTemplatesTab({ onSaveState }) {
+function DefaultTemplatesSection({ onSaveState, api, setDefault, title, description, emptyText, editorTitle, formFields, variables, testId }) {
   const [fields, setFields] = useState({ name: '', subject: '', body: '' })
   // undefined = trust each row's is_default; set once the star is used,
   // since useTemplateCollection owns the list and has no setter for it.
@@ -1821,16 +1830,7 @@ function ReviewRequestTemplatesTab({ onSaveState }) {
   const {
     templates, loaded, editing, confirmDeleteId, saving,
     startNew, startEdit, cancelEdit, save, handleDuplicate, handleDelete, setConfirmDeleteId,
-  } = useTemplateCollection(
-    {
-      get: getReviewRequestTemplates,
-      create: createReviewRequestTemplate,
-      update: updateReviewRequestTemplate,
-      remove: deleteReviewRequestTemplate,
-      duplicate: duplicateReviewRequestTemplate,
-    },
-    onSaveState
-  )
+  } = useTemplateCollection(api, onSaveState)
 
   // Fields are seeded when the editor opens rather than in an effect
   // watching `editing` (avoids a setState-in-effect render).
@@ -1850,7 +1850,7 @@ function ReviewRequestTemplatesTab({ onSaveState }) {
   async function toggleDefault(t) {
     const next = defaultId === t.id ? null : t.id
     try {
-      await setDefaultReviewRequestTemplate(next)
+      await setDefault(next)
       setDefaultOverride(next)
       onSaveState?.('saved')
     } catch {
@@ -1858,21 +1858,15 @@ function ReviewRequestTemplatesTab({ onSaveState }) {
     }
   }
 
-  const FORM_FIELDS = [
-    { key: 'name', label: 'Template Name', placeholder: 'e.g. After-session thank you', required: true },
-    { key: 'subject', label: 'Subject', placeholder: 'How was your session, {{client_first_name}}?', required: true, acceptsVariables: true },
-    { key: 'body', label: 'Message', type: 'markdown', placeholder: "Hi {{client_first_name}},\n\nThanks again for your session! If you have a minute, I'd love to hear how it went.\n\n— {{studio_name}}", rows: 8 },
-  ]
-
   const canSave = fields.name.trim() && fields.subject.trim() && fields.body.trim()
 
   return (
     <>
       <SettingsSection
-        title="Review Request Templates"
-        description="Messages to send when asking a client for a review. A Write a review button is always added below the message."
+        title={title}
+        description={description}
         action={
-          <button onClick={openNew} className="flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-lg"
+          <button onClick={openNew} data-testid={testId ? `${testId}-new` : undefined} className="flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-lg"
             style={{ background: '#6366f1', color: '#fff', cursor: 'pointer', border: 'none' }}>
             <Plus size={14} />New Template
           </button>
@@ -1880,14 +1874,14 @@ function ReviewRequestTemplatesTab({ onSaveState }) {
         {!loaded ? null : templates.length === 0 ? (
           <div className="py-12 text-center" style={{ background: 'var(--surface)' }}>
             <p className="text-sm font-medium mb-1" style={{ color: 'var(--text)' }}>No templates yet</p>
-            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Without one, review requests use a short built-in message you can edit before sending</p>
+            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{emptyText}</p>
           </div>
         ) : (
           <div style={{ background: 'var(--surface)' }}>
             {templates.map((t, i) => {
               const isDefault = defaultId === t.id
               return (
-                <div key={t.id}>
+                <div key={t.id} data-testid={testId ? `${testId}-row` : undefined}>
                   <div className="flex items-center justify-between px-5 py-4" style={{ borderTop: i > 0 ? '1px solid var(--border)' : 'none', background: 'var(--surface)' }}>
                     <div className="min-w-0">
                       <p className="text-sm font-medium truncate" style={{ color: 'var(--text)' }}>
@@ -1927,11 +1921,11 @@ function ReviewRequestTemplatesTab({ onSaveState }) {
 
       {editing !== null && (
         <TemplateEditorModal
-          title={editing?.id ? 'Edit Template' : 'New Review Request Template'}
-          fields={FORM_FIELDS}
+          title={editing?.id ? 'Edit Template' : editorTitle}
+          fields={formFields}
           values={fields}
           onChange={(key, value) => setFields(f => ({ ...f, [key]: value }))}
-          variables={REVIEW_REQUEST_VARIABLES}
+          variables={variables}
           saving={saving}
           canSave={canSave}
           onSave={() => save(fields)}
@@ -1939,6 +1933,63 @@ function ReviewRequestTemplatesTab({ onSaveState }) {
         />
       )}
     </>
+  )
+}
+
+
+const REVIEW_REQUEST_FORM_FIELDS = [
+  { key: 'name', label: 'Template Name', placeholder: 'e.g. After-session thank you', required: true },
+  { key: 'subject', label: 'Subject', placeholder: 'How was your session, {{client_first_name}}?', required: true, acceptsVariables: true },
+  { key: 'body', label: 'Message', type: 'markdown', placeholder: "Hi {{client_first_name}},\n\nThanks again for your session! If you have a minute, I'd love to hear how it went.\n\n— {{studio_name}}", rows: 8 },
+]
+
+function ReviewRequestTemplatesTab({ onSaveState }) {
+  return (
+    <DefaultTemplatesSection onSaveState={onSaveState}
+      api={{
+        get: getReviewRequestTemplates,
+        create: createReviewRequestTemplate,
+        update: updateReviewRequestTemplate,
+        remove: deleteReviewRequestTemplate,
+        duplicate: duplicateReviewRequestTemplate,
+      }}
+      setDefault={setDefaultReviewRequestTemplate}
+      title="Review Request Templates"
+      description="Messages to send when asking a client for a review. A Write a review button is always added below the message."
+      emptyText="Without one, review requests use a short built-in message you can edit before sending"
+      editorTitle="New Review Request Template"
+      formFields={REVIEW_REQUEST_FORM_FIELDS}
+      variables={REVIEW_REQUEST_VARIABLES} />
+  )
+}
+
+// ── Shot List Email Templates (v1.7.0) ──────────────────────────────────────
+// Messages for the shot list's Send dialog (sql/140). The email adds an
+// Open the shot list button, and the access code when the list has one.
+
+const SHOT_LIST_EMAIL_FORM_FIELDS = [
+  { key: 'name', label: 'Template Name', placeholder: 'e.g. Cosplay shoot', required: true },
+  { key: 'subject', label: 'Subject', placeholder: 'Pick your poses for {{session_name}}', required: true, acceptsVariables: true },
+  { key: 'body', label: 'Message', type: 'markdown', placeholder: "Hi {{client_first_name}},\n\nI've put together a shot list for your session. Favorite the poses you love and leave a comment if you have ideas.\n\n— {{studio_name}}", rows: 8 },
+]
+
+function ShotListEmailTemplatesTab({ onSaveState }) {
+  return (
+    <DefaultTemplatesSection onSaveState={onSaveState} testId="shot-list-email-templates"
+      api={{
+        get: getShotListEmailTemplates,
+        create: createShotListEmailTemplate,
+        update: updateShotListEmailTemplate,
+        remove: deleteShotListEmailTemplate,
+        duplicate: duplicateShotListEmailTemplate,
+      }}
+      setDefault={setDefaultShotListEmailTemplate}
+      title="Shot List Email Templates"
+      description="Messages to send with a session's shot list. An Open the shot list button, and the access code if the list has one, are always added below the message."
+      emptyText="Without one, shot list emails use a short built-in message you can edit before sending"
+      editorTitle="New Shot List Email Template"
+      formFields={SHOT_LIST_EMAIL_FORM_FIELDS}
+      variables={SHOT_LIST_EMAIL_VARIABLES} />
   )
 }
 
@@ -2545,6 +2596,7 @@ export default function Account() {
           <ContractTemplatesTab onSaveState={setSaveState} />
           <QuestionnairesTab onSaveState={setSaveState} />
           <ReviewRequestTemplatesTab onSaveState={setSaveState} />
+          <ShotListEmailTemplatesTab onSaveState={setSaveState} />
           <InvoiceEmailTemplatesSection kind="invoice" onSaveState={setSaveState} />
           <InvoiceEmailTemplatesSection kind="reminder" onSaveState={setSaveState} />
         </div>

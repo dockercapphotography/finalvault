@@ -22,6 +22,7 @@ async function cleanup() {
   await sb().from('sessions').delete().eq('photographer_id', pid).like('name', 'pw-shotlist%')
   await sb().from('pose_folders').delete().eq('photographer_id', pid).like('name', 'pw-%')
   await sb().from('pose_library_images').delete().eq('photographer_id', pid).like('title', 'pw-sl-%')
+  await sb().from('shot_list_email_templates').delete().eq('photographer_id', pid).like('name', 'pw-sl-%')
 }
 
 async function seedSession() {
@@ -453,6 +454,56 @@ test('client comments arrive live, and a pose\'s reply box is always in view', a
 // Share menu, a Settings button and Add poses; Poses / From clients /
 // Comments tabs; settings open in a side panel; comments read like a
 // messaging app; a pose opens with its photo beside the conversation.
+// Step 8 (sql/140): the Share menu's Email to clients opens the Send dialog.
+// The Edge Function is faked here, so no email goes out; the test checks
+// what the dialog sends it.
+test('Email to clients: template, several addresses, and what is sent', async ({ page }) => {
+  const session = await seedSession()
+  const poses = await seedPoses(['a'])
+  const list = await seedList(session.id, [poses.a])
+  await sb().from('shot_list_email_templates').insert({
+    photographer_id: pid, name: 'pw-sl-email', subject: 'Poses for {{session_name}}',
+    body: 'Pick here: {{shot_list_url}} (code {{access_code}})',
+  })
+  let payload = null
+  await page.route('**/functions/v1/send-shot-list-email', async route => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+    payload = JSON.parse(route.request().postData())
+    await route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify({ ok: true, sent: payload.to, failed: [] }) })
+  })
+  await page.addInitScript(() => localStorage.setItem('fv-new-ui', '1'))
+
+  const card = await openCard(page, session)
+  await chooseFromMenu(page, card.getByRole('button', { name: 'Share the shot list' }), 'Email to clients')
+  const panel = page.getByTestId('shot-list-send-panel')
+  await expect(panel).toBeVisible()
+
+  // Pick the template; the session name is filled in, the list's own tags are left for the server.
+  await panel.getByTestId('shot-list-send-template').getByRole('button').click()
+  await page.getByPlaceholder('Search templates...').fill('pw-sl-email')
+  await page.getByRole('button', { name: /pw-sl-email/ }).last().click()
+  await expect(panel.getByTestId('shot-list-send-subject').locator('input')).toHaveValue(`Poses for ${session.name}`)
+
+  const to = panel.getByRole('textbox', { name: 'To', exact: true })
+  await to.fill('nope')
+  await expect(panel).toContainText('Check this address: nope')
+  await expect(panel.getByRole('button', { name: 'Send', exact: true })).toBeDisabled()
+  await to.fill('Emma@Example.com, jake@example.com; emma@example.com')
+  await expect(page.getByTestId('shot-list-send-panel-note')).toHaveText('Sending to 2 recipients')
+  await expect(panel).toContainText('No access code set for this shot list')
+  await panel.getByRole('button', { name: 'Send', exact: true }).click()
+
+  await expect(page.getByText('Shot list emailed to 2 people')).toBeVisible()
+  await expect(panel).toHaveCount(0)
+  expect(payload).toEqual({
+    shotListId: list.id,
+    to: ['emma@example.com', 'jake@example.com'],
+    subject: `Poses for ${session.name}`,
+    message: 'Pick here: {{shot_list_url}} (code {{access_code}})',
+    includeCode: false,
+  })
+})
+
 test.describe('New UI', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('fv-new-ui', '1'))
