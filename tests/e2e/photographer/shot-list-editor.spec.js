@@ -420,3 +420,31 @@ test('card comments are a chat: your replies on the right, clients on the left',
   await thread.getByRole('button', { name: 'Hide comment from Emma' }).click()
   await expect(thread.locator('[data-from="other"]')).toHaveCount(0)
 })
+
+// Dec 15: clients' comments show up on the card without a refresh
+// (Realtime, sql/139), and a pose's reply box is in view straight away even
+// with a long conversation.
+test('client comments arrive live, and a pose\'s reply box is always in view', async ({ page }) => {
+  test.setTimeout(60000)
+  const session = await seedSession()
+  const poses = await seedPoses(['a'])
+  const list = await seedList(session.id, [poses.a])
+  const { data: viewer } = await sb().from('shot_list_viewers')
+    .insert({ shot_list_id: list.id, session_id: crypto.randomUUID().replace(/-/g, ''), display_name: 'pw Emma', email: 'pw-emma@example.com' })
+    .select('id').single()
+  const { data: itemRow } = await sb().from('shot_list_items').select('id').eq('shot_list_id', list.id).single()
+  const t0 = Date.now() - 3600e3
+  await sb().from('shot_list_comments').insert(Array.from({ length: 20 }, (_, n) => ({
+    shot_list_id: list.id, item_id: itemRow.id, viewer_id: viewer.id, body: `pw pose message ${n + 1}`, created_at: new Date(t0 + n * 1000).toISOString(),
+  })))
+  const card = await openCard(page, session)
+  await expect(item(card, 'a')).toBeVisible()
+
+  await sb().from('shot_list_comments').insert({ shot_list_id: list.id, viewer_id: viewer.id, body: 'pw live on the card' })
+  await expect(card.getByTestId('shot-list-list-comments')).toContainText('pw live on the card', { timeout: 35000 })
+
+  await item(card, 'a').getByRole('button', { name: 'Open pw-sl-a' }).click()
+  const detail = page.getByTestId('shot-list-pose-detail')
+  await expect(detail).toBeVisible()
+  await expect(detail.getByRole('textbox', { name: /^Reply on/ })).toBeInViewport()
+})

@@ -4,6 +4,7 @@ import { Heart, Lock, X, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Imag
 import { useBookingBranding } from '../utils/bookingBranding.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useScrollLock } from '../hooks/useScrollLock.js'
+import { useKeyboardInset } from '../hooks/useKeyboardInset.js'
 import { useSwipe } from '../hooks/useSwipe.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import BottomSheet from '../components/layout/BottomSheet.jsx'
@@ -324,6 +325,7 @@ function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, 
   useEffect(() => {
     if (conversationShown && itemId) markSeen(itemId)
   }, [conversationShown, itemId, markSeen, byItem])
+  const keyboard = useKeyboardInset(!desktop && sheetOpen)
   if (!item) return null
   const name = itemName(item)
   // A pending upload can't be favorited yet (toggle_shot_list_favorite only
@@ -335,7 +337,7 @@ function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, 
   const navBtn = { ...iconBtn, width: 44, height: 44, position: 'absolute', top: '50%', transform: 'translateY(-50%)' }
 
   const chat = dark => (
-    <ShotListChat key={item.id} dark={dark} fill={dark} testId="client-pose-comments" comments={itemComments}
+    <ShotListChat key={item.id} dark={dark} fill testId="client-pose-comments" comments={itemComments}
       studioName={comments.studioName} avatarUrl={comments.avatarUrl} canComment={comments.canComment}
       placeholder="Message about this pose…" onPost={text => comments.onPost(item.id, text)} />
   )
@@ -420,10 +422,12 @@ function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, 
         {many && <p style={{ margin: 0, textAlign: 'center', fontSize: 11, opacity: 0.5 }}>Swipe left or right for the next pose</p>}
       </div>
 
+      {/* The messages scroll inside a fixed height with the box under them;
+          the sheet rises above the keyboard. */}
       <BottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)} maxHeight="80dvh" zIndex={70}
-        sheetStyle={{ ...bkVars, background: 'var(--bk-surface)', borderColor: 'var(--bk-border)', color: 'var(--bk-ink)', fontFamily: 'var(--bk-font-body)' }}>
-        <div data-testid="client-pose-sheet" style={{ padding: '0 16px 20px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingBottom: 10, borderBottom: '1px solid var(--bk-border)' }}>
+        sheetStyle={{ ...bkVars, background: 'var(--bk-surface)', borderColor: 'var(--bk-border)', color: 'var(--bk-ink)', fontFamily: 'var(--bk-font-body)', ...(keyboard ? { bottom: keyboard, maxHeight: `calc(100dvh - ${keyboard}px - 24px)` } : {}) }}>
+        <div data-testid="client-pose-sheet" style={{ padding: '0 16px 20px', display: 'flex', flexDirection: 'column', gap: 12, boxSizing: 'border-box', height: showThread ? (keyboard ? `calc(100dvh - ${keyboard}px - 52px)` : 'calc(80dvh - 28px)') : undefined }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingBottom: 10, borderBottom: '1px solid var(--bk-border)', flexShrink: 0 }}>
             <img src={srcFor(item)} alt="" style={{ width: 34, height: 42, objectFit: 'cover', borderRadius: 6, flexShrink: 0 }} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <p style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>{name}</p>
@@ -434,7 +438,7 @@ function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, 
             <button type="button" onClick={() => setSheetOpen(false)} aria-label="Back to the photo"
               style={{ ...iconBtn, background: 'var(--bk-bg-subtle)', color: 'var(--bk-ink)' }}><ChevronDown size={18} /></button>
           </div>
-          {showThread && chat(false)}
+          {showThread && <div style={{ flex: 1, minHeight: 0 }}>{chat(false)}</div>}
         </div>
       </BottomSheet>
     </div>
@@ -444,6 +448,7 @@ function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, 
 // The whole-list conversation, full screen on phones (from the Comments tab).
 function ListChatScreen({ comments, people, chatProps, onBack }) {
   useScrollLock(true)
+  const keyboard = useKeyboardInset()
   useEffect(() => {
     function onKey(e) { if (e.key === 'Escape') onBack() }
     document.addEventListener('keydown', onKey)
@@ -451,7 +456,7 @@ function ListChatScreen({ comments, people, chatProps, onBack }) {
   }, [onBack])
   return (
     <div role="dialog" aria-label="The whole list" data-testid="client-list-chat-screen"
-      style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'var(--bk-bg)', display: 'flex', flexDirection: 'column' }}>
+      style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: keyboard, zIndex: 60, background: 'var(--bk-bg)', display: 'flex', flexDirection: 'column' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', background: 'var(--bk-surface)', borderBottom: '1px solid var(--bk-border)' }}>
         <button type="button" onClick={onBack} aria-label="Back to comments"
           style={{ ...iconBtn, background: 'var(--bk-bg-subtle)', color: 'var(--bk-ink)' }}><ArrowLeft size={20} /></button>
@@ -463,7 +468,7 @@ function ListChatScreen({ comments, people, chatProps, onBack }) {
         </div>
         {people.length > 0 && <FaceStack people={people} />}
       </div>
-      <div style={{ flex: 1, minHeight: 0, padding: '14px 14px calc(14px + env(safe-area-inset-bottom))' }}>
+      <div style={{ flex: 1, minHeight: 0, padding: keyboard ? '14px 14px 10px' : '14px 14px calc(14px + env(safe-area-inset-bottom))' }}>
         <ShotListChat fill testId="client-list-chat" comments={comments} {...chatProps}
           placeholder="Message everyone…" emptyText="Questions about the whole shoot go here: outfits, timing, what to bring." />
       </div>
@@ -537,6 +542,9 @@ function shortWhen(value) {
 // Remembers, per browser, when each conversation was last read (key 'list'
 // or a pose id), so the Comments tab can count what's new. The first visit
 // counts nothing as new.
+// How often an open page checks for new comments, favorites and photos.
+const LIVE_MS = 8000
+
 function useSeen(token) {
   const storageKey = `fv-shotlist-seen-${token}`
   const [seen, setSeen] = useState(() => {
@@ -663,6 +671,38 @@ export default function ShotListPage() {
     return () => { cancelled = true }
   }, [token, apply])
 
+  // Live updates (Dec 15): once someone has joined, the list is fetched
+  // again every few seconds while the page is visible, so new comments,
+  // favorites and photos appear without a refresh. Visitors aren't signed
+  // in and can't use Supabase Realtime (tables are closed to them, sql/135),
+  // so this asks the same access-checked function. Paused in the
+  // background; checks straight away when the page is shown again.
+  const joinedId = data && !data.code_required && data.viewer ? viewer?.id : null
+  useEffect(() => {
+    if (!joinedId) return
+    let stopped = false, timer = null, busy = false
+    async function tick() {
+      clearTimeout(timer)
+      if (!busy && document.visibilityState === 'visible') {
+        busy = true
+        try {
+          const result = await getShotListByToken(token, joinedId)
+          if (!stopped && result) apply(result, joinedId, null)
+        } catch { /* try again next time */ }
+        busy = false
+      }
+      if (!stopped) timer = setTimeout(tick, LIVE_MS)
+    }
+    function onVisible() { if (document.visibilityState === 'visible') tick() }
+    timer = setTimeout(tick, LIVE_MS)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [token, joinedId, apply])
+
   // The photographer's poses (top group, then sections), and the clients'
   // own photos ("From the group") after them.
   const clientItems = useMemo(() => (data?.items || []).filter(i => i.source === 'client'), [data])
@@ -688,6 +728,11 @@ export default function ShotListPage() {
   const moveOpen = useCallback(dir => setOpen(o => ({ index: (o.index + dir + allItems.length) % allItems.length, comments: false })), [allItems.length])
   const closeOpen = useCallback(() => setOpen(null), [])
   const closeListChat = useCallback(() => setListChat(false), [])
+
+  // The whole-list conversation is read while it's open, including what
+  // arrives live (pose conversations do this in the Lightbox).
+  const listCount = commentsByItem.list.length
+  useEffect(() => { if (listChat) markSeen('list') }, [listChat, listCount, markSeen])
 
   if (data === undefined) return <LoadingScreen />
   if (!data) return <ErrorScreen title="Shot list unavailable" message="This link is wrong, or the shot list isn't shared right now. Check with your photographer." />
@@ -866,7 +911,7 @@ export default function ShotListPage() {
     ...(showGroup ? [{ label: 'From group', icon: Users, onClick: () => choose('group'), active: current === 'group', testId: 'nav-group' }] : []),
     ...(canUpload ? [{ label: 'Add photo', icon: ImagePlus, onClick: () => setAddSheet(true), color: 'var(--bk-accent)', testId: 'nav-add' }] : []),
     ...(showFavorites ? [{ label: 'Favorites', icon: Heart, onClick: () => choose('favorites'), active: current === 'favorites', testId: 'nav-favorites' }] : []),
-    ...(showComments ? [{ label: 'Comments', icon: MessageCircle, onClick: () => choose('comments'), active: current === 'comments', testId: 'nav-comments', badge: unreadTotal }] : []),
+    ...(showComments ? [{ label: 'Comments', icon: MessageCircle, onClick: () => choose('comments'), active: current === 'comments', testId: 'nav-comments', badge: current === 'comments' ? 0 : unreadTotal }] : []),
   ]
 
   return (
@@ -945,7 +990,7 @@ export default function ShotListPage() {
                   </div>
                   {commentsByItem.list.length > 0 && <FaceStack people={participants(commentsByItem.list, { studioName, avatarUrl })} />}
                 </div>
-                <ShotListChat comments={commentsByItem.list} {...chatProps} placeholder="Message everyone…" testId="client-list-thread" />
+                <ShotListChat comments={commentsByItem.list} {...chatProps} maxHeight={460} placeholder="Message everyone…" testId="client-list-thread" />
               </section>
             )}
           </>

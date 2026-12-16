@@ -115,4 +115,9 @@ insert into shot_list_access_failures (shot_list_id) values ('5a000000-0000-0000
 delete from session_shot_lists where share_token = 'tok-code';
 select t_eq('deleting the list removes its failures', (select count(*) from shot_list_access_failures), 0::bigint);
 
+\echo '── live updates (139)'
+select t_eq('shot list tables are published for Realtime',
+  (select count(*) from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public'
+      and tablename in ('shot_list_comments', 'shot_list_favorites', 'shot_list_items')), 3::bigint);
+
 \echo 'ALL 305 TESTS PASSED'

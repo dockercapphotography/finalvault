@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { Send } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Send, ArrowDown } from 'lucide-react'
 import { authorKey } from '../../utils/shotListChat.js'
 
 // Messaging-style comments for the client shot list page (v1.7.0 step 6d,
@@ -11,6 +11,12 @@ import { authorKey } from '../../utils/shotListChat.js'
 //   - everyone else: on the left with their photo (or initials) and name
 //   - day dividers; back-to-back messages from one person are grouped
 // Uses the page's --bk-* branding variables. dark = on the black larger view.
+//
+// Scrolling (Dec 15): with fill (fills its parent) or maxHeight, the
+// messages scroll on their own and the reply box stays underneath. It opens
+// at the newest message and stays pinned there while photos load and new
+// messages arrive, unless the reader has scrolled up; then a "New messages"
+// button takes them down. Sending always scrolls to your message.
 
 const AVATAR_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#14b8a6'] // as ClientAvatarCircle
 
@@ -114,19 +120,62 @@ function Bubble({ c, first, dark, studioName, avatarUrl, testId, actions }) {
   )
 }
 
-// One conversation. fill: the messages scroll on their own (newest in
-// view) and the box stays at the bottom. The photographer's Session page
+// One conversation. fill / maxHeight: the messages scroll on their own
+// (newest in view) and the box stays at the bottom. The photographer's Session page
 // card uses it too (step 7a), with itemTestId and actions (a Hide link
 // under each message); there "You" is the photographer.
-export default function ShotListChat({ comments, canComment, onPost, placeholder, dark, fill, testId, studioName, avatarUrl, emptyText, itemTestId = 'client-comment', actions, before }) {
+export default function ShotListChat({ comments, canComment, onPost, placeholder, dark, fill, maxHeight, testId, studioName, avatarUrl, emptyText, itemTestId = 'client-comment', actions, before, openAtTop }) {
   const [body, setBody] = useState('')
   const [posting, setPosting] = useState(false)
   const [error, setError] = useState('')
+  const [newCount, setNewCount] = useState(0)
   const scroller = useRef(null)
+  const content = useRef(null)
+  const atBottom = useRef(true)
+  const seenCount = useRef(comments.length)
+  const scrolls = !!(fill || maxHeight)
 
+  const toBottom = useCallback(() => {
+    const el = scroller.current
+    if (!el) return
+    el.scrollTop = el.scrollHeight
+    atBottom.current = true
+    setNewCount(0)
+  }, [])
+
+  function handleScroll() {
+    const el = scroller.current
+    atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60
+    if (atBottom.current) setNewCount(0)
+  }
+
+  // Open at the newest message (or at the top, when the conversation sits
+  // under a photo: openAtTop).
+  useLayoutEffect(() => {
+    if (!scrolls) return
+    if (!openAtTop) return toBottom()
+    const el = scroller.current
+    atBottom.current = !!el && el.scrollHeight <= el.clientHeight + 1
+  }, [scrolls, toBottom, openAtTop])
+
+  // New messages: follow them if the reader is at the bottom (or wrote the
+  // last one); otherwise count them for the button.
+  useLayoutEffect(() => {
+    const added = comments.length - seenCount.current
+    seenCount.current = comments.length
+    if (!scrolls || added <= 0) return
+    if (atBottom.current || comments[comments.length - 1]?.mine) toBottom()
+    else setNewCount(n => n + added)
+  }, [comments, scrolls, toBottom])
+
+  // Photos and avatars load after the first paint and grow the messages;
+  // stay at the bottom while they do.
   useEffect(() => {
-    if (fill && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight
-  }, [fill, comments.length])
+    if (!scrolls || !content.current || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => { if (atBottom.current && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight })
+    ro.observe(content.current)
+    return () => ro.disconnect()
+  }, [scrolls])
 
   async function handlePost(e) {
     e.preventDefault()
@@ -137,6 +186,7 @@ export default function ShotListChat({ comments, canComment, onPost, placeholder
     try {
       await onPost(text.slice(0, 2000))
       setBody('')
+      atBottom.current = true
     } catch (err) {
       setError(err.message || 'Couldn’t send that. Please try again.')
     } finally {
@@ -162,13 +212,23 @@ export default function ShotListChat({ comments, canComment, onPost, placeholder
   const muted = dark ? 'rgba(255,255,255,0.6)' : 'var(--bk-muted)'
   return (
     <div data-testid={testId} style={{ display: 'flex', flexDirection: 'column', gap: 12, ...(fill ? { height: '100%', minHeight: 0 } : {}) }}>
-      <div ref={scroller}
-        style={{ display: 'flex', flexDirection: 'column', gap: 10, ...(fill ? { flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', paddingRight: 4 } : {}) }}>
-        {before}
-        {comments.length === 0 && (
-          <p style={{ fontSize: 13, color: muted, margin: 0 }}>{emptyText || (canComment ? 'No messages yet. Start the conversation.' : 'No messages yet.')}</p>
+      <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', ...(fill ? { flex: 1, minHeight: 0 } : {}) }}>
+        <div ref={scroller} onScroll={scrolls ? handleScroll : undefined} data-testid={testId ? `${testId}-scroller` : undefined}
+          style={scrolls ? { flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', paddingRight: 4, ...(maxHeight && !fill ? { maxHeight } : {}) } : undefined}>
+          <div ref={content} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {before}
+            {comments.length === 0 && (
+              <p style={{ fontSize: 13, color: muted, margin: 0 }}>{emptyText || (canComment ? 'No messages yet. Start the conversation.' : 'No messages yet.')}</p>
+            )}
+            {rows}
+          </div>
+        </div>
+        {newCount > 0 && (
+          <button type="button" onClick={toBottom} data-testid="chat-new-messages"
+            style={{ position: 'absolute', bottom: 8, left: '50%', transform: 'translateX(-50%)', display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 999, border: 'none', background: 'var(--bk-accent)', color: 'var(--bk-accent-button-text, #fff)', fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', boxShadow: '0 4px 14px rgba(0,0,0,0.18)' }}>
+            <ArrowDown size={14} />{newCount === 1 ? '1 new message' : `${newCount} new messages`}
+          </button>
         )}
-        {rows}
       </div>
       {canComment && (
         <form onSubmit={handlePost} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>

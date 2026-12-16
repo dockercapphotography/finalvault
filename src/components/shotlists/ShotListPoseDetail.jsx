@@ -11,6 +11,9 @@ import { useMediaQuery } from '../../hooks/useMediaQuery.js'
 // a reply box. Desktop: a panel floating on the right that stays open while
 // the page scrolls and other poses are clicked. Phone: the shared
 // BottomSheet, like the Pose Library's details.
+//
+// The header stays put and the reply box stays at the bottom (Dec 15): the
+// photo, favorites and note scroll together with the messages above it.
 
 export default function ShotListPoseDetail({
   list, item, name, previewUrl, previewFailed, favoritedBy, comments,
@@ -40,8 +43,9 @@ export default function ShotListPoseDetail({
   const navStyle = { width: 32, height: 32, color: 'var(--text-secondary)', background: 'none', border: 'none', cursor: 'pointer' }
 
   const content = (
-    <div data-testid="shot-list-pose-detail" aria-label={name}>
-      <div className="flex items-center gap-1 px-4 py-3" style={{ borderBottom: '1px solid var(--border)' }}>
+    <div data-testid="shot-list-pose-detail" aria-label={name}
+      style={{ display: 'flex', flexDirection: 'column', minHeight: 0, ...(desktop ? { flex: 1 } : { height: 'calc(92dvh - 28px)' }) }}>
+      <div className="flex items-center gap-1 px-4 py-3 shrink-0" style={{ borderBottom: '1px solid var(--border)' }}>
         <h2 className="text-sm font-semibold truncate flex-1 min-w-0" style={{ color: 'var(--text)' }}>{name}</h2>
         <button type="button" onClick={onPrev} disabled={!onPrev} aria-label="Previous pose" className={navBtn} style={{ ...navStyle, opacity: onPrev ? 1 : 0.3 }}><ChevronLeft size={16} /></button>
         <button type="button" onClick={onNext} disabled={!onNext} aria-label="Next pose" className={navBtn} style={{ ...navStyle, opacity: onNext ? 1 : 0.3 }}><ChevronRight size={16} /></button>
@@ -50,7 +54,13 @@ export default function ShotListPoseDetail({
         )}
       </div>
 
-      <div style={{ background: 'var(--surface-raised)' }}>
+      <div className="px-4 pt-0 pb-4" style={{ flex: 1, minHeight: 0 }}>
+      <ShotListComments key={item.id} listId={list.id} itemId={item.id} comments={comments} allComments={list.comments}
+        onChange={onChangeComments} onToast={onToast} testId="shot-list-pose-comments" avatarFor={avatarFor}
+        placeholder={`Reply on ${name}…`} fill openAtTop
+        emptyText={list.allow_comments ? 'No comments on this pose yet.' : 'Comments are turned off in Settings.'}
+        before={<>
+      <div className="-mx-4" style={{ background: 'var(--surface-raised)' }}>
         {previewUrl ? (
           <img src={previewUrl} alt={name} className="w-full block" style={{ height: desktop ? 260 : 300, objectFit: 'contain' }} />
         ) : (
@@ -60,7 +70,7 @@ export default function ShotListPoseDetail({
         )}
       </div>
 
-      <div className="px-4 py-4 space-y-4">
+      <div className="py-4 space-y-4">
         <div className="flex items-center gap-2 flex-wrap text-xs" data-testid="shot-list-pose-favorites">
           <Heart size={14} style={{ color: '#f43f5e' }} fill={favoritedBy.length ? '#f43f5e' : 'none'} />
           {favoritedBy.length === 0 ? (
@@ -94,15 +104,11 @@ export default function ShotListPoseDetail({
           )}
         </div>
 
-        <div className="pt-3 space-y-3" style={{ borderTop: '1px solid var(--border)' }}>
-          <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>
-            Comments <span className="font-normal text-xs" style={{ color: 'var(--text-muted)' }}>{comments.length}</span>
-          </p>
-          <ShotListComments key={item.id} listId={list.id} itemId={item.id} comments={comments} allComments={list.comments}
-            onChange={onChangeComments} onToast={onToast} testId="shot-list-pose-comments" avatarFor={avatarFor}
-            placeholder={`Reply on ${name}…`}
-            emptyText={list.allow_comments ? 'No comments on this pose yet.' : 'Comments are turned off in Settings.'} />
-        </div>
+        <p className="text-sm font-semibold pt-3" style={{ color: 'var(--text)', borderTop: '1px solid var(--border)', margin: 0 }}>
+          Comments <span className="font-normal text-xs" style={{ color: 'var(--text-muted)' }}>{comments.length}</span>
+        </p>
+      </div>
+        </>} />
       </div>
     </div>
   )
@@ -116,8 +122,8 @@ export default function ShotListPoseDetail({
   }
 
   return (
-    <aside className="fixed z-40 rounded-2xl overflow-y-auto shadow-xl"
-      style={{ top: 80, right: 16, bottom: 16, width: 400, background: 'var(--surface)', border: '1px solid var(--border)', overscrollBehavior: 'contain' }}>
+    <aside className="fixed z-40 rounded-2xl overflow-hidden shadow-xl flex flex-col"
+      style={{ top: 80, right: 16, bottom: 16, width: 400, background: 'var(--surface)', border: '1px solid var(--border)' }}>
       {content}
     </aside>
   )

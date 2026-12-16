@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import ShotListChat from './ShotListChat.jsx'
 import { replyOnShotList, hideShotListComment } from '../../utils/shotListApi.js'
 
@@ -20,7 +19,6 @@ import { replyOnShotList, hideShotListComment } from '../../utils/shotListApi.js
 //   avatarFor      : (comment) => photo URL or null
 //   onToast
 
-const SHOWN = 5
 
 // The chat's colors come from the page's --bk-* variables; on the card
 // they follow the app's own theme.
@@ -35,9 +33,10 @@ const APP_CHAT_VARS = {
   '--bk-accent-button-text': '#ffffff',
 }
 
-export default function ShotListComments({ listId, itemId = null, comments, allComments, onChange, placeholder = 'Write a reply…', emptyText, onToast, testId = 'shot-list-comments', avatarFor }) {
-  const [showAll, setShowAll] = useState(false)
-  const shown = showAll ? comments : comments.slice(-SHOWN)
+// Every message is shown; the messages scroll inside a fixed height (fill:
+// the parent's height; otherwise maxHeight) with the reply box underneath.
+export default function ShotListComments({ listId, itemId = null, comments, allComments, onChange, placeholder = 'Write a reply…', emptyText, onToast, testId = 'shot-list-comments', avatarFor, fill, maxHeight = 420, before, openAtTop }) {
+  const shown = comments
 
   // The photographer's own replies are "You" here.
   const chat = shown.map(c => ({
@@ -73,17 +72,12 @@ export default function ShotListComments({ listId, itemId = null, comments, allC
   }
 
   return (
-    <div style={{ ...APP_CHAT_VARS, color: 'var(--text)' }}>
+    <div style={{ ...APP_CHAT_VARS, color: 'var(--text)', ...(fill ? { height: '100%', minHeight: 0 } : {}) }}>
       <ShotListChat testId={testId} itemTestId="shot-list-comment" comments={chat}
         canComment onPost={handleReply} placeholder={placeholder}
         emptyText={emptyText || 'No comments yet.'} studioName="You"
         avatarUrl={key => urls[key] || null}
-        before={comments.length > SHOWN && !showAll ? (
-          <button type="button" onClick={() => setShowAll(true)} className="text-xs self-start"
-            style={{ color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
-            Show all {comments.length} comments
-          </button>
-        ) : null}
+        fill={fill} maxHeight={fill ? undefined : maxHeight} before={before} openAtTop={openAtTop}
         actions={c => (
           <>
             {' · '}

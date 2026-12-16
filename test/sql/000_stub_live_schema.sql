@@ -7,6 +7,12 @@ do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
 end $$;
 grant usage on schema public to anon, authenticated, service_role;
+-- Live Supabase has this publication (Realtime); 139 adds tables to it.
+do $$ begin
+  if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    create publication supabase_realtime;
+  end if;
+end $$;
 -- Live defaults (Dec 14 sweep): new tables, views and sequences made by
 -- postgres are open to everyone until 135 closes them.
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;

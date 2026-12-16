@@ -542,7 +542,14 @@ test.describe('on a phone, the bottom menu', () => {
     await chat.getByRole('button', { name: 'Post' }).click()
     await expect(chat.locator('[data-from="me"]')).toContainText('pw matching blues!')
     await page.getByRole('button', { name: 'Back to comments' }).click()
+    // On the Comments tab the menu badge is hidden (Dec 15); the rows say
+    // what's new: the whole list is read, pose a still has 2.
+    await expect(page.getByTestId('nav-comments-badge')).toHaveCount(0)
+    await expect(rows.nth(0).getByTestId('client-conversation-unread')).toHaveCount(0)
+    await expect(rows.nth(1).getByTestId('client-conversation-unread')).toHaveText('2')
+    await page.getByTestId('nav-poses').click()
     await expect(page.getByTestId('nav-comments-badge')).toHaveText('2')
+    await page.getByTestId('nav-comments').click()
 
     // A pose opens its larger view with the conversation already up.
     await rows.nth(1).click()
@@ -593,4 +600,74 @@ test.describe('on a desktop', () => {
     await page.mouse.wheel(0, 800)
     await expect.poll(scrollY).toBeGreaterThan(opened)
   })
+})
+
+// Dec 15: chats behave like a messaging app. New messages arrive without a
+// refresh (the page checks every few seconds), the box stays at the bottom,
+// a chat opens at the newest message, and the phone's Comments badge counts
+// what's new, except while the Comments tab is open.
+async function otherVisitor(list, name = 'Jake3') {
+  const { data } = await sb().from('shot_list_viewers')
+    .insert({ shot_list_id: list.id, session_id: crypto.randomUUID().replace(/-/g, ''), display_name: name, email: `${name.toLowerCase()}@example.com` })
+    .select('id').single()
+  return data.id
+}
+
+test.describe('live chat on a phone', () => {
+  test.use({ viewport: { width: 390, height: 740 }, hasTouch: true, isMobile: true })
+
+  test('new messages arrive without a refresh, and the badge counts them', async ({ page }) => {
+    test.setTimeout(60000)
+    const { list } = await seedList()
+    await openPage(page, list.share_token)
+    await join(page)
+    const jake = await otherVisitor(list)
+
+    await sb().from('shot_list_comments').insert({ shot_list_id: list.id, viewer_id: jake, body: 'pw live one' })
+    await expect(page.getByTestId('nav-comments-badge')).toHaveText('1', { timeout: 20000 })
+
+    // On the Comments tab the badge goes; the row still shows it's new.
+    await page.getByTestId('nav-comments').click()
+    await expect(page.getByTestId('nav-comments-badge')).toHaveCount(0)
+    await expect(page.getByTestId('client-conversation').first().getByTestId('client-conversation-unread')).toHaveText('1')
+
+    // Open the whole list: it's read, and what arrives next shows up in it.
+    await page.getByRole('button', { name: 'Open The whole list' }).click()
+    const screen = page.getByTestId('client-list-chat-screen')
+    await expect(screen).toContainText('pw live one')
+    await expect(screen.getByRole('textbox', { name: 'Message everyone…' })).toBeInViewport()
+    await sb().from('shot_list_comments').insert({ shot_list_id: list.id, viewer_id: jake, body: 'pw live two' })
+    await expect(screen).toContainText('pw live two', { timeout: 20000 })
+    await page.getByRole('button', { name: 'Back to comments' }).click()
+    await expect(page.getByTestId('client-conversation').first().getByTestId('client-conversation-unread')).toHaveCount(0)
+    await page.getByTestId('nav-poses').click()
+    await expect(page.getByTestId('nav-comments-badge')).toHaveCount(0)
+  })
+})
+
+test('a long whole-list chat opens at the newest message, with the box in view', async ({ page }) => {
+  test.setTimeout(60000)
+  const { list } = await seedList()
+  const jake = await otherVisitor(list)
+  const t0 = Date.now() - 3600e3
+  await sb().from('shot_list_comments').insert(Array.from({ length: 30 }, (_, n) => ({
+    shot_list_id: list.id, viewer_id: jake, body: `pw message ${n + 1}`, created_at: new Date(t0 + n * 1000).toISOString(),
+  })))
+  await openPage(page, list.share_token)
+  await join(page)
+  const section = page.getByTestId('client-list-comments')
+  await section.scrollIntoViewIfNeeded()
+  const scroller = page.getByTestId('client-list-thread-scroller')
+  const gap = () => scroller.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight)
+  await expect.poll(gap).toBeLessThan(5)
+  await expect(section.getByText('pw message 30')).toBeInViewport()
+  await expect(section.getByRole('textbox', { name: 'Message everyone…' })).toBeInViewport()
+
+  // Scrolled up to read: a new message doesn't pull them down; a button does.
+  await scroller.evaluate(el => { el.scrollTop = 0; el.dispatchEvent(new Event('scroll')) })
+  await sb().from('shot_list_comments').insert({ shot_list_id: list.id, viewer_id: jake, body: 'pw message 31' })
+  await expect(section.getByTestId('chat-new-messages')).toHaveText('1 new message', { timeout: 20000 })
+  await section.getByTestId('chat-new-messages').click()
+  await expect.poll(gap).toBeLessThan(5)
+  await expect(section.getByText('pw message 31')).toBeInViewport()
 })

@@ -188,6 +188,37 @@ export default function SessionShotListCard({ session, onToast }) {
     return () => { cancelled = true }
   }, [session.id])
 
+  // Live updates (Dec 15): clients' comments, favorites and photos show up
+  // without a refresh. Supabase Realtime on the three shot list tables
+  // (added to the publication by sql/139; row security means only this
+  // photographer's rows arrive), with a slow check as a fallback. A burst
+  // of changes loads the list once.
+  const listId = list?.id
+  useEffect(() => {
+    if (!listId) return
+    let timer = null, stopped = false
+    const refresh = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        if (document.visibilityState !== 'visible') return
+        getShotList(session.id).then(l => { if (!stopped && l) setList(l) }).catch(() => {})
+      }, 400)
+    }
+    const filter = `shot_list_id=eq.${listId}`
+    const channel = supabase.channel(`shot_list_${listId}`)
+    for (const table of ['shot_list_comments', 'shot_list_favorites', 'shot_list_items']) {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table, filter }, refresh)
+    }
+    channel.subscribe()
+    const fallback = setInterval(refresh, 30_000)
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+      clearInterval(fallback)
+      supabase.removeChannel(channel)
+    }
+  }, [listId, session.id])
+
   // Client links use the photographer's custom domain when there is one.
   useEffect(() => {
     let cancelled = false
