@@ -8,7 +8,10 @@ import {
  * Session page (layout A): a title card with a status dropdown and links to
  * each section, and every section with the same header (icon, title,
  * one-line summary). The switch is remembered per browser; off, the page is
- * as before. On phones the sections fold to one line.
+ * as before. On phones the sections fold to one line, each section's main
+ * button sits full width at the bottom of the open section, and the status
+ * opens as a list in the slide-up sheet. The title card has the page's
+ * only Edit button.
  */
 
 test.use({ storageState: photographerState })
@@ -42,6 +45,8 @@ test('the New UI switch shows the redesigned Session page, and remembers it', as
       await page.getByRole('button', { name: 'Completed', exact: true }).click({ timeout: 2000 })
     }).toPass({ timeout: 15000 })
     await expect(title.getByTestId('session-status-menu')).toHaveAccessibleName('Status: Completed')
+    // One Edit button: on the title card, not again on Overview.
+    await expect(page.locator('#session-overview').getByRole('button', { name: 'Edit' })).toHaveCount(0)
     await expect.poll(async () => (await sb().from('sessions').select('status').eq('id', session.id).single()).data.status).toBe('completed')
 
     // A section link scrolls to that section.
@@ -73,8 +78,23 @@ test.describe('on a phone', () => {
       await expect(invoices).toContainText('None yet')
       await expect(page.getByTestId('session-new-invoice')).toHaveCount(0)
       await page.getByTestId('session-invoices-card-toggle').click()
-      await expect(page.getByTestId('session-new-invoice')).toBeVisible()
+      const newInvoice = page.getByTestId('session-new-invoice')
+      await expect(newInvoice).toBeVisible()
       await expect(invoices).toContainText('No invoices yet.')
+      // The button is full width, below the section's content.
+      const [cardBox, buttonBox] = [await invoices.boundingBox(), await newInvoice.boundingBox()]
+      expect(buttonBox.width).toBeGreaterThan(cardBox.width - 48)
+      expect(buttonBox.y).toBeGreaterThan((await invoices.getByText('No invoices yet.').boundingBox()).y)
+
+      // Status: a list in the slide-up sheet, the current one checked.
+      await page.getByTestId('session-status-menu').click()
+      const sheet = page.getByTestId('bottom-sheet')
+      // (createInvoiceSession starts the session as Booked.)
+      await expect(sheet.getByRole('menuitemradio', { name: 'Booked' })).toHaveAttribute('aria-checked', 'true')
+      await expect(sheet.getByRole('menuitemradio', { name: 'Inquiry' })).toHaveAttribute('aria-checked', 'false')
+      await sheet.getByRole('menuitemradio', { name: 'Completed' }).click()
+      await expect(page.getByTestId('session-status-menu')).toHaveAccessibleName('Status: Completed')
+      await expect.poll(async () => (await sb().from('sessions').select('status').eq('id', session.id).single()).data.status).toBe('completed')
     } finally {
       await page.evaluate(() => localStorage.removeItem('fv-new-ui')).catch(() => {})
       await cleanupInvoices({ clientIds: [client.id], sessionIds: [session.id] })

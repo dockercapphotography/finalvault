@@ -523,4 +523,35 @@ test.describe('New UI', () => {
     await expect(page.getByText('Shot list settings saved')).toBeVisible()
     await expect.poll(async () => (await sb().from('session_shot_lists').select('is_locked').eq('id', list.id).single()).data.is_locked).toBe(true)
   })
+
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+    test('one toolbar row, and settings in the slide-up sheet', async ({ page }) => {
+      const session = await seedSession()
+      const poses = await seedPoses(['a'])
+      const list = await seedList(session.id, [poses.a])
+      await sb().from('session_shot_lists').update({ access_code: 'PWROSE42', require_access_code: true }).eq('id', list.id)
+
+      const card = await openCard(page, session)
+      await card.getByTestId('shot-list-card-toggle').click()
+      const bar = card.getByTestId('shot-list-phone-bar')
+      await expect(bar.getByTestId('shot-list-share')).toContainText('PWROSE42')
+      await expect(bar.getByRole('button', { name: 'Add poses' })).toBeVisible()
+      // Everything in the bar is on one line.
+      const boxes = await bar.locator(':scope > *').evaluateAll(els => els.map(e => e.getBoundingClientRect().top))
+      expect(Math.max(...boxes) - Math.min(...boxes)).toBeLessThan(4)
+
+      await bar.getByTestId('shot-list-settings-button').click()
+      const sheet = page.getByTestId('bottom-sheet')
+      await expect(sheet.getByTestId('shot-list-settings')).toContainText('Sharing')
+      // The code field and New code sit side by side.
+      const input = sheet.getByPlaceholder('The code clients type')
+      await expect(input).toHaveValue('PWROSE42')
+      const [a, b] = [await input.boundingBox(), await sheet.getByRole('button', { name: 'New code' }).boundingBox()]
+      expect(Math.abs((a.y + a.height / 2) - (b.y + b.height / 2))).toBeLessThan(4)
+      await sheet.getByRole('button', { name: 'Cancel' }).click()
+      await expect(sheet).toHaveCount(0)
+    })
+  })
 })

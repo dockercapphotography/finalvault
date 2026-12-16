@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useScrollLock } from '../../hooks/useScrollLock.js'
 
@@ -16,6 +16,10 @@ import { useScrollLock } from '../../hooks/useScrollLock.js'
  *                             page's own colors (CSS variables included)
  *   children    {node}      — sheet content
  *
+ * A ref gets { close() }: slides the sheet down, then calls onClose -- for
+ * buttons inside the sheet (Cancel, Save) that should close it the same
+ * way as a backdrop tap.
+ *
  * Usage:
  *   <BottomSheet open={open} onClose={() => setOpen(false)}>
  *     <div>...content...</div>
@@ -29,7 +33,7 @@ import { useScrollLock } from '../../hooks/useScrollLock.js'
  *   - Blocking touchmove on non-scrollable areas (prevents background scroll)
  *   - Backdrop click to close
  */
-export default function BottomSheet({ open, onClose, maxHeight = '85vh', zIndex = 40, sheetStyle, children }) {
+const BottomSheet = forwardRef(function BottomSheet({ open, onClose, maxHeight = '85vh', zIndex = 40, sheetStyle, children }, ref) {
   const [visible, setVisible] = useState(false)
   const sheetRef = useRef(null)
   const touchStartY = useRef(null)
@@ -49,9 +53,11 @@ export default function BottomSheet({ open, onClose, maxHeight = '85vh', zIndex 
   // actual gap that let content behind the sheet still scroll on mobile.
 
   function handleClose() {
-setVisible(false)
+    setVisible(false)
     setTimeout(onClose, 300)
   }
+
+  useImperativeHandle(ref, () => ({ close: handleClose }))
 
   if (!open) return null
 
@@ -123,4 +129,6 @@ setVisible(false)
     </>,
     document.body
   )
-}
+})
+
+export default BottomSheet

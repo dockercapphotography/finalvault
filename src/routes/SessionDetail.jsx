@@ -1255,15 +1255,9 @@ export default function SessionDetail() {
       </>
       )}
 
-      {/* Overview */}
+      {/* Overview (the New UI's one Edit button is on the title card) */}
       <SectionCard id="session-overview" icon={StickyNote} title="Overview" startOpen
-        summary={[session.location, sessionGalleries.length ? `${sessionGalleries.length} ${sessionGalleries.length === 1 ? 'gallery' : 'galleries'}` : null].filter(Boolean).join(' · ') || 'Details, notes and galleries'}
-        action={newUi ? (
-          <button onClick={() => setShowEdit(true)} className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg font-medium"
-            style={{ background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)', cursor: 'pointer' }}>
-            <Edit2 size={12} />Edit
-          </button>
-        ) : null}>
+        summary={[session.location, sessionGalleries.length ? `${sessionGalleries.length} ${sessionGalleries.length === 1 ? 'gallery' : 'galleries'}` : null].filter(Boolean).join(' · ') || 'Details, notes and galleries'}>
         {session.description && (
           <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--border)' }}>
             <p className="text-xs font-medium mb-1" style={{ color: 'var(--text-muted)' }}>Description</p>

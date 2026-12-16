@@ -8,7 +8,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import {
   Plus, MoreVertical, GripVertical, ImageOff, Pencil, Trash2, StickyNote, FolderInput, MessageCircle, Heart,
-  ArrowUp, ArrowDown, Settings, ListPlus, Lock, LinkIcon, ExternalLink, Check, X, Clock, ListChecks,
+  ArrowUp, ArrowDown, Settings, ListPlus, Lock, LinkIcon, ExternalLink, Check, X, Clock, ListChecks, ChevronDown,
 } from 'lucide-react'
 import PortalMenu from '../ui/PortalMenu.jsx'
 import Modal from '../ui/Modal.jsx'
@@ -22,6 +22,7 @@ import ShotListPoseDetail from './ShotListPoseDetail.jsx'
 import SessionSection from '../sessions/SessionSection.jsx'
 import ShotListInbox from './ShotListInbox.jsx'
 import { useNewUi } from '../../hooks/useNewUi.js'
+import { useMediaQuery } from '../../hooks/useMediaQuery.js'
 import { usePosePreviews } from '../../hooks/usePosePreviews.js'
 import { getPublicBaseUrl } from '../../utils/publicBaseUrl.js'
 import { supabase } from '../../supabaseClient.js'
@@ -171,6 +172,7 @@ export default function SessionShotListCard({ session, onToast }) {
   const [baseUrl, setBaseUrl] = useState(window.location.origin)
   const [copied, setCopied] = useState(false)
   const newUi = useNewUi()
+  const phone = useMediaQuery('(max-width: 767px)')
   const [tab, setTab] = useState('poses')            // New UI: poses | clients | comments
 
   const sensors = useSensors(
@@ -302,7 +304,8 @@ export default function SessionShotListCard({ session, onToast }) {
   async function handleSaveSettings(fields) {
     const saved = await updateShotList(list.id, fields)
     setList(l => ({ ...l, ...saved }))
-    setShowSettings(false)
+    // The New UI panel slides itself closed after saving.
+    if (!newUi) setShowSettings(false)
     toast('Shot list settings saved')
   }
 
@@ -680,13 +683,13 @@ export default function SessionShotListCard({ session, onToast }) {
       { key: 'clients', label: 'From clients', count: clientItems.length + pending.length, waiting: pending.length },
       { key: 'comments', label: 'Comments', count: list.comments.length },
     ]
-    const share = (
+    const shareMenu = (wide) => (
       <PortalMenu
         triggerLabel="Share the shot list"
-        triggerClassName="inline-flex items-center gap-2 rounded-lg pl-3 pr-1"
-        triggerStyle={{ height: 34, border: '1px solid var(--border)', background: 'var(--surface)', cursor: 'pointer' }}
+        triggerClassName={wide ? 'flex-1 min-w-0 flex items-center rounded-lg pl-3 pr-2' : 'inline-flex items-center gap-2 rounded-lg pl-3 pr-1'}
+        triggerStyle={{ height: wide ? 38 : 34, border: '1px solid var(--border)', background: 'var(--surface)', cursor: 'pointer' }}
         trigger={(
-          <span className="inline-flex items-center gap-2 text-xs" data-testid="shot-list-share">
+          <span className={wide ? 'flex flex-1 min-w-0 items-center gap-2.5 text-xs' : 'inline-flex items-center gap-2 text-xs'} data-testid="shot-list-share">
             {list.is_active ? (
               <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: '#047857' }}>
                 <span style={{ width: 7, height: 7, borderRadius: 999, background: '#10b981' }} />{copied ? 'Copied' : 'Link on'}
@@ -699,7 +702,9 @@ export default function SessionShotListCard({ session, onToast }) {
                 <Lock size={11} /><b style={{ color: 'var(--text)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', letterSpacing: '0.06em' }}>{codeCopied ? 'Copied' : list.access_code}</b>
               </span>
             )}
-            <span className="inline-flex items-center gap-1 font-semibold rounded-md px-2" style={{ height: 26, background: 'var(--surface-raised)', color: 'var(--text)' }}>Share</span>
+            {wide
+              ? <span className="ml-auto inline-flex items-center gap-1 font-semibold" style={{ color: 'var(--text)' }}>Share<ChevronDown size={14} /></span>
+              : <span className="inline-flex items-center gap-1 font-semibold rounded-md px-2" style={{ height: 26, background: 'var(--surface-raised)', color: 'var(--text)' }}>Share</span>}
           </span>
         )}
         items={list.is_active ? [
@@ -711,9 +716,35 @@ export default function SessionShotListCard({ session, onToast }) {
         ]}
       />
     )
+    const iconButton = { width: 38, height: 38, borderRadius: 10, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, cursor: 'pointer' }
+    const moreMenu = (
+      <PortalMenu
+        trigger={<MoreVertical size={16} />}
+        triggerLabel="Shot list actions"
+        triggerClassName="flex items-center justify-center rounded-lg shrink-0"
+        triggerStyle={menuTriggerStyle}
+        items={[{ label: 'Add section', icon: <ListPlus size={13} />, onClick: () => setSectionDialog({ mode: 'new' }) }]}
+      />
+    )
+    // Phones: one row -- the Share menu (link status and code) fills it,
+    // then Settings, Add poses and more as icon buttons.
+    const phoneBar = (
+      <div className="flex items-center gap-2" data-testid="shot-list-phone-bar">
+        {shareMenu(true)}
+        <button type="button" onClick={() => setShowSettings(true)} data-testid="shot-list-settings-button" aria-label="Settings"
+          style={{ ...iconButton, background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)' }}>
+          <Settings size={17} />
+        </button>
+        <button type="button" onClick={() => setPicker({ sectionId: null })} disabled={busy} aria-label="Add poses"
+          style={{ ...iconButton, background: '#6366f1', color: '#fff', border: 'none' }}>
+          <Plus size={18} />
+        </button>
+        {moreMenu}
+      </div>
+    )
     const actions = (
       <>
-        {share}
+        {shareMenu(false)}
         <button type="button" onClick={() => setShowSettings(true)} data-testid="shot-list-settings-button"
           className="inline-flex items-center gap-1.5 text-xs font-medium rounded-lg px-2.5"
           style={{ height: 34, background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)', cursor: 'pointer' }}>
@@ -724,28 +755,26 @@ export default function SessionShotListCard({ session, onToast }) {
           style={{ height: 34, background: '#6366f1', color: '#fff', border: 'none', cursor: 'pointer' }}>
           <Plus size={13} />Add poses
         </button>
-        <PortalMenu
-          trigger={<MoreVertical size={16} />}
-          triggerLabel="Shot list actions"
-          triggerClassName="flex items-center justify-center rounded-lg"
-          triggerStyle={menuTriggerStyle}
-          items={[{ label: 'Add section', icon: <ListPlus size={13} />, onClick: () => setSectionDialog({ mode: 'new' }) }]}
-        />
+        {moreMenu}
       </>
     )
     return (
-      <SectionCard title="Shot list" action={actions}
+      <SectionCard title="Shot list" action={actions} phoneAction={phoneBar}
         badge={pending.length ? `${pending.length} waiting` : null}
         summary={[`${total} ${total === 1 ? 'pose' : 'poses'}`, list.favorites.length ? `${list.favorites.length} ${list.favorites.length === 1 ? 'favorite' : 'favorites'}` : null, list.is_locked ? 'locked' : null].filter(Boolean).join(' · ')}>
-        <div role="tablist" aria-label="Shot list" className="flex flex-wrap px-5" style={{ borderBottom: '1px solid var(--border)' }}>
+        <div role="tablist" aria-label="Shot list" className={`flex flex-wrap ${phone ? 'px-4 mt-1' : 'px-5'}`} style={{ borderBottom: '1px solid var(--border)' }}>
           {tabs.map(t => {
             const active = tab === t.key
             return (
               <button key={t.key} type="button" role="tab" aria-selected={active} onClick={() => setTab(t.key)} data-testid={`shot-list-tab-${t.key}`}
-                className="inline-flex items-center gap-1.5 text-[13px] mr-5"
+                className={`inline-flex items-center gap-1.5 text-[13px] ${phone ? 'mr-4' : 'mr-5'}`}
                 style={{ height: 42, background: 'none', border: 'none', borderBottom: `2px solid ${active ? 'var(--accent)' : 'transparent'}`, color: active ? 'var(--text)' : 'var(--text-secondary)', fontWeight: active ? 600 : 500, cursor: 'pointer' }}>
-                {t.label}<span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>{t.count}</span>
-                {t.waiting > 0 && <span className="text-[11px] font-bold rounded-full px-1.5" style={{ background: '#fef3c7', color: '#92400e' }}>{t.waiting} waiting</span>}
+                {t.label}
+                {/* Phones: the waiting number in amber stands in for the count, so the tabs fit on one line. */}
+                {phone && t.waiting > 0
+                  ? <span className="text-[11px] font-bold rounded-full px-1.5" style={{ background: '#fef3c7', color: '#92400e' }} aria-label={`${t.waiting} waiting`}>{t.waiting}</span>
+                  : <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>{t.count}</span>}
+                {!phone && t.waiting > 0 && <span className="text-[11px] font-bold rounded-full px-1.5" style={{ background: '#fef3c7', color: '#92400e' }}>{t.waiting} waiting</span>}
               </button>
             )
           })}

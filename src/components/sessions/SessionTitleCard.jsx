@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { CalendarDays, MapPin, User, Edit2, ChevronDown, Check, Users } from 'lucide-react'
 import PortalMenu from '../ui/PortalMenu.jsx'
+import { useMediaQuery } from '../../hooks/useMediaQuery.js'
 import { SESSION_STATUSES, getStatusConfig } from '../../utils/sessionApi.js'
 
 // The Session page's title card in the New UI (layout A, Dec 15): type and
@@ -13,6 +14,7 @@ import { SESSION_STATUSES, getStatusConfig } from '../../utils/sessionApi.js'
 export default function SessionTitleCard({ session, dateString, clientName, onStatusChange, onEdit, sections = [] }) {
   const status = getStatusConfig(session.status)
   const kind = session.mode === 'walkup' ? 'Walk-up session' : 'Private session'
+  const phone = useMediaQuery('(max-width: 767px)')
 
   function jump(id) {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -49,9 +51,15 @@ export default function SessionTitleCard({ session, dateString, clientName, onSt
                 <ChevronDown size={14} />
               </button>
             }
+            mobileList
             items={SESSION_STATUSES.map(s => ({
               label: s.label,
-              icon: s.value === session.status ? <Check size={13} /> : <span style={{ width: 13, display: 'inline-block' }} />,
+              selected: s.value === session.status,
+              // Desktop: a check beside the current status. Phones (list):
+              // each status's color dot, and the list adds the check.
+              icon: phone
+                ? <span style={{ width: 9, height: 9, borderRadius: 999, background: s.color }} />
+                : s.value === session.status ? <Check size={13} /> : <span style={{ width: 13, display: 'inline-block' }} />,
               onClick: () => { if (s.value !== session.status) onStatusChange(s.value) },
             }))}
           />

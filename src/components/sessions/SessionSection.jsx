@@ -9,7 +9,10 @@ import { useMediaQuery } from '../../hooks/useMediaQuery.js'
 // right). New UI (layout A, Dec 15 mockups "Session page: layout
 // options"): every section has the same header, an icon, the title, a
 // one-line summary and its main button; on phones each section folds to
-// that one line and opens when tapped (the button moves inside).
+// that one line and opens when tapped. On phones the main button sits at
+// the bottom of the open section, full width (a status pill there is left
+// out: the summary line already says it), unless phoneAction is given,
+// which goes at the top instead (the shot list's toolbar).
 //
 //   id       anchor for the title card's jump links
 //   icon     a lucide icon component (new UI only)
@@ -17,7 +20,8 @@ import { useMediaQuery } from '../../hooks/useMediaQuery.js'
 //   badge    a short red count beside the title, e.g. "3 new" (new UI only)
 //   testId   data-testid on the card
 //   startOpen  phones: open by default (new UI only)
-export default function SessionSection({ id, icon: Icon, title, summary, badge, action, children, testId, startOpen = false }) {
+//   phoneAction  phones: shown at the top of the open section in place of action
+export default function SessionSection({ id, icon: Icon, title, summary, badge, action, phoneAction, children, testId, startOpen = false }) {
   const newUi = useNewUi()
   const phone = useMediaQuery('(max-width: 767px)')
   const [open, setOpen] = useState(startOpen)
@@ -66,8 +70,22 @@ export default function SessionSection({ id, icon: Icon, title, summary, badge, 
         </button>
         {open && (
           <div style={{ borderTop: '1px solid var(--border)' }}>
-            {action && <div className="flex flex-wrap gap-2 justify-end px-4 pt-3">{action}</div>}
-            {children}
+            {phoneAction ? (
+              <>
+                <div className="px-4 pt-3">{phoneAction}</div>
+                {children}
+              </>
+            ) : (
+              <>
+                {children}
+                {action && (
+                  <div className="flex flex-col gap-2 px-4 pb-4 [&>a]:w-full [&>a]:justify-center [&>a]:py-2.5 [&>a]:text-sm [&>button]:w-full [&>button]:justify-center [&>button]:py-2.5 [&>button]:text-sm [&>span]:hidden"
+                    data-testid={testId ? `${testId}-action` : undefined}>
+                    {action}
+                  </div>
+                )}
+              </>
+            )}
           </div>
         )}
       </section>

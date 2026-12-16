@@ -13,6 +13,10 @@
  * used for MovePickerModal's folder picker) with that item's children as
  * a flat option list.
  *
+ * mobileList: on phones show the items as a list (icon, label, a check
+ * on the item with `selected: true`) instead of the tile grid -- for
+ * pick-one menus such as a status, where the tiles have no icons.
+ *
  * Usage (unchanged):
  *   <PortalMenu trigger={<button>•••</button>} items={[
  *     { label: 'Download', icon: <Download size={13} />, onClick: () => {} },
@@ -29,6 +33,7 @@ import { createPortal } from 'react-dom'
 import { useMediaQuery } from '../../hooks/useMediaQuery.js'
 import BottomSheet from '../layout/BottomSheet.jsx'
 import PickerModal from './PickerModal.jsx'
+import { Check } from 'lucide-react'
 
 const MENU_WIDTH = 168
 const ITEM_HEIGHT = 38
@@ -51,7 +56,7 @@ function calcPosition(triggerRect, itemCount, dividers = 0) {
   return { top, left }
 }
 
-export default function PortalMenu({ trigger, items, triggerClassName, triggerStyle, triggerLabel }) {
+export default function PortalMenu({ trigger, items, triggerClassName, triggerStyle, triggerLabel, mobileList = false }) {
   const isDesktop = useMediaQuery('(min-width: 768px)')
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState({ top: 0, left: 0 })
@@ -245,6 +250,28 @@ export default function PortalMenu({ trigger, items, triggerClassName, triggerSt
                   {confirmData.cancelLabel || 'Cancel'}
                 </button>
               </div>
+            </div>
+          ) : mobileList ? (
+            <div role="menu" style={{ padding: '0 12px 16px' }}>
+              {gridItems.map(item => (
+                <button
+                  key={item.label}
+                  role="menuitemradio"
+                  aria-checked={!!item.selected}
+                  onClick={() => handleMobileItemClick(item)}
+                  className="w-full flex items-center gap-3 px-3 rounded-xl text-left"
+                  style={{
+                    height: 48,
+                    background: item.selected ? 'var(--bg-subtle)' : 'transparent',
+                    border: 'none', cursor: 'pointer',
+                    color: item.danger ? 'var(--danger)' : 'var(--text)',
+                  }}
+                >
+                  {item.icon && <span className="flex items-center justify-center" style={{ width: 18 }}>{item.icon}</span>}
+                  <span className="flex-1 text-[15px]" style={{ fontWeight: item.selected ? 600 : 500 }}>{item.label}</span>
+                  {item.selected && <Check size={18} style={{ color: 'var(--accent)' }} />}
+                </button>
+              ))}
             </div>
           ) : gridItems.length === 1 ? (
             <div style={{ padding: '4px 16px 16px' }}>

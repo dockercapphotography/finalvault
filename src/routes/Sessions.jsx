@@ -2144,9 +2144,21 @@ export default function Sessions() {
         : s.payment_status === filterPayment)
     return matchesSearch && matchesStatus && matchesMode && matchesType && matchesPayment
   }).sort((a, b) => {
+    // Sessions with no date yet (usually new inquiries) come first when
+    // sorting newest first, and last when oldest first, instead of being
+    // treated as 1970. Ties: most recently created first.
+    const byDate = (dir) => {
+      if (!a.session_date && !b.session_date) return new Date(b.created_at) - new Date(a.created_at)
+      if (!a.session_date) return dir === 'desc' ? -1 : 1
+      if (!b.session_date) return dir === 'desc' ? 1 : -1
+      const diff = dir === 'desc'
+        ? new Date(b.session_date) - new Date(a.session_date)
+        : new Date(a.session_date) - new Date(b.session_date)
+      return diff || new Date(b.created_at) - new Date(a.created_at)
+    }
     switch (sortBy) {
       case 'date_asc':
-        return new Date(a.session_date || 0) - new Date(b.session_date || 0)
+        return byDate('asc')
       case 'created_desc':
         return new Date(b.created_at) - new Date(a.created_at)
       case 'client_asc': {
@@ -2156,7 +2168,7 @@ export default function Sessions() {
       }
       case 'date_desc':
       default:
-        return new Date(b.session_date || 0) - new Date(a.session_date || 0)
+        return byDate('desc')
     }
   })
 
