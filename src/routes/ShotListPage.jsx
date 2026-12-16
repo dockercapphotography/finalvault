@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Heart, Lock, X, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, ImageOff, MessageCircle, ImagePlus, Clock, LayoutGrid, Users, Camera, ArrowLeft } from 'lucide-react'
 import { useBookingBranding } from '../utils/bookingBranding.js'
@@ -18,6 +18,7 @@ import {
   getShotListByToken, joinShotList, toggleShotListFavorite, shotListImageUrl,
   getStoredShotListViewer, forgetShotListViewer, addShotListComment, uploadShotListReference, shotListAvatarUrl,
   getStoredShotListCode, storeShotListCode, forgetShotListCode,
+  markShotListOpen,
 } from '../utils/shotListPublicApi.js'
 
 // Client shot list page, /poses/:token (v1.7.0 step 6a).
@@ -615,6 +616,21 @@ function SectionTitle({ title, sub, big }) {
   )
 }
 
+// The photographer's poses in groups: the top group (no section), then
+// each section; empty groups left out.
+function groupSections(data) {
+  if (!data) return []
+  const items = (data.items || []).filter(i => i.source !== 'client')
+  const top = { id: null, title: null, items: items.filter(i => !i.section_id) }
+  return [top, ...(data.sections || []).map(s => ({ ...s, items: items.filter(i => i.section_id === s.id) }))]
+    .filter(g => g.items.length > 0)
+}
+
+// Every item in page order (the larger view's next/previous order).
+function orderedItems(data) {
+  return [...groupSections(data).flatMap(s => s.items), ...(data?.items || []).filter(i => i.source === 'client')]
+}
+
 export default function ShotListPage() {
   const { token } = useParams()
   const desktop = useMediaQuery('(min-width: 768px)')
@@ -640,7 +656,22 @@ export default function ShotListPage() {
   // by the photographer) has to sign in again.
   // A remembered code that no longer works (the photographer changed it)
   // is forgotten, and the code screen says so.
+  // ?c={pose id} or ?c=list (a reply email's button) opens that
+  // conversation the first time the list loads for someone on it.
+  const deepLink = useRef(new URLSearchParams(window.location.search).get('c'))
   const apply = useCallback((result, viewerId, sentCode) => {
+    if (deepLink.current && result && !result.code_required && result.viewer) {
+      const target = deepLink.current
+      deepLink.current = null
+      if (target === 'list') {
+        if (window.matchMedia('(min-width: 768px)').matches) {
+          setTimeout(() => document.querySelector('[data-testid="client-list-comments"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300)
+        } else setListChat(true)
+      } else {
+        const index = orderedItems(result).findIndex(i => i.id === target)
+        if (index >= 0) setOpen({ index, comments: true })
+      }
+    }
     if (result && viewerId && !result.viewer) {
       forgetShotListViewer(token)
       setViewer(null)
@@ -689,10 +720,20 @@ export default function ShotListPage() {
           const result = await getShotListByToken(token, joinedId)
           if (!stopped && result) apply(result, joinedId, null)
         } catch { /* try again next time */ }
+        openedPing()
         busy = false
       }
       if (!stopped) timer = setTimeout(tick, LIVE_MS)
     }
+    // Reply emails (sql/142) skip people who've had the list open since the
+    // reply; this tells the studio, at most every 30 seconds.
+    let lastPing = 0
+    function openedPing() {
+      if (document.visibilityState !== 'visible' || Date.now() - lastPing < 30_000) return
+      lastPing = Date.now()
+      markShotListOpen(token, joinedId)
+    }
+    openedPing()
     function onVisible() { if (document.visibilityState === 'visible') tick() }
     timer = setTimeout(tick, LIVE_MS)
     document.addEventListener('visibilitychange', onVisible)
@@ -706,13 +747,7 @@ export default function ShotListPage() {
   // The photographer's poses (top group, then sections), and the clients'
   // own photos ("From the group") after them.
   const clientItems = useMemo(() => (data?.items || []).filter(i => i.source === 'client'), [data])
-  const sections = useMemo(() => {
-    if (!data) return []
-    const items = (data.items || []).filter(i => i.source !== 'client')
-    const top = { id: null, title: null, items: items.filter(i => !i.section_id) }
-    return [top, ...(data.sections || []).map(s => ({ ...s, items: items.filter(i => i.section_id === s.id) }))]
-      .filter(g => g.items.length > 0)
-  }, [data])
+  const sections = useMemo(() => groupSections(data), [data])
   const allItems = useMemo(() => [...sections.flatMap(s => s.items), ...clientItems], [sections, clientItems])
   const favoriteItems = useMemo(() => allItems.filter(i => i.favorited_by_me), [allItems])
 

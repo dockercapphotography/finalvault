@@ -59,6 +59,7 @@ fresh_db fvtest_s && run_check fvtest_s 304_security_lockdown_tests.sql
 fresh_db fvtest_t && run_check fvtest_t 305_shot_list_access_code_tests.sql
 fresh_db fvtest_u && run_check fvtest_u 306_shot_list_email_tests.sql
 fresh_db fvtest_v && run_check fvtest_v 307_shot_list_notification_tests.sql
+fresh_db fvtest_w && run_check fvtest_w 308_shot_list_reply_email_tests.sql
 
 for db in fvtest_a fvtest_b fvtest_c fvtest_d fvtest_e fvtest_f fvtest_g fvtest_h fvtest_i fvtest_j fvtest_k fvtest_l fvtest_m fvtest_n fvtest_o fvtest_p fvtest_q fvtest_r fvtest_s fvtest_t; do dropdb --if-exists "$db" >/dev/null 2>&1; done
 

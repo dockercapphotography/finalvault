@@ -113,6 +113,7 @@ export async function getShotListEmailLog(shotListId, limit = 20) {
     .from('shot_list_email_log')
     .select('sent_to, sent_at')
     .eq('shot_list_id', shotListId)
+    .eq('kind', 'list') // reply emails (sql/142) are logged here too
     .order('sent_at', { ascending: false })
     .limit(limit)
   if (error) throw error

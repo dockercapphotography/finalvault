@@ -54,6 +54,21 @@ export async function getShotListByToken(token, viewerId = null, code = null) {
   return data || null
 }
 
+// Tells the studio this person has the list open (sql/142), so a reply
+// they've already seen isn't emailed to them. Best effort; the database
+// records it at most twice a minute.
+export async function markShotListOpen(token, viewerId) {
+  if (!viewerId) return
+  try { await supabase.rpc('mark_shot_list_open', { p_token: token, p_viewer_id: viewerId }) } catch { /* next time */ }
+}
+
+// The "Stop these emails" link in a reply email. Returns { ok, session_name }.
+export async function stopShotListReplyEmails(unsubscribeToken) {
+  const { data, error } = await supabase.rpc('stop_shot_list_reply_emails', { p_unsubscribe: unsubscribeToken })
+  if (error) throw error
+  return data || { ok: false }
+}
+
 // Signs the visitor in to this list by name and email. The same email on
 // another device gets the same viewer back (and so the same favorites).
 // A list with an access code needs it here too; a wrong one gets no viewer.

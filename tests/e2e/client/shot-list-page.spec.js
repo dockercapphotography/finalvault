@@ -608,6 +608,33 @@ test.describe('on a desktop', () => {
 // refresh (the page checks every few seconds), the box stays at the bottom,
 // a chat opens at the newest message, and the phone's Comments badge counts
 // what's new, except while the Comments tab is open.
+// Step 8b (sql/142): the reply email's button (?c=) opens the conversation,
+// having the page open is reported so seen replies aren't emailed, and the
+// email's Stop link turns reply emails off for that person.
+test('reply email links: open the conversation, mark the list open, stop the emails', async ({ page }) => {
+  const { list, items } = await seedList()
+  await openPage(page, list.share_token)
+  await join(page)
+  const { data: emma } = await sb().from('shot_list_viewers').select('id, last_opened_at, unsubscribe_token')
+    .eq('shot_list_id', list.id).eq('email', 'emma@example.com').single()
+  await expect.poll(async () => (await sb().from('shot_list_viewers').select('last_opened_at').eq('id', emma.id).single()).data.last_opened_at,
+    { timeout: 15000 }).not.toBeNull()
+
+  await page.goto(`/poses/${list.share_token}?c=${items.b}`)
+  const box = page.getByTestId('client-pose-lightbox')
+  await expect(box).toBeVisible({ timeout: 15000 })
+  await expect(box).toContainText('pw-sl-client-b')
+
+  await page.goto(`/poses/${list.share_token}/stop-emails?u=${emma.unsubscribe_token}`)
+  await expect(page.getByTestId('shot-list-stop-emails')).toContainText('You won’t get reply emails')
+  await expect.poll(async () => (await sb().from('shot_list_viewers').select('reply_emails_off').eq('id', emma.id).single()).data.reply_emails_off).toBe(true)
+  const { data: jake } = await sb().from('shot_list_viewers').select('reply_emails_off').eq('shot_list_id', list.id).eq('email', 'jake@example.com').single()
+  expect(jake.reply_emails_off).toBe(false)
+
+  await page.goto(`/poses/${list.share_token}/stop-emails?u=not-a-real-token-123`)
+  await expect(page.getByText('Link not recognized')).toBeVisible({ timeout: 15000 })
+})
+
 async function otherVisitor(list, name = 'Jake3') {
   const { data } = await sb().from('shot_list_viewers')
     .insert({ shot_list_id: list.id, session_id: crypto.randomUUID().replace(/-/g, ''), display_name: name, email: `${name.toLowerCase()}@example.com` })
