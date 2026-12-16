@@ -491,6 +491,8 @@ test('Email to clients: template, several addresses, and what is sent', async ({
   await to.fill('Emma@Example.com, jake@example.com; emma@example.com')
   await expect(page.getByTestId('shot-list-send-panel-note')).toHaveText('Sending to 2 recipients')
   await expect(panel).toContainText('No access code set for this shot list')
+  // The template uses {{access_code}} but this list has no code.
+  await expect(panel.getByTestId('shot-list-send-code-tag')).toContainText('it will be left blank')
   await panel.getByRole('button', { name: 'Send', exact: true }).click()
 
   await expect(page.getByText('Shot list emailed to 2 people')).toBeVisible()

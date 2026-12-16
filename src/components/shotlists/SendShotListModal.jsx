@@ -7,7 +7,7 @@ import Input from '../ui/Input.jsx'
 import { supabase } from '../../supabaseClient.js'
 import {
   getShotListEmailTemplates, getShotListEmailLog, sendShotListEmail, resolveShotListEmail,
-  parseEmailList, EMAIL_RE, BUILT_IN_SHOT_LIST_EMAIL,
+  parseEmailList, EMAIL_RE, builtInShotListEmail,
 } from '../../utils/shotListEmailApi.js'
 
 // Send dialog for a shot list (v1.7.0 step 8), opened from the card's Share
@@ -50,7 +50,7 @@ export default function SendShotListModal({ list, session, onClose, onSent }) {
         : { data: null }
       if (cancelled) return
       const initial = tmpls.find(t => t.is_default) || tmpls[0] || null
-      const source = initial || BUILT_IN_SHOT_LIST_EMAIL
+      const source = initial || builtInShotListEmail(list)
       setTemplates(tmpls)
       setPhotographer(ph)
       setLog(sends)
@@ -71,6 +71,7 @@ export default function SendShotListModal({ list, session, onClose, onSent }) {
   const canSend = loaded && list.is_active && addresses.length > 0 && !invalid.length && !tooMany
     && subject.trim() && body.trim() && !sending
   const code = list.require_access_code && list.access_code ? list.access_code : null
+  const usesCodeTag = /\{\{access_code\}\}/.test(subject + body)
 
   async function handleSend() {
     if (!canSend) return
@@ -114,6 +115,12 @@ export default function SendShotListModal({ list, session, onClose, onSent }) {
         {!list.is_active && (
           <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--warning-subtle)', color: 'var(--warning)', border: '1px solid var(--warning)' }}>
             The shot list link is off. Turn it on in Settings before emailing it.
+          </div>
+        )}
+
+        {list.is_active && list.is_locked && (
+          <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--surface-raised)', color: 'var(--text-secondary)', border: '1px solid var(--border)' }} data-testid="shot-list-send-locked">
+            The list is locked: clients can look, but can’t favorite, comment or upload until you unlock it in Settings.
           </div>
         )}
 
@@ -170,6 +177,13 @@ export default function SendShotListModal({ list, session, onClose, onSent }) {
             </label>
           ) : (
             <p className="text-xs" style={{ color: 'var(--text-muted)', margin: 0 }}>No access code set for this shot list</p>
+          )}
+          {usesCodeTag && !(code && includeCode) && (
+            <p className="text-xs" style={{ color: code ? 'var(--text-muted)' : 'var(--warning)', margin: 0 }} data-testid="shot-list-send-code-tag">
+              {code
+                ? 'Your message uses {{access_code}}, so the code is still in the text.'
+                : 'Your message uses {{access_code}}, but this list has no code, so it will be left blank.'}
+            </p>
           )}
         </div>
 

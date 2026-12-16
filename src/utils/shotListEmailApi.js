@@ -23,11 +23,20 @@ export const SHOT_LIST_EMAIL_VARIABLES = [
   { tag: '{{photographer_name}}', desc: 'Your display name' },
 ]
 
-// Used by the Send dialog when no templates exist yet.
-export const BUILT_IN_SHOT_LIST_EMAIL = {
-  name: 'Default message',
-  subject: 'Pick your poses for {{session_name}}',
-  body: "Hi {{client_first_name}},\n\nI've put together a shot list for your session. Have a look, favorite the poses you love, and leave a comment if you have ideas. You can add your own reference photos too.\n\n— {{studio_name}}",
+// Used by the Send dialog when no templates exist yet. Only mentions what
+// the list's settings let clients do (a locked list: just a look).
+export function builtInShotListEmail(list = {}) {
+  const can = list.is_locked ? [] : [
+    list.allow_favorites && 'favorite the poses you love',
+    list.allow_comments && 'leave a comment if you have ideas',
+  ].filter(Boolean)
+  const ask = can.length ? ` Have a look, ${can.join(', and ')}.` : ' Have a look before the shoot.'
+  const uploads = !list.is_locked && list.allow_uploads ? ' You can add your own reference photos too.' : ''
+  return {
+    name: 'Default message',
+    subject: 'Pick your poses for {{session_name}}',
+    body: `Hi {{client_first_name}},\n\nI've put together a shot list for your session.${ask}${uploads}\n\n— {{studio_name}}`,
+  }
 }
 
 // Fills in everything except {{shot_list_url}} and {{access_code}}:

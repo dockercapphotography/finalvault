@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors,
 } from '@dnd-kit/core'
@@ -161,7 +161,16 @@ function ShotListGroup({ group, sensors, previewUrls, previewFailed, itemMenu, o
 }
 
 export default function SessionShotListCard({ session, onToast }) {
-  const [list, setList] = useState(undefined) // undefined loading, null none
+  const [list, setListState] = useState(undefined) // undefined loading, null none
+  // Every change made here (settings, poses, approvals, replies) goes
+  // through setList, which notes the time. A live refresh that started
+  // before such a change is dropped when it lands, so a slow refresh can't
+  // put back what was just changed (e.g. the access code just turned off).
+  const lastLocalChange = useRef(0)
+  const setList = useCallback(value => {
+    lastLocalChange.current = Date.now()
+    setListState(value)
+  }, [])
   const [loadError, setLoadError] = useState('')
   const [busy, setBusy] = useState(false)
   const [picker, setPicker] = useState(null)          // { sectionId }
@@ -203,7 +212,11 @@ export default function SessionShotListCard({ session, onToast }) {
       clearTimeout(timer)
       timer = setTimeout(() => {
         if (document.visibilityState !== 'visible') return
-        getShotList(session.id).then(l => { if (!stopped && l) setList(l) }).catch(() => {})
+        const started = Date.now()
+        getShotList(session.id).then(l => {
+          if (stopped || !l || lastLocalChange.current >= started) return
+          setListState(l)
+        }).catch(() => {})
       }, 400)
     }
     const filter = `shot_list_id=eq.${listId}`
@@ -628,7 +641,7 @@ export default function SessionShotListCard({ session, onToast }) {
 
       {showSettings && (
         <ShotListSettingsModal list={list} onSave={handleSaveSettings} onClose={() => setShowSettings(false)}
-          shareUrl={list.is_active ? shareUrl : null} onDelete={() => { setShowSettings(false); setConfirm({ kind: 'list' }) }} />
+          shareUrl={shareUrl} onDelete={() => { setShowSettings(false); setConfirm({ kind: 'list' }) }} />
       )}
 
       <RenameModal
