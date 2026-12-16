@@ -8,7 +8,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import {
   Plus, MoreVertical, GripVertical, ImageOff, Pencil, Trash2, StickyNote, FolderInput, MessageCircle, Heart,
-  ArrowUp, ArrowDown, Settings, ListPlus, Lock, LinkIcon, ExternalLink, Check, X, Clock,
+  ArrowUp, ArrowDown, Settings, ListPlus, Lock, LinkIcon, ExternalLink, Check, X, Clock, ListChecks,
 } from 'lucide-react'
 import PortalMenu from '../ui/PortalMenu.jsx'
 import Modal from '../ui/Modal.jsx'
@@ -19,6 +19,7 @@ import ShotListPosePicker from './ShotListPosePicker.jsx'
 import ShotListSettingsModal from './ShotListSettingsModal.jsx'
 import ShotListComments from './ShotListComments.jsx'
 import ShotListPoseDetail from './ShotListPoseDetail.jsx'
+import SessionSection from '../sessions/SessionSection.jsx'
 import { usePosePreviews } from '../../hooks/usePosePreviews.js'
 import { getPublicBaseUrl } from '../../utils/publicBaseUrl.js'
 import { supabase } from '../../supabaseClient.js'
@@ -44,17 +45,10 @@ import {
 // for approval; approved ones sit in their own "From clients" group, named
 // after who shared them. Comments read like the client page's chat.
 
-function SectionCard({ title, action, children }) {
-  return (
-    <div className="rounded-2xl overflow-hidden" style={{ border: '1px solid var(--border)' }} data-testid="shot-list-card">
-      <div className="flex items-center justify-between gap-2 px-5 py-3.5"
-        style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
-        <h2 className="text-sm font-semibold" style={{ color: 'var(--text)' }}>{title}</h2>
-        {action}
-      </div>
-      <div style={{ background: 'var(--surface)' }}>{children}</div>
-    </div>
-  )
+// The Session page's shared section card (current look, or the New UI's
+// header with icon and summary).
+function SectionCard(props) {
+  return <SessionSection id="shot-list" icon={ListChecks} testId="shot-list-card" {...props} />
 }
 
 const menuTriggerStyle = { width: 32, height: 32, color: 'var(--text-secondary)', cursor: 'pointer' }
@@ -500,6 +494,7 @@ export default function SessionShotListCard({ session, onToast }) {
 
   return (
     <SectionCard title="Shot List"
+      summary={[`${total} ${total === 1 ? 'pose' : 'poses'}`, clientCount ? `${clientCount} from clients` : null, pending.length ? `${pending.length} waiting for approval` : null, list.is_active ? null : 'link off'].filter(Boolean).join(' · ')}
       action={(
         <div className="flex items-center gap-1">
           <button onClick={() => setPicker({ sectionId: null })} disabled={busy}

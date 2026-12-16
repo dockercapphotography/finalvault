@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
-import { LogOut } from 'lucide-react'
+import { LogOut, Sparkles } from 'lucide-react'
 import { supabase } from '../../supabaseClient.js'
 import NotificationBell from './NotificationBell.jsx'
+import { useNewUi, setNewUi } from '../../hooks/useNewUi.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -13,6 +14,7 @@ export default function Header({ session }) {
   const [avatarUrl, setAvatarUrl] = useState(null)
   const [open, setOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const newUi = useNewUi()
   const dropdownRef = useRef(null)
 
   const email = session?.user?.email
@@ -82,8 +84,15 @@ export default function Header({ session }) {
       </div>
       <div className="hidden md:block" />
 
-      {/* Right side: bell (mobile only) + avatar */}
+      {/* Right side: New UI switch, bell (mobile only) + avatar */}
       <div className="flex items-center gap-1">
+        {/* Trying the redesigned pages (v1.7.0); remove once a layout is chosen. */}
+        <button type="button" onClick={() => setNewUi(!newUi)} aria-pressed={newUi} data-testid="new-ui-toggle"
+          title={newUi ? 'Showing the new layout. Click for the current one.' : 'Try the new layout'}
+          className="flex items-center gap-1.5 text-xs font-medium rounded-full px-2.5 mr-1"
+          style={{ height: 28, cursor: 'pointer', border: `1px solid ${newUi ? 'var(--accent)' : 'var(--border)'}`, background: newUi ? 'rgba(99,102,241,0.1)' : 'transparent', color: newUi ? 'var(--accent)' : 'var(--text-secondary)' }}>
+          <Sparkles size={12} />New UI
+        </button>
         <div className="md:hidden">
           <NotificationBell mobile />
         </div>

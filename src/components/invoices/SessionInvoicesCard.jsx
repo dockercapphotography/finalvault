@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronRight, Plus } from 'lucide-react'
+import { ChevronRight, Plus, Receipt } from 'lucide-react'
 import { Pill } from './invoiceUi.jsx'
+import SessionSection from '../sessions/SessionSection.jsx'
 import { getSessionInvoices, formatMoney, formatInvoiceDate, INVOICE_STATUS_STYLES, PAYMENT_STATUS_STYLES } from '../../utils/invoiceApi.js'
 
 // ── Session Detail: Invoices card (v1.6.0) ───────────────────────────────
@@ -57,12 +58,18 @@ export default function SessionInvoicesCard({ session }) {
     </Link>
   ) : null
 
+  // One-line summary for the New UI header.
+  const live = (invoices || []).filter(i => i.status !== 'void' && i.status !== 'draft')
+  const paid = live.reduce((n, i) => n + Number(i.amount_paid || 0), 0)
+  const total = live.reduce((n, i) => n + Number(i.total || 0), 0)
+  const overdue = live.some(i => i.is_overdue)
+  const summary = invoices === null ? null
+    : invoices.length === 0 ? 'None yet'
+    : live.length === 0 ? `${invoices.length} draft${invoices.length === 1 ? '' : 's'}`
+    : `${formatMoney(paid)} of ${formatMoney(total)} paid${overdue ? ' · overdue' : ''}`
+
   return (
-    <div className="rounded-2xl overflow-hidden" style={{ border: '1px solid var(--border)' }} data-testid="session-invoices-card">
-      <div className="flex items-center justify-between px-5 py-3.5" style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
-        <h2 className="text-sm font-semibold" style={{ color: 'var(--text)', margin: 0 }}>Invoices</h2>
-        {action}
-      </div>
+    <SessionSection id="session-invoices" icon={Receipt} title="Invoices" summary={summary} action={action} testId="session-invoices-card">
       <div style={{ background: 'var(--surface)' }}>
         {error ? (
           <p className="px-5 py-4 text-sm" style={{ margin: 0, color: 'var(--danger)' }}>{error}</p>
@@ -96,6 +103,6 @@ export default function SessionInvoicesCard({ session }) {
           ))
         )}
       </div>
-    </div>
+    </SessionSection>
   )
 }

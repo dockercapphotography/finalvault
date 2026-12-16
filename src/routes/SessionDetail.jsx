@@ -6,6 +6,7 @@ import {
   FileText, ClipboardList, Edit2, Trash2, Check, X,
   Download, Users, ChevronDown, UserPlus, Mail, Copy, MessageSquare,
   Briefcase, Ticket, Home, GraduationCap, ScanFace, Baby, Trophy, Heart, BookHeart, SquareUser,
+  StickyNote, FileSignature, Star,
 } from 'lucide-react'
 import {
   getSession, updateSession, updateSessionStatus, deleteSession,
@@ -32,6 +33,9 @@ import Button from '../components/ui/Button.jsx'
 import Input from '../components/ui/Input.jsx'
 import SessionInvoicesCard from '../components/invoices/SessionInvoicesCard.jsx'
 import SessionShotListCard from '../components/shotlists/SessionShotListCard.jsx'
+import SessionSection from '../components/sessions/SessionSection.jsx'
+import SessionTitleCard from '../components/sessions/SessionTitleCard.jsx'
+import { useNewUi } from '../hooks/useNewUi.js'
 import PlaceAutocomplete from '../components/ui/PlaceAutocomplete.jsx'
 import BottomSheet from '../components/layout/BottomSheet.jsx'
 import GalleryPicker from '../components/ui/GalleryPicker.jsx'
@@ -182,17 +186,10 @@ function StatusBadge({ status, large }) {
   )
 }
 
-function SectionCard({ title, action, children }) {
-  return (
-    <div className="rounded-2xl overflow-hidden" style={{ border: '1px solid var(--border)' }}>
-      <div className="flex items-center justify-between px-5 py-3.5"
-        style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
-        <h2 className="text-sm font-semibold" style={{ color: 'var(--text)' }}>{title}</h2>
-        {action}
-      </div>
-      <div style={{ background: 'var(--surface)' }}>{children}</div>
-    </div>
-  )
+// Sections share one card (components/sessions/SessionSection.jsx): the
+// current look, or the New UI's header with icon and summary.
+function SectionCard(props) {
+  return <SessionSection {...props} />
 }
 
 function InfoRow({ label, value, mono }) {
@@ -888,7 +885,8 @@ function ReviewCard({ session, review, onRequest, onCancelled, onChanged }) {
   ) : null
 
   return (
-    <SectionCard title="Review" action={action}>
+    <SectionCard id="session-review" icon={Star} title="Review" action={action}
+      summary={!request ? 'Not requested yet' : !sub ? 'Requested · waiting for the client' : pill?.label}>
       {!request ? (
         <div className="px-5 py-5 text-center">
           <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
@@ -971,6 +969,7 @@ function ReviewCard({ session, review, onRequest, onCancelled, onChanged }) {
 // ── Session Detail ────────────────────────────────────────────────────────────
 
 export default function SessionDetail() {
+  const newUi = useNewUi()
   const { id } = useParams()
   const navigate = useNavigate()
   const [session, setSession] = useState(null)
@@ -1153,9 +1152,22 @@ export default function SessionDetail() {
   const clientName = session.clients ? `${session.clients.first_name} ${session.clients.last_name}` : null
 
   return (
-    <div className="max-w-2xl space-y-5">
+    <div className={newUi ? 'max-w-5xl mx-auto space-y-4' : 'max-w-2xl space-y-5'}>
       <PageBreadcrumb crumbs={[{ label: 'Sessions', to: '/sessions' }, { label: session.name }]} />
 
+      {newUi ? (
+        <SessionTitleCard session={session} dateString={dateString} clientName={clientName}
+          onStatusChange={handleStatusChange} onEdit={() => setShowEdit(true)}
+          sections={[
+            { id: 'session-overview', label: 'Overview' },
+            ...(session.mode === 'private' ? [{ id: 'session-invoices', label: 'Invoices' }] : []),
+            { id: 'session-contracts', label: 'Contracts', count: contracts.length || null },
+            { id: 'session-questionnaires', label: 'Questionnaires', count: sessionQuestionnaires.length || null },
+            { id: 'shot-list', label: 'Shot list' },
+            ...(session.mode === 'private' && hasPremium ? [{ id: 'session-review', label: 'Review' }] : []),
+          ]} />
+      ) : (
+      <>
       {/* Header card */}
       <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
         {/* Top section — icon + name + edit + pills */}
@@ -1240,8 +1252,18 @@ export default function SessionDetail() {
         </div>
       </div>
 
+      </>
+      )}
+
       {/* Overview */}
-      <SectionCard title="Overview">
+      <SectionCard id="session-overview" icon={StickyNote} title="Overview" startOpen
+        summary={[session.location, sessionGalleries.length ? `${sessionGalleries.length} ${sessionGalleries.length === 1 ? 'gallery' : 'galleries'}` : null].filter(Boolean).join(' · ') || 'Details, notes and galleries'}
+        action={newUi ? (
+          <button onClick={() => setShowEdit(true)} className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg font-medium"
+            style={{ background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)', cursor: 'pointer' }}>
+            <Edit2 size={12} />Edit
+          </button>
+        ) : null}>
         {session.description && (
           <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--border)' }}>
             <p className="text-xs font-medium mb-1" style={{ color: 'var(--text-muted)' }}>Description</p>
@@ -1314,7 +1336,13 @@ export default function SessionDetail() {
       {session.mode === 'private' && <SessionInvoicesCard session={session} />}
 
       {/* Contracts */}
-      <SectionCard title="Contracts"
+      <div className={newUi ? 'grid gap-4 md:grid-cols-2 items-start' : 'space-y-5'}>
+      <SectionCard id="session-contracts" icon={FileSignature} title="Contracts"
+        summary={contracts.length === 0 ? 'None yet' : [
+    contracts.filter(c => c.status === 'signed').length && `${contracts.filter(c => c.status === 'signed').length} signed`,
+    contracts.filter(c => c.status === 'sent' || c.status === 'pending_photographer').length && `${contracts.filter(c => c.status === 'sent' || c.status === 'pending_photographer').length} waiting for a signature`,
+    contracts.filter(c => c.status === 'draft').length && `${contracts.filter(c => c.status === 'draft').length} draft`,
+  ].filter(Boolean).join(' · ') || `${contracts.length}`}
         action={session.clients && (
           <button onClick={() => setShowSendContract(true)}
             className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg font-medium"
@@ -1367,7 +1395,8 @@ export default function SessionDetail() {
       </SectionCard>
 
       {/* Questionnaire */}
-      <SectionCard title="Questionnaires">
+      <SectionCard id="session-questionnaires" icon={ClipboardList} title="Questionnaires"
+        summary={sessionQuestionnaires.length === 0 ? 'None attached' : `${sessionQuestionnaires.length} attached · ${Object.values(submissionCounts).reduce((a, b) => a + b, 0)} responses`}>
         {sessionQuestionnaires.length === 0 ? (
           <div className="px-5 py-5 text-center">
             <p className="text-sm" style={{ color: 'var(--text-muted)' }}>No questionnaires attached. Edit the session to add one.</p>
@@ -1427,6 +1456,8 @@ export default function SessionDetail() {
           })
         )}
       </SectionCard>
+
+      </div>
 
       {/* Shot List (v1.7.0) */}
       <SessionShotListCard session={session} onToast={setToast} />
