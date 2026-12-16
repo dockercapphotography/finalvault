@@ -233,9 +233,15 @@ export default function ClientGallery() {
       } else {
         setPasswordError('Incorrect password. Please try again.')
       }
-    } catch {
-      setStage('name')
-      setPasswordError('Something went wrong. Please try again.')
+    } catch (err) {
+      // Too many wrong guesses on this gallery (sql/135): stay on the
+      // password step and say so.
+      if (err?.message?.includes('Too many attempts')) {
+        setPasswordError(err.message)
+      } else {
+        setStage('name')
+        setPasswordError('Something went wrong. Please try again.')
+      }
     } finally {
       setSubmitting(false)
     }

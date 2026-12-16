@@ -203,8 +203,11 @@ export async function getClientGalleryContent(token, password = null) {
 }
 
 // Preview mode (?preview=1): the photographer's own login reads their
-// own gallery through their normal policies. Anyone else gets nothing.
+// own gallery through their normal policies. Anyone else gets nothing:
+// signed out, the photo tables aren't readable at all (sql/135), so don't ask.
 export async function getOwnGalleryContent(galleryId) {
+  const { data: { session } } = await supabaseAuthed.auth.getSession()
+  if (!session) return { images: [], sets: [] }
   const [imgs, sets] = await Promise.all([
     supabaseAuthed
       .from('gallery_images')

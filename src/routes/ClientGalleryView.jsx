@@ -711,7 +711,7 @@ export default function ClientGalleryView() {
         await doZipDownload(pin, pendingDownload?.hires || false)
       }
       setPendingDownload(null)
-    } catch { setPinError('Something went wrong.') }
+    } catch (err) { setPinError(err?.message?.includes('Too many attempts') ? err.message : 'Something went wrong.') }
     finally { setPinLoading(false) }
   }
 

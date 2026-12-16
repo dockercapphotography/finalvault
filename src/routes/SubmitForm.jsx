@@ -18,20 +18,20 @@ async function getSessionByToken(token, questionnaireId) {
   return { ...data, _questionnaireId: questionnaireId }
 }
 
-async function submitForm({ sessionId, email, creditHandle, questions, answers, agreedToTerms, questionnaireId }) {
-  const { error } = await supabase
-    .from('session_submissions')
-    .insert({
-      session_id: sessionId,
+// Sent through the form's own link (sql/135): the database finds the
+// session from the token and only takes the form's fields.
+async function submitForm({ token, email, creditHandle, questions, answers, agreedToTerms, questionnaireId }) {
+  const { error } = await supabase.rpc('submit_session_form', {
+    p_token: token,
+    p_submission: {
       email: email.trim(),
       credit_handle: creditHandle?.trim() || null,
       questions,
       answers,
       agreed_to_terms: agreedToTerms,
-      agreed_at: agreedToTerms ? new Date().toISOString() : null,
-      submitted_at: new Date().toISOString(),
       questionnaire_id: questionnaireId || null,
-    })
+    },
+  })
   if (error) throw error
 }
 
@@ -336,7 +336,7 @@ export default function SubmitForm() {
         .map(q => ({ id: q.id, type: q.type, label: q.label, options: q.options }))
 
       await submitForm({
-        sessionId: session.id,
+        token,
         email: email.trim(),
         creditHandle: creditHandle.trim() || null,
         questions,

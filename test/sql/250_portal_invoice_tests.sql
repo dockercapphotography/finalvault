@@ -6,12 +6,17 @@ begin
   if p_got is distinct from p_want then raise exception 'FAIL %: got %, want %', p_label, p_got, p_want; end if;
   return 'ok  ' || p_label;
 end $$;
+-- New functions are no longer open to everyone by default (sql/135).
+grant execute on function t_eq(text, anyelement, anyelement) to authenticated, anon;
 
 -- Stubs for the parts of the live schema the portal function reads.
 create schema if not exists extensions;
 create extension if not exists pgcrypto schema extensions;
 alter table clients add column portal_password_hash text, add column portal_password_attempts integer default 0,
   add column portal_password_locked_until timestamptz, add column portal_password_last_attempt_at timestamptz;
+-- This file models these tables its own way; drop the stub's versions (added for 135).
+drop table if exists session_submissions, questionnaire_templates, gallery_images, gallery_sets, galleries, gallery_folders cascade;
+alter table sessions drop column if exists submit_token;
 alter table sessions add column submit_token text;
 create table galleries (id uuid primary key, title text, event_name text, event_date date, share_token text, cover_r2_key text,
   cover_focus_x numeric, cover_focus_y numeric, is_active boolean, expires_at timestamptz, require_password boolean,

@@ -7,6 +7,10 @@ do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
 end $$;
 grant usage on schema public to anon, authenticated, service_role;
+-- Live defaults (Dec 14 sweep): new tables, views and sequences made by
+-- postgres are open to everyone until 135 closes them.
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 
 create schema auth;
 grant usage on schema auth to anon, authenticated, service_role;
@@ -149,3 +153,52 @@ AS $function$
     false
   );
 $function$;
+
+-- v1.7.0 (135): the gallery, folder and submission tables the security
+-- lockdown touches. Columns as live (Dec 14 checks); grants as Supabase's old
+-- defaults left them (everything to anon), so 135 has something to remove.
+create extension if not exists ltree;
+create table if not exists auth.users (id uuid primary key, email text);
+create table gallery_folders (
+  id uuid primary key default gen_random_uuid(),
+  photographer_id uuid references photographers(id) on delete cascade,
+  parent_id uuid, name text, path ltree, updated_at timestamptz default now()
+);
+create table galleries (
+  id uuid primary key default gen_random_uuid(),
+  photographer_id uuid references photographers(id) on delete cascade,
+  folder_id uuid references gallery_folders(id) on delete set null,
+  title text, share_token text unique, is_active boolean default true, expires_at timestamptz,
+  require_password boolean default false, plain_password text, password_hash text,
+  require_download_pin boolean default false, plain_download_pin text, download_pin_hash text
+);
+create table watermarks (id uuid primary key default gen_random_uuid(), photographer_id uuid, r2_key text, opacity numeric, position text, scale numeric);
+create table gallery_images (
+  id uuid primary key default gen_random_uuid(), gallery_id uuid references galleries(id) on delete cascade,
+  preview_r2_key text, original_r2_key text, web_r2_key text, file_name text, file_size bigint,
+  width int, height int, sort_order int, set_id uuid, watermark_id uuid, updated_at timestamptz default now(), deleted_at timestamptz
+);
+create table gallery_sets (id uuid primary key default gen_random_uuid(), gallery_id uuid references galleries(id) on delete cascade, name text, sort_order int);
+create table questionnaire_templates (id uuid primary key default gen_random_uuid(), photographer_id uuid, name text);
+alter table sessions add column if not exists submit_token text unique;
+create table session_submissions (
+  id uuid primary key default gen_random_uuid(),
+  session_id uuid references sessions(id) on delete cascade,
+  client_id uuid, email text, credit_handle text, questions jsonb, answers jsonb,
+  agreed_to_terms boolean default false, agreed_at timestamptz, submitted_at timestamptz,
+  questionnaire_id uuid
+);
+alter table gallery_folders enable row level security;
+alter table galleries enable row level security;
+alter table gallery_images enable row level security;
+alter table gallery_sets enable row level security;
+alter table watermarks enable row level security;
+alter table questionnaire_templates enable row level security;
+alter table session_submissions enable row level security;
+create policy "Photographers can manage their own folders" on gallery_folders using (photographer_id = auth.uid()) with check (photographer_id = auth.uid());
+create policy "Photographers can manage own galleries" on galleries using (auth.uid() = photographer_id);
+create policy "public can submit to sessions" on session_submissions for insert with check (true);
+create policy "photographers read own session submissions" on session_submissions for select
+  using (session_id in (select id from sessions where photographer_id = auth.uid()));
+grant all on gallery_folders, galleries, gallery_images, gallery_sets, watermarks, questionnaire_templates, session_submissions
+  to anon, authenticated, service_role;

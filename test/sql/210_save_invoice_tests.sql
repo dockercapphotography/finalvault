@@ -20,7 +20,7 @@ begin
   if p_got is distinct from p_want then raise exception 'FAIL %: got %, want %', p_label, p_got, p_want; end if;
   return 'ok  ' || p_label;
 end $$;
-grant execute on function t_fail(text, text), t_eq(text, anyelement, anyelement) to authenticated;
+grant execute on function t_fail(text, text), t_eq(text, anyelement, anyelement) to authenticated, anon;
 
 insert into photographers (id, display_name) values ('eeeeeeee-0000-0000-0000-000000000001', 'E'), ('ffffffff-0000-0000-0000-000000000001', 'F');
 update photographers set default_invoice_platform = 'venmo' where id = 'eeeeeeee-0000-0000-0000-000000000001';
