@@ -448,3 +448,79 @@ test('client comments arrive live, and a pose\'s reply box is always in view', a
   await expect(detail).toBeVisible()
   await expect(detail.getByRole('textbox', { name: /^Reply on/ })).toBeInViewport()
 })
+
+// New UI (Dec 15, the header's "New UI" switch): the card's header has a
+// Share menu, a Settings button and Add poses; Poses / From clients /
+// Comments tabs; settings open in a side panel; comments read like a
+// messaging app; a pose opens with its photo beside the conversation.
+test.describe('New UI', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('fv-new-ui', '1'))
+  })
+
+  test('tabs, approvals, comments, settings panel and pose view', async ({ page }) => {
+    test.setTimeout(60000)
+    const session = await seedSession()
+    const poses = await seedPoses(['a', 'b'])
+    const list = await seedList(session.id, [poses.a, poses.b])
+    const { data: emma } = await sb().from('shot_list_viewers')
+      .insert({ shot_list_id: list.id, session_id: crypto.randomUUID().replace(/-/g, ''), display_name: 'Emma', email: 'emma@example.com' })
+      .select('id').single()
+    const { data: items } = await sb().from('shot_list_items').select('id, library_image_id').eq('shot_list_id', list.id)
+    const itemA = items.find(i => i.library_image_id === poses.a.id).id
+    const upload = `photographers/${pid}/poses/lists/${list.id}/pw-emma-${crypto.randomUUID()}.webp`
+    await sb().from('shot_list_items').insert({ shot_list_id: list.id, source: 'client', r2_key: upload, file_size: 1, status: 'pending', uploaded_by_viewer_id: emma.id, sort_order: 9 })
+    await sb().from('shot_list_comments').insert([
+      { shot_list_id: list.id, viewer_id: emma.id, body: 'pw what should we wear?' },
+      { shot_list_id: list.id, item_id: itemA, viewer_id: emma.id, body: 'pw can we do this by the river?' },
+    ])
+    await sb().from('session_shot_lists').update({ access_code: 'PWROSE42', require_access_code: true }).eq('id', list.id)
+
+    const card = await openCard(page, session)
+    await expect(card.getByTestId('shot-list-share')).toContainText('Link on')
+    await expect(card.getByTestId('shot-list-share')).toContainText('PWROSE42')
+
+    // Poses tab: the two poses and a note that a client photo is waiting.
+    await expect(card.getByTestId('shot-list-tab-poses')).toHaveAttribute('aria-selected', 'true')
+    await expect(card.getByTestId('shot-list-item')).toHaveCount(2)
+    await expect(card).toContainText('1 photo from a client is waiting for your approval')
+
+    // From clients: approve it.
+    await card.getByTestId('shot-list-tab-clients').click()
+    await card.getByRole('button', { name: "Approve Emma's idea" }).click()
+    await expect(card.getByTestId('shot-list-from-clients').getByTestId('shot-list-item')).toHaveCount(1)
+    await expect(card.getByTestId('shot-list-tab-clients')).not.toContainText('waiting')
+
+    // Comments: the whole list first, then pose a; replying in one.
+    await card.getByTestId('shot-list-tab-comments').click()
+    const rows = card.getByTestId('shot-list-conversation')
+    await expect(rows).toHaveCount(2)
+    await expect(rows.nth(0)).toContainText('The whole list')
+    await expect(rows.nth(1)).toContainText('pw-sl-a')
+    await rows.nth(1).click()
+    const thread = card.getByTestId('shot-list-inbox-thread')
+    await expect(thread).toContainText('pw can we do this by the river?')
+    await thread.getByRole('textbox', { name: /^Reply on pw-sl-a/ }).fill('pw yes, around 5')
+    await thread.getByRole('button', { name: 'Post' }).click()
+    await expect(thread.locator('[data-from="me"]')).toContainText('pw yes, around 5')
+    await expect.poll(async () => (await sb().from('shot_list_comments').select('item_id').eq('body', 'pw yes, around 5')).data).toEqual([{ item_id: itemA }])
+
+    // The pose view: photo beside the conversation, reply box in view.
+    await card.getByRole('button', { name: 'Open pose' }).click()
+    const pose = page.getByTestId('shot-list-pose-detail')
+    await expect(pose).toBeVisible()
+    await expect(pose.getByTestId('shot-list-pose-favorites')).toBeVisible()
+    await expect(pose.getByRole('textbox', { name: /^Reply on pw-sl-a/ })).toBeInViewport()
+    await pose.getByRole('button', { name: 'Close' }).click()
+    await expect(pose).toHaveCount(0)
+
+    // Settings in the side panel: lock the list.
+    await card.getByTestId('shot-list-settings-button').click()
+    const settings = page.getByTestId('shot-list-settings')
+    await expect(settings).toContainText('Sharing')
+    await settings.getByText('Lock the list', { exact: true }).click()
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByText('Shot list settings saved')).toBeVisible()
+    await expect.poll(async () => (await sb().from('session_shot_lists').select('is_locked').eq('id', list.id).single()).data.is_locked).toBe(true)
+  })
+})
