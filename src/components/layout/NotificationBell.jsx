@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import BottomSheet from './BottomSheet.jsx'
 import { useScrollLock } from '../../hooks/useScrollLock.js'
 import { useState, useEffect, useRef } from 'react'
-import { Bell, Eye, Download, Package, Heart, HeartOff, MessageCircle, FileText, CalendarCheck, MessageSquareQuote } from 'lucide-react'
+import { Bell, Eye, Download, Package, Heart, HeartOff, MessageCircle, FileText, CalendarCheck, MessageSquareQuote, ListChecks } from 'lucide-react'
 import { supabase } from '../../supabaseClient.js'
 import { formatDate } from '../../utils/formatters.js'
 import { getBellNotificationPreferences } from '../../utils/push.js'
@@ -16,6 +16,7 @@ const ACTION_CONFIG = {
   comment:         { Icon: MessageCircle, color: '#10b981', bg: '#10b98115' },
   slot_claimed:    { Icon: CalendarCheck,  color: '#6366f1', bg: '#6366f115' },
   testimonial_submitted: { Icon: MessageSquareQuote, color: '#d97706', bg: '#d9770615' },
+  shot_list_activity: { Icon: ListChecks, color: '#6366f1', bg: '#6366f115' },
 }
 
 // notifications.type -> bell_notification_preferences column.
@@ -25,6 +26,7 @@ const TYPE_TO_BELL_PREF = {
   questionnaire_response: 'questionnaire_response',
   inquiry_submitted: 'inquiry',
   testimonial_submitted: 'testimonial',
+  shot_list_activity: 'shot_list',
 }
 
 // gallery_activity_log.action -> bell_notification_preferences column.
@@ -132,6 +134,8 @@ export default function NotificationBell({ mobile = false }) {
   // the whole bell instead of appending the one payload, so every source
   // stays in sync the same way:
   //   * notifications INSERT  -- bookings, inquiries, contracts, reviews...
+  //     and UPDATE -- a shot list entry is updated in place as the same
+  //     person keeps favoriting or commenting (sql/141)
   //   * gallery_activity_log INSERT -- views, favorites, comments, downloads
   //     (RLS limits these to the photographer's own galleries)
   //   * contracts UPDATE -- the "Needs your signature" section
@@ -165,7 +169,7 @@ export default function NotificationBell({ mobile = false }) {
     // still keeps the bell current.
     const suffix = `${userId}-${mobile ? 'mobile' : 'desktop'}`
     const sources = [
-      { name: 'notifications', event: 'INSERT', filter: `photographer_id=eq.${userId}` },
+      { name: 'notifications', event: '*', filter: `photographer_id=eq.${userId}` },
       { name: 'gallery_activity_log', event: 'INSERT' },
       { name: 'contracts', event: 'UPDATE', filter: `photographer_id=eq.${userId}` },
     ]

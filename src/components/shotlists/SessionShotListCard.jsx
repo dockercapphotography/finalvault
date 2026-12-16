@@ -234,6 +234,15 @@ export default function SessionShotListCard({ session, onToast }) {
     }
   }, [listId, session.id])
 
+  // /sessions/:id#shot-list (bell and push, sql/141) scrolls here once the
+  // list has loaded.
+  const scrolledToCard = useRef(false)
+  useEffect(() => {
+    if (list === undefined || scrolledToCard.current || window.location.hash !== '#shot-list') return
+    scrolledToCard.current = true
+    requestAnimationFrame(() => document.getElementById('shot-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }, [list])
+
   // Client links use the photographer's custom domain when there is one.
   useEffect(() => {
     let cancelled = false

@@ -20,6 +20,8 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 
 async function cleanup() {
   await sb().from('sessions').delete().eq('photographer_id', pid).like('name', 'pw-shotlist%')
+  // Bell entries made by test activity (sql/141) aren't removed with the session.
+  await sb().from('notifications').delete().eq('photographer_id', pid).eq('type', 'shot_list_activity').like('body', 'Shot list · pw-shotlist%')
   await sb().from('pose_folders').delete().eq('photographer_id', pid).like('name', 'pw-%')
   await sb().from('pose_library_images').delete().eq('photographer_id', pid).like('title', 'pw-sl-%')
   await sb().from('shot_list_email_templates').delete().eq('photographer_id', pid).like('name', 'pw-sl-%')

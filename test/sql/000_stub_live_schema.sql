@@ -208,3 +208,41 @@ create policy "photographers read own session submissions" on session_submission
   using (session_id in (select id from sessions where photographer_id = auth.uid()));
 grant all on gallery_folders, galleries, gallery_images, gallery_sets, watermarks, questionnaire_templates, session_submissions
   to anon, authenticated, service_role;
+
+-- Notifications (columns from the Dec 15 check, for 141). Vault and pg_net
+-- are stand-ins: secrets are a plain table, and net.http_post records each
+-- call in net.calls so tests can see what would have been sent.
+create table notifications (
+  id uuid primary key default gen_random_uuid(),
+  photographer_id uuid not null references photographers(id) on delete cascade,
+  type text not null, title text not null, body text, url text,
+  read_at timestamptz, created_at timestamptz not null default now()
+);
+alter table notifications enable row level security;
+create policy "Photographers read own notifications" on notifications for select using (photographer_id = auth.uid());
+create table bell_notification_preferences (
+  photographer_id uuid primary key references photographers(id) on delete cascade,
+  claim boolean not null default true, contract_signed boolean not null default true,
+  questionnaire_response boolean not null default true, inquiry boolean not null default true,
+  view boolean not null default true, favorite boolean not null default true,
+  comment boolean not null default true, download boolean not null default true,
+  updated_at timestamptz not null default now(), enabled boolean not null default true,
+  visible_since jsonb not null default '{}'::jsonb, testimonial boolean not null default true
+);
+create table push_notification_preferences (
+  photographer_id uuid primary key references photographers(id) on delete cascade,
+  claim boolean not null default true, contract_signed boolean not null default true,
+  questionnaire_response boolean not null default true, comment boolean not null default false,
+  favorite boolean not null default false, download boolean not null default false,
+  updated_at timestamptz not null default now(), inquiry boolean not null default true,
+  activity_batch_minutes integer not null default 5 constraint activity_batch_minutes_positive check (activity_batch_minutes >= 1),
+  testimonial boolean not null default true
+);
+alter table bell_notification_preferences enable row level security;
+alter table push_notification_preferences enable row level security;
+create schema vault;
+create table vault.decrypted_secrets (name text primary key, decrypted_secret text);
+create schema net;
+create table net.calls (id serial primary key, url text, headers jsonb, body jsonb, at timestamptz default now());
+create function net.http_post(url text, headers jsonb default '{}', body jsonb default '{}') returns bigint
+  language sql as $$ insert into net.calls (url, headers, body) values (url, headers, body) returning id $$;

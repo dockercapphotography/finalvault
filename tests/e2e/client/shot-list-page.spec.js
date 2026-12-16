@@ -17,6 +17,8 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 
 async function cleanup() {
   await sb().from('sessions').delete().eq('photographer_id', pid).like('name', 'pw-shotlist client%')
+  // Bell entries made by test activity (sql/141) aren't removed with the session.
+  await sb().from('notifications').delete().eq('photographer_id', pid).eq('type', 'shot_list_activity').like('body', 'Shot list · pw-shotlist client%')
   await sb().from('pose_library_images').delete().eq('photographer_id', pid).like('title', 'pw-sl-client-%')
 }
 
@@ -660,7 +662,7 @@ test('a long whole-list chat opens at the newest message, with the box in view',
   const scroller = page.getByTestId('client-list-thread-scroller')
   const gap = () => scroller.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight)
   await expect.poll(gap).toBeLessThan(5)
-  await expect(section.getByText('pw message 30')).toBeInViewport()
+  await expect(section.getByText('pw message 30', { exact: true })).toBeInViewport()
   await expect(section.getByRole('textbox', { name: 'Message everyone…' })).toBeInViewport()
 
   // Scrolled up to read: a new message doesn't pull them down; a button does.
@@ -669,5 +671,5 @@ test('a long whole-list chat opens at the newest message, with the box in view',
   await expect(section.getByTestId('chat-new-messages')).toHaveText('1 new message', { timeout: 20000 })
   await section.getByTestId('chat-new-messages').click()
   await expect.poll(gap).toBeLessThan(5)
-  await expect(section.getByText('pw message 31')).toBeInViewport()
+  await expect(section.getByText('pw message 31', { exact: true })).toBeInViewport()
 })
