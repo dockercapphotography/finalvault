@@ -18,6 +18,7 @@ import SubmitForm from './routes/SubmitForm.jsx'
 import ReviewForm from './routes/ReviewForm.jsx'
 import ShotListPage from './routes/ShotListPage.jsx'
 import ShotListStopEmails from './routes/ShotListStopEmails.jsx'
+import ClientPortalShotLists from './routes/ClientPortalShotLists.jsx'
 import SessionDetail from './routes/SessionDetail.jsx'
 import InvoiceEditor from './routes/InvoiceEditor.jsx'
 import Financials from './routes/Financials.jsx'
@@ -183,6 +184,7 @@ export default function App() {
       <Route path="/client/:token/contracts" element={<ClientPortalContracts />} />
       <Route path="/client/:token/contracts/:contractId" element={<ClientPortalContractDetail />} />
       <Route path="/client/:token/questionnaires" element={<ClientPortalQuestionnaires />} />
+      <Route path="/client/:token/shot-lists" element={<ClientPortalShotLists />} />
       <Route path="/client/:token/invoices" element={<ClientPortalInvoices />} />
       <Route path="/client/:token/invoices/:invoiceId" element={<ClientPortalInvoiceDetail />} />
       <Route path="/clients" element={

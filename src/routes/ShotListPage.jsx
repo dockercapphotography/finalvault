@@ -123,9 +123,10 @@ function TitleCard({ data, studioName, children }) {
   )
 }
 
+// ?n= and ?e= (from the client portal's Open button) fill the form in.
 function JoinForm({ token, code, onJoined, onCodeRejected }) {
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
+  const [name, setName] = useState(() => new URLSearchParams(window.location.search).get('n')?.slice(0, 80) || '')
+  const [email, setEmail] = useState(() => new URLSearchParams(window.location.search).get('e')?.slice(0, 254) || '')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
