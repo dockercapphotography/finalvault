@@ -27,6 +27,7 @@
 import { verifyShareToken } from '../middleware/shareToken.js'
 import { verifyJWT } from '../middleware/auth.js'
 import { fetchWatermarkById, processWebImage } from '../utils/imageProcess.js'
+import { blockedDownloadKeys, BLOCKED_MESSAGE } from '../utils/downloadBlocking.js'
 
 export async function handleZip(request, env, corsHeaders) {
   const hasJWT = request.headers.get('Authorization')?.startsWith('Bearer ')
@@ -110,6 +111,21 @@ export async function handleZip(request, env, corsHeaders) {
   const allValid = imageKeys.every(k => k.startsWith(expectedPrefix) && k.includes('/original/'))
   if (!allValid) {
     return jsonResponse({ ok: false, error: 'Access denied: invalid image keys' }, 403, corsHeaders)
+  }
+
+  if (!hasJWT) {
+    // v1.7.0 (145): photos in a set with downloads off, or switched off on
+    // their own, can't be in a client's ZIP. The gallery page leaves them
+    // out, so a blocked key here means a hand-made request.
+    try {
+      const blocked = await blockedDownloadKeys(env, galleryId, imageKeys)
+      if (blocked.length) {
+        return jsonResponse({ ok: false, error: BLOCKED_MESSAGE }, 403, corsHeaders)
+      }
+    } catch (err) {
+      console.error('Download check failed:', err)
+      return jsonResponse({ ok: false, error: 'Could not check this download, please try again' }, 503, corsHeaders)
+    }
   }
 
   // For web ZIPs, pre-fetch unique watermarks to avoid redundant DB/R2 calls.

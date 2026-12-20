@@ -235,7 +235,7 @@ function Lightbox({ images, index, onClose, onPrev, onNext, favorites, onToggleF
 
       <div className="absolute top-4 right-4 flex items-center gap-2 z-20"
         onClick={e => e.stopPropagation()}>
-        {allowDownloads && (
+        {allowDownloads && image.allow_downloads !== false && (
           <LightboxDownloadButton
             allowWebSize={allowWebSize}
             allowHires={allowHires}
@@ -614,7 +614,7 @@ export default function ClientGalleryView() {
   }
 
   function handleDownloadSingle(image, hires = false) {
-    if (!gallery.allow_downloads) return
+    if (!gallery.allow_downloads || image.allow_downloads === false) return
     if (gallery.require_download_pin) {
       setPendingDownload({ type: 'single', image, hires }); setShowPinGate(true)
     } else {
@@ -624,13 +624,19 @@ export default function ClientGalleryView() {
     }
   }
 
+  // Photos that can be downloaded: downloads on for the photo and its set.
+  const downloadableImages = images.filter(i => i.allow_downloads !== false)
+
   function handleDownloadZip(hires = false) {
-    if (!gallery.allow_downloads) return
+    if (!gallery.allow_downloads || !downloadableImages.length) return
     if (gallery.require_download_pin) { setPendingDownload({ type: 'zip', hires }); setShowPinGate(true) }
     else doZipDownload(null, hires)
   }
 
   async function doZipDownload(pin = null, hires = false) {
+    // v1.7.0 (145): photos with downloads off (their own switch or their
+    // set's) stay out of Download all; the image server refuses them too.
+    const images = downloadableImages
     const total = images.length
     const size = hires ? 'hires' : 'web'
     // Threshold is measured against ORIGINAL file sizes for both hi-res
@@ -764,7 +770,8 @@ export default function ClientGalleryView() {
       <div className="sticky top-0 z-30 px-4 py-3 flex items-center justify-between"
         style={{ background: theme.bg, borderBottom: `1px solid ${theme.border}`, maxWidth: "100%", boxSizing: "border-box" }}>
         <h1 className="text-sm font-semibold truncate" style={{ color: theme.text }}>{gallery.title}</h1>
-        {gallery.allow_downloads && (
+        {/* Hidden only when every photo is view only (145). */}
+        {gallery.allow_downloads && !(images.length > 0 && downloadableImages.length === 0) && (
           <DownloadMenu allowWebSize={gallery.download_watermarked} allowHires={gallery.allow_hires_download} onDownload={handleDownloadZip} loading={downloadingZip} />
         )}
       </div>
@@ -821,8 +828,8 @@ export default function ClientGalleryView() {
                   </button>
                 )}
               </div>
-              {gallery.allow_downloads && (
-                <div onClick={e => e.stopPropagation()}>
+              {gallery.allow_downloads && image.allow_downloads !== false && (
+                <div onClick={e => e.stopPropagation()} data-testid="client-image-download">
                   <GridDownloadButton allowWebSize={gallery.download_watermarked} allowHires={gallery.allow_hires_download} onDownload={hires => handleDownloadSingle(image, hires)} />
                 </div>
               )}

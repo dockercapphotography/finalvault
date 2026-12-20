@@ -2,7 +2,9 @@ import { useEffect } from 'react'
 import { X } from 'lucide-react'
 import { useScrollLock } from '../../hooks/useScrollLock.js'
 
-export default function Modal({ title, onClose, children, size = 'md' }) {
+// closable={false}: no close button while something can't be interrupted
+// (the caller's onClose should ignore Escape and the backdrop then too).
+export default function Modal({ title, onClose, children, size = 'md', closable = true }) {
   useEffect(() => {
     const handleKey = (e) => { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', handleKey)
@@ -23,7 +25,7 @@ export default function Modal({ title, onClose, children, size = 'md' }) {
       >
         <div className="flex items-center justify-between gap-3 px-6 py-4 shrink-0" style={{ borderBottom: '1px solid var(--border)' }}>
           <h2 className="font-semibold text-sm truncate min-w-0" style={{ color: 'var(--text)' }}>{title}</h2>
-          <button
+          {closable && <button
             onClick={onClose}
             className="p-1.5 rounded-lg transition-colors shrink-0"
             style={{ color: 'var(--text-muted)' }}
@@ -31,7 +33,7 @@ export default function Modal({ title, onClose, children, size = 'md' }) {
             onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
           >
             <X size={16} />
-          </button>
+          </button>}
         </div>
         <div className="overflow-y-auto flex-1 px-6 py-5">{children}</div>
       </div>

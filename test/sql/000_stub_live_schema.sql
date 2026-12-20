@@ -185,6 +185,9 @@ create table gallery_images (
   width int, height int, sort_order int, set_id uuid, watermark_id uuid, updated_at timestamptz default now(), deleted_at timestamptz
 );
 create table gallery_sets (id uuid primary key default gen_random_uuid(), gallery_id uuid references galleries(id) on delete cascade, name text, sort_order int);
+-- Gallery templates (for 145), as live (checked Dec 20).
+create table gallery_templates (id uuid primary key default gen_random_uuid(), photographer_id uuid, name text, sets jsonb, watermark_id uuid);
+grant select, insert, update, delete on gallery_templates to authenticated;
 -- What points at a photo (for 144), as live (checked Dec 20).
 alter table galleries add column cover_image_id uuid references gallery_images(id) on delete set null,
   add column cover_r2_key text, add column cover_focus_x double precision default 0.5, add column cover_focus_y double precision default 0.5;

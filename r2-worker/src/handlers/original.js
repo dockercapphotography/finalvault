@@ -1,5 +1,6 @@
 import { verifyJWT } from '../middleware/auth.js'
 import { verifyShareToken, keyInSharedGallery } from '../middleware/shareToken.js'
+import { blockedDownloadKeys } from '../utils/downloadBlocking.js'
 
 /**
  * GET /original/:key
@@ -52,6 +53,16 @@ export async function handleOriginal(request, env, corsHeaders) {
     }
     if (!keyInSharedGallery(key, shareAuth)) {
       return jsonResponse({ ok: false, error: 'Access denied' }, 403, corsHeaders)
+    }
+    // v1.7.0 (145): a photo with downloads off can be viewed, not downloaded.
+    try {
+      const blocked = await blockedDownloadKeys(env, shareAuth.galleryId, [key])
+      if (blocked.length) {
+        return jsonResponse({ ok: false, error: "Downloads aren't available for this photo" }, 403, corsHeaders)
+      }
+    } catch (err) {
+      console.error('Download check failed:', err)
+      return jsonResponse({ ok: false, error: 'Could not check this download, please try again' }, 503, corsHeaders)
     }
     photographerId = shareAuth.photographerId
     isClientDownload = true

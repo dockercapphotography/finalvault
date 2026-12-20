@@ -72,6 +72,7 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { GripVertical } from 'lucide-react'
+import SetDownloadsToggle from '../components/galleries/SetDownloadsToggle.jsx'
 
 async function getCroppedImg(imageSrc, croppedAreaPixels) {
   const image = await new Promise((resolve, reject) => {
@@ -1040,6 +1041,7 @@ function GalleryTemplatesTab({ onSaveState }) {
   const [editGridSize, setEditGridSize] = useState('medium')
   const [editGridSpacing, setEditGridSpacing] = useState('tight')
   const [editSets, setEditSets] = useState([''])
+  const [editSetsNoDownloads, setEditSetsNoDownloads] = useState([false]) // parallel to editSets
   const [editAllowDownloads, setEditAllowDownloads] = useState(true)
   const [editDownloadWatermarked, setEditDownloadWatermarked] = useState(false)
   const [editAllowHiresDownload, setEditAllowHiresDownload] = useState(false)
@@ -1082,6 +1084,7 @@ function GalleryTemplatesTab({ onSaveState }) {
     setEditGridSize(editing.grid_size || 'medium')
     setEditGridSpacing(editing.grid_spacing || 'tight')
     setEditSets(editing.sets?.length ? [...editing.sets] : [''])
+    setEditSetsNoDownloads(editing.sets?.length ? editing.sets.map(n => (editing.no_download_sets || []).includes(n)) : [false])
     setEditAllowDownloads(editing.allow_downloads ?? true)
     setEditDownloadWatermarked(editing.download_watermarked ?? false)
     setEditAllowHiresDownload(editing.allow_hires_download ?? false)
@@ -1102,6 +1105,7 @@ function GalleryTemplatesTab({ onSaveState }) {
       gridSize: editGridSize,
       gridSpacing: editGridSpacing,
       sets: validSets,
+      noDownloadSets: editSets.filter((s, i) => s.trim() && editSetsNoDownloads[i]),
       allowDownloads: editAllowDownloads,
       downloadWatermarked: editDownloadWatermarked,
       allowHiresDownload: editAllowHiresDownload,
@@ -1225,14 +1229,16 @@ function GalleryTemplatesTab({ onSaveState }) {
                 <div key={i} className="flex items-center gap-2">
                   <input type="text" value={s} onChange={e => setEditSets(prev => prev.map((v, idx) => idx === i ? e.target.value : v))} placeholder="Set name" className="flex-1 text-sm rounded-lg px-3 py-2"
                     style={{ background: 'var(--bg-subtle)', border: '1px solid var(--border)', color: 'var(--text)', outline: 'none' }} />
-                  <button onClick={() => { if (editSets.length > 1) setEditSets(prev => prev.filter((_, idx) => idx !== i)) }} disabled={editSets.length === 1}
+                  <SetDownloadsToggle setName={s} allowed={!editSetsNoDownloads[i]}
+                    onChange={allowed => setEditSetsNoDownloads(prev => prev.map((v, idx) => idx === i ? !allowed : v))} />
+                  <button onClick={() => { if (editSets.length > 1) { setEditSets(prev => prev.filter((_, idx) => idx !== i)); setEditSetsNoDownloads(prev => prev.filter((_, idx) => idx !== i)) } }} disabled={editSets.length === 1}
                     style={{ color: editSets.length === 1 ? 'var(--border)' : 'var(--text-muted)', cursor: editSets.length === 1 ? 'not-allowed' : 'pointer' }}>
                     <Trash2 size={14} />
                   </button>
                 </div>
               ))}
             </div>
-            <button onClick={() => setEditSets(prev => [...prev, ''])} className="flex items-center gap-1.5 text-sm font-medium mt-2" style={{ color: '#6366f1', cursor: 'pointer' }}>
+            <button onClick={() => { setEditSets(prev => [...prev, '']); setEditSetsNoDownloads(prev => [...prev, false]) }} className="flex items-center gap-1.5 text-sm font-medium mt-2" style={{ color: '#6366f1', cursor: 'pointer' }}>
               <Plus size={13} />Add set
             </button>
           </div>

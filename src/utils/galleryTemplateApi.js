@@ -51,7 +51,7 @@ export async function duplicateGalleryTemplate(template) {
 
 // Convert camelCase fields to snake_case for DB
 function normalise({
-  name, themeColor, gridSize, gridSpacing, sets,
+  name, themeColor, gridSize, gridSpacing, sets, noDownloadSets,
   requirePassword, requireDownloadPin,
   allowDownloads, downloadWatermarked, allowHiresDownload,
   allowFavorites, allowComments, watermarkId,
@@ -62,6 +62,8 @@ function normalise({
     grid_size: gridSize,
     grid_spacing: gridSpacing,
     sets: sets?.filter(s => s.trim()),
+    // v1.7.0 (145): default sets that start with downloads off.
+    no_download_sets: (noDownloadSets || []).map(s => s.trim()).filter(Boolean),
     require_password: requirePassword ?? false,
     require_download_pin: requireDownloadPin ?? false,
     allow_downloads: allowDownloads ?? true,

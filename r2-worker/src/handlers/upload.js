@@ -56,6 +56,15 @@ export async function handleUpload(request, env, corsHeaders) {
   const fileType = file.type || 'application/octet-stream'
 
   try {
+    // v1.7.0: a web-size copy is replaced when a gallery's photos are
+    // re-watermarked. Only the change in size counts toward storage used,
+    // not the whole file again.
+    let replacedSize = 0
+    if (key.includes('/web/')) {
+      const existing = await env.BUCKET.head(key).catch(() => null)
+      replacedSize = existing?.size || 0
+    }
+
     await env.BUCKET.put(key, file.stream(), {
       httpMetadata: {
         contentType: fileType,
@@ -78,7 +87,8 @@ export async function handleUpload(request, env, corsHeaders) {
       if (!inc.ok) console.error('Failed to update storage usage:', inc.error)
     } else if (!isPreview) {
       try {
-        await updateStorageUsage(env, auth.userId, file.size)
+        const delta = file.size - replacedSize
+        if (delta !== 0) await updateStorageUsage(env, auth.userId, delta)
       } catch (err) {
         console.error('Failed to update storage usage:', err)
       }

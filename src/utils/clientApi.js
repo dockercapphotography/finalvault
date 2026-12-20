@@ -211,19 +211,26 @@ export async function getOwnGalleryContent(galleryId) {
   const [imgs, sets] = await Promise.all([
     supabaseAuthed
       .from('gallery_images')
-      .select('id, preview_r2_key, original_r2_key, web_r2_key, file_name, file_size, width, height, sort_order, set_id, watermark_id, updated_at, watermarks(r2_key, opacity, position, scale)')
+      .select('id, preview_r2_key, original_r2_key, web_r2_key, file_name, file_size, width, height, sort_order, set_id, watermark_id, updated_at, allow_downloads, watermarks(r2_key, opacity, position, scale)')
       .eq('gallery_id', galleryId)
       .is('deleted_at', null)
       .order('sort_order', { ascending: true }),
     supabaseAuthed
       .from('gallery_sets')
-      .select('id, name, sort_order')
+      .select('id, name, sort_order, allow_downloads')
       .eq('gallery_id', galleryId)
       .order('sort_order', { ascending: true }),
   ])
   if (imgs.error) throw imgs.error
   if (sets.error) throw sets.error
-  return { images: imgs.data || [], sets: sets.data || [] }
+  // Same rule the client list uses (sql/145): a photo downloads only if it
+  // and its set both allow it.
+  const setAllows = new Map((sets.data || []).map(st => [st.id, st.allow_downloads !== false]))
+  const images = (imgs.data || []).map(i => ({
+    ...i,
+    allow_downloads: i.allow_downloads !== false && (i.set_id ? setAllows.get(i.set_id) !== false : true),
+  }))
+  return { images, sets: sets.data || [] }
 }
 
 export async function getOrCreateViewer(galleryId, email, displayName = null, shareToken) {
