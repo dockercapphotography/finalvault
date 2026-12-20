@@ -4,6 +4,7 @@ import { Bookmark, X, ChevronLeft, ChevronRight } from 'lucide-react'
 import { getBookmarkedGalleries, getBookmarkedImages } from '../utils/bookmarkApi.js'
 import { supabase } from '../supabaseClient.js'
 import { fetchPreviewObjectUrl } from '../utils/r2.js'
+import { usePreviewRetryKey } from '../hooks/useAuthToken.js'
 import GalleryGrid from '../components/galleries/GalleryGrid.jsx'
 import ImageCard from '../components/images/ImageCard.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
@@ -49,6 +50,28 @@ export default function Bookmarked() {
     }
     load()
   }, [])
+
+  // Pictures that failed (asleep, offline, expired login) are tried again
+  // when the tab comes back, the connection returns or the login refreshes.
+  const retryKey = usePreviewRetryKey()
+  useEffect(() => {
+    if (!retryKey) return
+    const missing = images.filter(img => img.preview_r2_key && !previewUrls[img.id])
+    if (!missing.length) return
+    let cancelled = false
+    ;(async () => {
+      const { data: { session } } = await supabase.auth.getSession()
+      for (const img of missing) {
+        try {
+          const url = await fetchPreviewObjectUrl({ key: img.preview_r2_key, token: session?.access_token, cacheBust: img.updated_at || null })
+          if (!cancelled) setPreviewUrls(prev => ({ ...prev, [img.id]: url }))
+        } catch { /* tried again next time */ }
+      }
+    })()
+    return () => { cancelled = true }
+    // images/previewUrls are read to find what's missing; this runs on retries only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [retryKey])
 
   return (
     <div className="space-y-5 max-w-7xl">

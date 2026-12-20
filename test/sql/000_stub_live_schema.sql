@@ -185,6 +185,18 @@ create table gallery_images (
   width int, height int, sort_order int, set_id uuid, watermark_id uuid, updated_at timestamptz default now(), deleted_at timestamptz
 );
 create table gallery_sets (id uuid primary key default gen_random_uuid(), gallery_id uuid references galleries(id) on delete cascade, name text, sort_order int);
+-- What points at a photo (for 144), as live (checked Dec 20).
+alter table galleries add column cover_image_id uuid references gallery_images(id) on delete set null,
+  add column cover_r2_key text, add column cover_focus_x double precision default 0.5, add column cover_focus_y double precision default 0.5;
+alter table gallery_folders add column cover_r2_key text, add column cover_focus_x double precision default 0.5, add column cover_focus_y double precision default 0.5;
+create table gallery_favorites (id uuid primary key default gen_random_uuid(), gallery_id uuid, viewer_id uuid, image_id uuid not null references gallery_images(id) on delete cascade, created_at timestamptz default now());
+create table pinned_images (id uuid primary key default gen_random_uuid(), photographer_id uuid, image_id uuid references gallery_images(id) on delete cascade);
+create table gallery_selections (id uuid primary key default gen_random_uuid(), gallery_id uuid, image_ids uuid[]);
+create table testimonial_requests (id uuid primary key default gen_random_uuid(), photographer_id uuid, suggested_photo_key text);
+create table testimonial_submissions (id uuid primary key default gen_random_uuid(), photographer_id uuid, gallery_image_id uuid references gallery_images(id) on delete set null, photo_r2_key text);
+alter table microsites add column hero_image_key text, add column about_photo_key text,
+  add column gallery_source_image_keys text[], add column hero_cycle_image_keys text[],
+  add column hero_mosaic_image_keys text[], add column testimonials jsonb default '[]'::jsonb;
 create table questionnaire_templates (id uuid primary key default gen_random_uuid(), photographer_id uuid, name text);
 alter table sessions add column if not exists submit_token text unique;
 create table session_submissions (

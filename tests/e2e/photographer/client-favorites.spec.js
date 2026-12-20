@@ -311,6 +311,16 @@ test.describe('Client Favorites — Activity Page', () => {
       // Playwright's default name matching is a case-insensitive substring
       // match, and that email happens to contain "delete".
       await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeVisible({ timeout: 3000 })
+
+      // v1.7.0: the confirm is wider than the menu and used to run off
+      // the right edge of the window from the panel's ⋮ menu.
+      const viewport = page.viewportSize()
+      for (const name of ['Delete', 'Cancel']) {
+        const box = await page.getByRole('button', { name, exact: true }).boundingBox()
+        expect(box.x).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
+      }
+
       await page.getByRole('button', { name: 'Delete', exact: true }).click()
 
       // Panel closes and card is removed

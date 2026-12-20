@@ -61,8 +61,10 @@ fresh_db fvtest_u && run_check fvtest_u 306_shot_list_email_tests.sql
 fresh_db fvtest_v && run_check fvtest_v 307_shot_list_notification_tests.sql
 fresh_db fvtest_w && run_check fvtest_w 308_shot_list_reply_email_tests.sql
 fresh_db fvtest_x && run_check fvtest_x 309_portal_shot_list_tests.sql
+# 144 runs inside its test, after data made before it and a wrong-type check.
+fresh_db fvtest_y 144_ && run_check fvtest_y 310_deleted_image_cleanup_tests.sql
 
-for db in fvtest_a fvtest_b fvtest_c fvtest_d fvtest_e fvtest_f fvtest_g fvtest_h fvtest_i fvtest_j fvtest_k fvtest_l fvtest_m fvtest_n fvtest_o fvtest_p fvtest_q fvtest_r fvtest_s fvtest_t; do dropdb --if-exists "$db" >/dev/null 2>&1; done
+for db in fvtest_a fvtest_b fvtest_c fvtest_d fvtest_e fvtest_f fvtest_g fvtest_h fvtest_i fvtest_j fvtest_k fvtest_l fvtest_m fvtest_n fvtest_o fvtest_p fvtest_q fvtest_r fvtest_s fvtest_t fvtest_u fvtest_v fvtest_w fvtest_x fvtest_y; do dropdb --if-exists "$db" >/dev/null 2>&1; done
 
 if [ "$failures" -gt 0 ]; then echo "$failures test file(s) failed"; exit 1; fi
 echo "All database checks passed"

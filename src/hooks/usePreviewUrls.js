@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../supabaseClient.js'
 import { fetchPreviewObjectUrl } from '../utils/r2.js'
+import { usePreviewRetryKey } from './useAuthToken.js'
 
 // No module-level cache needed — updated_at from the DB is the source of truth.
 // The browser's HTTP cache handles repeated fetches efficiently.
@@ -10,6 +11,10 @@ export function updatePreviewCache(r2Key, blobUrl) {}
 
 export function usePreviewUrls(images) {
   const [previewUrls, setPreviewUrls] = useState({})
+  // Pictures that failed (asleep, offline, expired login) are tried again
+  // when the tab comes back, the connection returns or the login refreshes.
+  // Ones already loaded come straight from fetchPreviewObjectUrl's cache.
+  const retryKey = usePreviewRetryKey()
 
   useEffect(() => {
     if (!images?.length) return
@@ -40,7 +45,7 @@ export function usePreviewUrls(images) {
 
     loadPreviews()
     return () => { cancelled = true }
-  }, [images])
+  }, [images, retryKey])
 
   return { previewUrls, setPreviewUrls }
 }

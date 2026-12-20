@@ -13,6 +13,9 @@
  * used for MovePickerModal's folder picker) with that item's children as
  * a flat option list.
  *
+ * testId on an item and triggerTestId on the menu set data-testid on the
+ * item's button (every layout) and on the trigger.
+ *
  * mobileList: on phones show the items as a list (icon, label, a check
  * on the item with `selected: true`) instead of the tile grid -- for
  * pick-one menus such as a status, where the tiles have no icons.
@@ -28,7 +31,7 @@
  *   ]} />
  */
 
-import { useState, useRef, useEffect, useCallback, cloneElement } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect, useCallback, cloneElement } from 'react'
 import { createPortal } from 'react-dom'
 import { useMediaQuery } from '../../hooks/useMediaQuery.js'
 import BottomSheet from '../layout/BottomSheet.jsx'
@@ -56,7 +59,7 @@ function calcPosition(triggerRect, itemCount, dividers = 0) {
   return { top, left }
 }
 
-export default function PortalMenu({ trigger, items, triggerClassName, triggerStyle, triggerLabel, mobileList = false }) {
+export default function PortalMenu({ trigger, items, triggerClassName, triggerStyle, triggerLabel, triggerTestId, mobileList = false }) {
   const isDesktop = useMediaQuery('(min-width: 768px)')
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState({ top: 0, left: 0 })
@@ -98,6 +101,25 @@ export default function PortalMenu({ trigger, items, triggerClassName, triggerSt
       window.removeEventListener('scroll', onScroll, true)
     }
   }, [open, isDesktop, close])
+
+  // Keep the open menu inside the window. calcPosition places it from an
+  // estimate of its size, but the "Are you sure?" step is wider (240px)
+  // and taller than the menu, and a long label can wrap -- next to the
+  // right or bottom edge (e.g. Delete favorites list in the favorites
+  // panel) it ran off the page. After each change, measure the real box
+  // and nudge it back in. Written to the element directly so it never
+  // fights the position state; pos stays the starting point each time.
+  useLayoutEffect(() => {
+    const el = menuRef.current
+    if (!open || !isDesktop || !el) return
+    el.style.left = `${pos.left}px`
+    el.style.top = `${pos.top}px`
+    const rect = el.getBoundingClientRect()
+    const maxLeft = window.innerWidth - PADDING - rect.width
+    const maxTop = window.innerHeight - PADDING - rect.height
+    if (rect.left > maxLeft) el.style.left = `${Math.max(PADDING, maxLeft)}px`
+    if (rect.top > maxTop) el.style.top = `${Math.max(PADDING, maxTop)}px`
+  }, [open, isDesktop, pos, confirmingItem, confirmData, confirmLoading, activeSubmenu])
 
   function handleTriggerClick(e) {
     e.stopPropagation()
@@ -207,6 +229,7 @@ export default function PortalMenu({ trigger, items, triggerClassName, triggerSt
       role="button"
       tabIndex={0}
       aria-label={triggerLabel}
+      data-testid={triggerTestId}
       aria-haspopup="menu"
       aria-expanded={open}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleTriggerClick(e) } }}
@@ -259,6 +282,7 @@ export default function PortalMenu({ trigger, items, triggerClassName, triggerSt
                   role="menuitemradio"
                   aria-checked={!!item.selected}
                   onClick={() => handleMobileItemClick(item)}
+                  data-testid={item.testId}
                   className="w-full flex items-center gap-3 px-3 rounded-xl text-left"
                   style={{
                     height: 48,
@@ -277,6 +301,7 @@ export default function PortalMenu({ trigger, items, triggerClassName, triggerSt
             <div style={{ padding: '4px 16px 16px' }}>
               <button
                 onClick={() => handleMobileItemClick(gridItems[0])}
+                data-testid={gridItems[0].testId}
                 className="w-full flex items-center gap-3 py-3.5 px-4 rounded-xl"
                 style={{
                   background: gridItems[0].danger ? 'var(--danger-subtle)' : 'var(--bg-subtle)',
@@ -293,6 +318,7 @@ export default function PortalMenu({ trigger, items, triggerClassName, triggerSt
                 <button
                   key={item.label}
                   onClick={() => handleMobileItemClick(item)}
+                  data-testid={item.testId}
                   className="flex flex-col items-center gap-2 py-4 rounded-xl"
                   style={{ background: 'var(--bg-subtle)', border: '1px solid var(--border)', cursor: 'pointer' }}
                 >
@@ -341,7 +367,7 @@ export default function PortalMenu({ trigger, items, triggerClassName, triggerSt
               </div>
             ) : confirmData ? (
               <div style={{ padding: '12px 14px' }}>
-                <p className="text-sm font-medium mb-1" style={{ color: confirmingItem.danger ? 'var(--danger)' : 'var(--text)' }}>
+                <p className="text-sm font-medium mb-1" style={{ color: confirmingItem.danger ? 'var(--danger)' : 'var(--text)', overflowWrap: 'anywhere' }}>
                   {confirmData.title}
                 </p>
                 {confirmData.message && (
@@ -376,6 +402,7 @@ export default function PortalMenu({ trigger, items, triggerClassName, triggerSt
               <div key={item.label} className="relative">
                 <button
                   onClick={e => handleItemClick(e, item)}
+                  data-testid={item.testId}
                   className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-left"
                   style={{
                     color: item.danger ? 'var(--danger)' : 'var(--text)',

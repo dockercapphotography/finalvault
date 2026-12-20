@@ -1,19 +1,13 @@
-import { useState, useEffect } from 'react'
-import { supabase } from '../../supabaseClient.js'
 import GalleryCard from './GalleryCard.jsx'
+import { useAuthToken } from '../../hooks/useAuthToken.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
 // Use direct ?token= URLs instead of blob URLs so the browser HTTP cache works
 // across page refreshes — blob URLs bypass browser caching entirely
 function useCoverUrls(galleries) {
-  const [token, setToken] = useState(null)
-
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setToken(session?.access_token || null)
-    })
-  }, [])
+  // Kept current: the cover links carry it, and it expires hourly.
+  const token = useAuthToken()
 
   if (!token) return {}
 

@@ -7,6 +7,7 @@ import MovePickerModal from './MovePickerModal.jsx'
 import PortalMenu from '../ui/PortalMenu.jsx'
 import RenameModal from '../ui/RenameModal.jsx'
 import { useFolderContext } from '../../contexts/FolderContext.jsx'
+import { usePreviewRetryKey } from '../../hooks/useAuthToken.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -17,6 +18,13 @@ async function fetchAuthedBlob(r2Key) {
   })
   if (!resp.ok) throw new Error('Failed to fetch preview')
   return URL.createObjectURL(await resp.blob())
+}
+
+// A folder cover uploaded from the cover dialog lives under
+// photographers/{id}/folders/{folder id}/; one picked from a gallery is
+// that photo's preview and must never be deleted with the cover.
+function isUploadedFolderCover(key) {
+  return key.includes('/folders/')
 }
 
 function CoverGrid({ coverUrls, folderCoverUrl, focusX = 0.5, focusY = 0.5 }) {
@@ -209,7 +217,10 @@ function FolderCoverPickerModal({ folder, onSaved, onClose }) {
       // Clean up the old cover object now that the new one is live, so
       // replaced covers don't pile up as orphaned storage. Non-fatal --
       // the folder record already points at the new key either way.
-      if (previousCoverKey && previousCoverKey !== r2Key) {
+      // Only a cover uploaded here (under /folders/) is ours to delete: a
+      // cover picked from a gallery is that gallery photo's own preview,
+      // and deleting it broke the photo in its gallery.
+      if (previousCoverKey && previousCoverKey !== r2Key && isUploadedFolderCover(previousCoverKey)) {
         supabase.auth.getSession().then(({ data: { session } }) => {
           fetch(`${WORKER_URL}/delete/${encodeURIComponent(previousCoverKey)}`, {
             method: 'DELETE',
@@ -232,7 +243,7 @@ function FolderCoverPickerModal({ folder, onSaved, onClose }) {
       onSaved(null, 0.5, 0.5)
       onClose()
 
-      if (previousCoverKey) {
+      if (previousCoverKey && isUploadedFolderCover(previousCoverKey)) {
         const { data: { session } } = await supabase.auth.getSession()
         fetch(`${WORKER_URL}/delete/${encodeURIComponent(previousCoverKey)}`, {
           method: 'DELETE',
@@ -443,6 +454,10 @@ export default function FolderCard({ folder, coverUrls = [], galleryCount = 0, s
   const [showCoverPicker, setShowCoverPicker] = useState(false)
   const [showMovePicker, setShowMovePicker] = useState(false)
   const [folderCoverUrl, setFolderCoverUrl] = useState(null)
+  const [folderCoverLoadedKey, setFolderCoverLoadedKey] = useState(null)
+  // Tries a cover that failed again when the tab comes back, the
+  // connection returns or the login refreshes.
+  const retryKey = usePreviewRetryKey()
 
   const { setNodeRef, isOver } = useDroppable({
     id: `folder-${folder.id}`,
@@ -451,12 +466,15 @@ export default function FolderCard({ folder, coverUrls = [], galleryCount = 0, s
 
   useEffect(() => {
     if (!folder.cover_r2_key) { setFolderCoverUrl(null); return }
+    if (folderCoverLoadedKey === folder.cover_r2_key) return
     let cancelled = false
     fetchAuthedBlob(folder.cover_r2_key)
-      .then(url => { if (!cancelled) setFolderCoverUrl(url) })
+      .then(url => { if (!cancelled) { setFolderCoverUrl(url); setFolderCoverLoadedKey(folder.cover_r2_key) } })
       .catch(() => {})
     return () => { cancelled = true }
-  }, [folder.cover_r2_key])
+    // folderCoverLoadedKey only skips a cover already showing
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [folder.cover_r2_key, retryKey])
 
   async function handleRename(trimmed) {
     try {

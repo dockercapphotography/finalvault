@@ -222,3 +222,32 @@ test.describe('on a phone', () => {
     })
   })
 })
+
+// v1.7.0: a picture that failed to load (laptop asleep, offline, expired
+// login) used to stay broken until a reload -- the failed request was kept
+// and handed back on every later try. Now it is tried again when the tab
+// is shown again. The worker is faked: failing first, then answering.
+test.describe('previews that failed', () => {
+  test.use({ serviceWorkers: 'block' })
+
+  test('load once the tab is shown again', async ({ page }) => {
+    await seedPoses([{ tags: ['pw-retry'] }])
+    const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAIAAABwJOjsAAAAKElEQVR4nGP4z8BANqJA639KtI5aPGrxqMWjFo9aPGrxqMWjFg8xiwFg7R0O36r+MwAAAABJRU5ErkJggg==', 'base64')
+    const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' }
+    let answer = false
+    await page.route('**/preview/**', route => {
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+      return answer
+        ? route.fulfill({ status: 200, contentType: 'image/png', headers: CORS, body: PNG })
+        : route.fulfill({ status: 503, headers: CORS, body: 'asleep' })
+    })
+    await openLibrary(page)
+    const card = page.getByRole('button', { name: 'Pose: pw-retry' })
+    await expect(card).toBeVisible({ timeout: 15000 })
+    await expect(card.locator('img')).toHaveCount(0)
+
+    answer = true
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect(card.locator('img')).toBeVisible({ timeout: 10000 })
+  })
+})

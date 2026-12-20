@@ -10,6 +10,7 @@ import {
   getReviewRequestTemplates, resolveReviewTemplate, defaultReviewName,
   sendReviewRequest, reviewLink, getSessionPhotos, BUILT_IN_REVIEW_REQUEST,
 } from '../utils/reviewApi.js'
+import { useAuthToken } from '../hooks/useAuthToken.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -53,7 +54,7 @@ export default function RequestReviewModal({ client, session, existing, onClose,
   const [photoKey, setPhotoKey] = useState(existing?.suggested_photo_key || null)
   const [photos, setPhotos] = useState(null) // null = loading
   const [showPhotoGrid, setShowPhotoGrid] = useState(false)
-  const [token, setToken] = useState(null)
+  const token = useAuthToken() // kept current; the photo links carry it
   const [busy, setBusy] = useState(null) // 'send' | 'copy' | 'save' | null
   const [error, setError] = useState(null)
 
@@ -66,10 +67,9 @@ export default function RequestReviewModal({ client, session, existing, onClose,
   useEffect(() => {
     let cancelled = false
     async function load() {
-      const [tmpls, { data: { user } }, { data: { session: authSession } }, sessionPhotos] = await Promise.all([
+      const [tmpls, { data: { user } }, sessionPhotos] = await Promise.all([
         getReviewRequestTemplates().catch(() => []),
         supabase.auth.getUser(),
-        supabase.auth.getSession(),
         getSessionPhotos(session).catch(() => []),
       ])
       let ph = null
@@ -85,7 +85,6 @@ export default function RequestReviewModal({ client, session, existing, onClose,
       setTemplates(tmpls)
       setPhotographer(ph)
       setPhotos(sessionPhotos)
-      setToken(authSession?.access_token || null)
       const initial = tmpls.find(t => t.is_default) || tmpls[0] || null
       const source = initial || BUILT_IN_REVIEW_REQUEST
       const ctx = { photographer: ph, client, session }

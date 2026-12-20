@@ -180,6 +180,32 @@ test.describe('Sessions list', () => {
 
 // ── New Session Modal ─────────────────────────────────────────────────────────
 
+// v1.7.0: pickers open as a slide-up sheet on phones (a dropdown under the
+// field could run off a narrow screen).
+test.describe('New Session modal on a phone', () => {
+  test.use({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true })
+
+  test('the client picker is a sheet inside the screen', async ({ page }) => {
+    await page.goto('/sessions')
+    await page.getByRole('button', { name: /New Session/i }).first().click()
+    await page.getByPlaceholder('e.g. Smith Family Portrait').fill('Phone picker test')
+    await page.getByRole('button', { name: /Next/i }).click()
+    await page.getByText('Link to a client...').first().click()
+    const search = page.getByPlaceholder('Search by name or email...')
+    await expect(search).toBeVisible()
+    // The sheet slides up from below the screen: wait for it to finish.
+    await expect.poll(async () => {
+      const b = await search.boundingBox()
+      return b.y + b.height
+    }, { timeout: 5000 }).toBeLessThanOrEqual(800)
+    const box = await search.boundingBox()
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(390)
+    await page.getByRole('button', { name: 'No client' }).click()
+    await expect(search).toBeHidden()
+  })
+})
+
 test.describe('New Session modal', () => {
   test('opens modal with step 1', async ({ page }) => {
     await page.goto('/sessions')

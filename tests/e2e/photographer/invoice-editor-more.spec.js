@@ -252,3 +252,31 @@ test.describe('Invoice editor — lifecycle', () => {
     }
   })
 })
+
+// v1.7.0: on a phone the ⋯ menu could hang off the left edge once the
+// header wrapped. It is the shared menu now: a slide-up sheet on phones.
+test.describe('Invoice editor — on a phone', () => {
+  test.use({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true })
+
+  test('More actions opens as a sheet inside the screen', async ({ page }) => {
+    const client = await createInvoiceClient()
+    const sent = await createInvoice({ clientId: client.id })
+    try {
+      await page.goto(`/invoices/${sent.id}`)
+      await waitForEditor(page)
+      await page.getByTestId('invoice-menu').click()
+      const items = ['invoice-pdf', 'invoice-resend', 'invoice-duplicate', 'invoice-void']
+      for (const testId of items) {
+        const item = page.getByTestId(testId)
+        await expect(item).toBeVisible()
+        const box = await item.boundingBox()
+        expect(box.x).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width).toBeLessThanOrEqual(390)
+      }
+      await page.getByTestId('invoice-duplicate').click()
+      await expect(page).not.toHaveURL(new RegExp(`/invoices/${sent.id}$`), { timeout: 15000 })
+    } finally {
+      await cleanupInvoices({ clientIds: [client.id] })
+    }
+  })
+})

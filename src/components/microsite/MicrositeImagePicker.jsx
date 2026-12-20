@@ -2,8 +2,8 @@ import { useState, useEffect } from 'react'
 import { ChevronLeft, X } from 'lucide-react'
 import { getGalleries } from '../../utils/galleryApi.js'
 import { getImages } from '../../utils/imageApi.js'
-import { supabase } from '../../supabaseClient.js'
 import SearchSelect from '../ui/SearchSelect.jsx'
+import { useAuthToken } from '../../hooks/useAuthToken.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -17,7 +17,7 @@ export default function MicrositeImagePicker({ onSelect, onClose }) {
   const [selectedGallery, setSelectedGallery] = useState(null)
   const [images, setImages] = useState([])
   const [loadingImages, setLoadingImages] = useState(false)
-  const [token, setToken] = useState(null)
+  const token = useAuthToken() // kept current; it expires hourly
 
   useEffect(() => {
     getGalleries().then(setGalleries).catch(() => setGalleries([]))
@@ -27,9 +27,6 @@ export default function MicrositeImagePicker({ onSelect, onClose }) {
     // reasoning (serial loading + no browser cache with blob URLs was
     // the actual cause of the slow thumbnails, not a missing
     // resize/thumbnail endpoint -- there isn't one).
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setToken(session?.access_token || null)
-    })
   }, [])
 
   useEffect(() => {

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../supabaseClient.js'
 import { fetchPreviewObjectUrl } from '../utils/r2.js'
+import { usePreviewRetryKey } from './useAuthToken.js'
 
 // Preview object URLs for Pose Library images, fetched through the worker
 // with the photographer's login. Cached by the file's key, not the pose:
@@ -9,7 +10,10 @@ import { fetchPreviewObjectUrl } from '../utils/r2.js'
 // Failures are reported so the card can stop spinning.
 export function usePosePreviews(poses) {
   const [urls, setUrls] = useState({})     // r2_key -> object URL
-  const [failed, setFailed] = useState({}) // r2_key -> true
+  const [failed, setFailed] = useState({}) // r2_key -> retry round it failed in
+  // A failure is tried again in the next round: the tab is shown again,
+  // the connection comes back, or the login token is refreshed.
+  const retryKey = usePreviewRetryKey()
 
   useEffect(() => {
     if (!poses?.length) return
@@ -19,19 +23,22 @@ export function usePosePreviews(poses) {
       const token = session?.access_token
       await Promise.all(poses.map(async pose => {
         const key = pose.r2_key
-        if (urls[key] || failed[key]) return
+        if (urls[key] || failed[key] === retryKey) return
         try {
           const url = await fetchPreviewObjectUrl({ key, token, cacheBust: 'pose' })
-          if (!cancelled) setUrls(prev => ({ ...prev, [key]: url }))
+          if (!cancelled) {
+            setUrls(prev => ({ ...prev, [key]: url }))
+            setFailed(prev => { if (!(key in prev)) return prev; const next = { ...prev }; delete next[key]; return next })
+          }
         } catch {
-          if (!cancelled) setFailed(prev => ({ ...prev, [key]: true }))
+          if (!cancelled) setFailed(prev => ({ ...prev, [key]: retryKey }))
         }
       }))
     })()
     return () => { cancelled = true }
     // urls/failed are read only to skip work already done
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [poses])
+  }, [poses, retryKey])
 
   // Looked up by pose id, as the page and cards expect.
   const previewUrls = useMemo(() => {
@@ -41,7 +48,7 @@ export function usePosePreviews(poses) {
   }, [poses, urls])
   const previewFailed = useMemo(() => {
     const byId = {}
-    for (const p of poses || []) if (failed[p.r2_key]) byId[p.id] = true
+    for (const p of poses || []) if (p.r2_key in failed) byId[p.id] = true
     return byId
   }, [poses, failed])
 

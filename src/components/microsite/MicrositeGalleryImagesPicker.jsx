@@ -2,9 +2,9 @@ import { useState, useEffect } from 'react'
 import { ChevronLeft, X, Check } from 'lucide-react'
 import { getGalleries } from '../../utils/galleryApi.js'
 import { getImages } from '../../utils/imageApi.js'
-import { supabase } from '../../supabaseClient.js'
 import SearchSelect from '../ui/SearchSelect.jsx'
 import Button from '../ui/Button.jsx'
+import { useAuthToken } from '../../hooks/useAuthToken.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -20,7 +20,7 @@ export default function MicrositeGalleryImagesPicker({ initialKeys = [], onDone,
   const [selectedGallery, setSelectedGallery] = useState(null)
   const [images, setImages] = useState([])
   const [loadingImages, setLoadingImages] = useState(false)
-  const [token, setToken] = useState(null)
+  const token = useAuthToken() // kept current; it expires hourly
   const [selectedKeys, setSelectedKeys] = useState(new Set(initialKeys))
 
   useEffect(() => {
@@ -32,9 +32,6 @@ export default function MicrositeGalleryImagesPicker({ initialKeys = [], onDone,
     // the previous one to finish before starting) and bypassed the
     // browser's HTTP cache entirely; a plain <img> URL lets the browser
     // load every thumbnail in parallel with normal caching.
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setToken(session?.access_token || null)
-    })
   }, [])
 
   useEffect(() => {
