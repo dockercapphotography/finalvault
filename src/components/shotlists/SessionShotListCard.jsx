@@ -8,7 +8,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import {
   Plus, MoreVertical, GripVertical, ImageOff, Pencil, Trash2, StickyNote, FolderInput, MessageCircle, Heart,
-  ArrowUp, ArrowDown, Settings, ListPlus, Lock, LinkIcon, ExternalLink, Check, X, Clock, ListChecks, ChevronDown, Mail,
+  ArrowUp, ArrowDown, Settings, ListPlus, Lock, LinkIcon, ExternalLink, Check, X, Clock, ListChecks, ChevronDown, Mail, FileDown,
 } from 'lucide-react'
 import PortalMenu from '../ui/PortalMenu.jsx'
 import Modal from '../ui/Modal.jsx'
@@ -22,6 +22,8 @@ import ShotListPoseDetail from './ShotListPoseDetail.jsx'
 import SessionSection from '../sessions/SessionSection.jsx'
 import ShotListInbox from './ShotListInbox.jsx'
 import SendShotListModal from './SendShotListModal.jsx'
+import ShotListPdfModal from './ShotListPdfModal.jsx'
+import { fetchPreviewObjectUrl } from '../../utils/r2.js'
 import { useNewUi } from '../../hooks/useNewUi.js'
 import { useMediaQuery } from '../../hooks/useMediaQuery.js'
 import { usePosePreviews } from '../../hooks/usePosePreviews.js'
@@ -176,6 +178,7 @@ export default function SessionShotListCard({ session, onToast }) {
   const [picker, setPicker] = useState(null)          // { sectionId }
   const [showSettings, setShowSettings] = useState(false)
   const [showSend, setShowSend] = useState(false)
+  const [showPdf, setShowPdf] = useState(false)
   const [noteDraft, setNoteDraft] = useState(null)    // { item, value }
   const [sectionDialog, setSectionDialog] = useState(null) // { mode: 'new' } | { mode: 'rename', section }
   const [confirm, setConfirm] = useState(null)        // { kind: 'list' } | { kind: 'section', section }
@@ -303,6 +306,30 @@ export default function SessionShotListCard({ session, onToast }) {
     ]
   }, [list])
   const pending = useMemo(() => (list?.items || []).filter(i => i.source === 'client' && i.status === 'pending'), [list])
+
+  // The PDF (step 10): the card's groups in order, each pose with its
+  // name, note and who favorited it. imageUrl() uses the preview already on
+  // screen, or fetches it for poses the card hasn't loaded yet.
+  const pdfGroups = useMemo(() => groups
+    .filter(g => g.items.length)
+    .map(g => ({
+      title: g.clients ? 'From clients' : g.title,
+      items: g.items.map(item => ({
+        id: item.id,
+        name: poseName(item),
+        note: item.note || '',
+        addedBy: item.source === 'client' ? (item.uploader?.display_name || 'a client') : '',
+        favoritedBy: favoritesByItem[item.id] || [],
+        imageUrl: async () => {
+          const ready = previewUrls[previewId(item)]
+          if (ready) return ready
+          const key = item.pose?.r2_key || item.r2_key
+          if (!key) return null
+          const { data: { session: auth } } = await supabase.auth.getSession()
+          return fetchPreviewObjectUrl({ key, token: auth?.access_token, cacheBust: 'pose' })
+        },
+      })),
+    })), [groups, favoritesByItem, previewUrls])
 
   // Clients show as initials: an email typed on the list proves nothing
   // about who someone is (decided Dec 15, sql/138).
@@ -641,6 +668,10 @@ export default function SessionShotListCard({ session, onToast }) {
         />
       )}
 
+      {showPdf && (
+        <ShotListPdfModal session={session} groups={pdfGroups} onClose={() => setShowPdf(false)} onToast={onToast} />
+      )}
+
       {showSend && (
         <SendShotListModal list={list} session={session} onClose={() => setShowSend(false)}
           onSent={({ sent, failed }) => toast(failed?.length
@@ -755,7 +786,10 @@ export default function SessionShotListCard({ session, onToast }) {
         triggerLabel="Shot list actions"
         triggerClassName="flex items-center justify-center rounded-lg shrink-0"
         triggerStyle={menuTriggerStyle}
-        items={[{ label: 'Add section', icon: <ListPlus size={13} />, onClick: () => setSectionDialog({ mode: 'new' }) }]}
+        items={[
+          { label: 'Add section', icon: <ListPlus size={13} />, onClick: () => setSectionDialog({ mode: 'new' }) },
+          { label: 'Download PDF', icon: <FileDown size={13} />, onClick: () => setShowPdf(true) },
+        ]}
       />
     )
     // Phones: one row -- the Share menu (link status and code) fills it,
@@ -871,6 +905,7 @@ export default function SessionShotListCard({ session, onToast }) {
             items={[
               { label: 'Add section', icon: <ListPlus size={13} />, onClick: () => setSectionDialog({ mode: 'new' }) },
               { label: 'Email to clients', icon: <Mail size={13} />, onClick: () => setShowSend(true) },
+              { label: 'Download PDF', icon: <FileDown size={13} />, onClick: () => setShowPdf(true) },
               { label: 'Settings', icon: <Settings size={13} />, onClick: () => setShowSettings(true) },
               { type: 'divider' },
               { label: 'Delete shot list', icon: <Trash2 size={13} />, onClick: () => setConfirm({ kind: 'list' }), danger: true },

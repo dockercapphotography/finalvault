@@ -19,6 +19,7 @@
     "@sentry/react": "^10.55.0",
     "@tailwindcss/vite": "^4.1.18",
     "dotenv": "^17.4.2",
+    "jspdf": "^4.2.1",
     "jszip": "^3.10.1",
     "lucide-react": "^0.562.0",
     "qrcode": "^1.5.4",
