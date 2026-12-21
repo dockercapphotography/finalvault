@@ -1,5 +1,6 @@
 import { supabase } from '../supabaseClient.js'
 import { supabaseAnon } from '../supabaseClientAnon.js'
+import { deleteFiles, galleryFileKeys, folderTreeFileKeys } from './fileCleanup.js'
 
 // Sync/async threshold for ZIP downloads (spec section 7, question 1,
 // decided Aug 22, 2026 for hi-res; reused as-is for web-size per the
@@ -151,12 +152,15 @@ export async function updateGallery(id, updates) {
 }
 
 export async function deleteGallery(id) {
+  const keys = await galleryFileKeys([id])
+
   const { error } = await supabase
     .from('galleries')
     .delete()
     .eq('id', id)
 
   if (error) throw error
+  await deleteFiles(keys)
 }
 
 // Returns galleries not yet linked to the given client — used by the
@@ -350,10 +354,17 @@ export async function getFolderTreeCounts(id) {
 // Uses a server-side RPC for the recursive delete.
 // Returns { ok, error } — caller should reload folders/galleries from DB after success.
 export async function deleteFolderTree(id) {
-  const { data, error } = await supabase.rpc('delete_folder_tree', {
+  let keys
+  try {
+    keys = await folderTreeFileKeys(id)
+  } catch (err) {
+    return { ok: false, error: err.message }
+  }
+  const { error } = await supabase.rpc('delete_folder_tree', {
     root_folder_id: id,
   })
   if (error) return { ok: false, error: error.message }
+  await deleteFiles(keys)
   return { ok: true }
 }
 

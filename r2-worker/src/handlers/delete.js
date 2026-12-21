@@ -65,15 +65,11 @@ export async function handleDelete(request, env, corsHeaders) {
     }
 
     // Update storage usage
-    if (originalSize > 0 && key.includes('/poses/')) {
+    // One atomic update: several files are deleted at once, and reading the
+    // total then writing it back loses all but one of them.
+    if (originalSize > 0) {
       const dec = await rpc(env, 'increment_photographer_storage', { p_photographer_id: auth.userId, p_delta: -originalSize })
       if (!dec.ok) console.error('Failed to update storage usage after delete:', dec.error)
-    } else if (originalSize > 0) {
-      try {
-        await decrementStorageUsage(env, auth.userId, originalSize)
-      } catch (err) {
-        console.error('Failed to update storage usage after delete:', err)
-      }
     }
 
     return jsonResponse({ ok: true, originalKey, previewKey, reclaimedBytes: originalSize }, 200, corsHeaders)
@@ -81,31 +77,6 @@ export async function handleDelete(request, env, corsHeaders) {
     console.error('R2 delete error:', err)
     return jsonResponse({ ok: false, error: 'Delete failed: ' + err.message }, 500, corsHeaders)
   }
-}
-
-async function decrementStorageUsage(env, photographerId, fileSize) {
-  const url = `${env.SUPABASE_URL}/rest/v1/photographer_storage?photographer_id=eq.${photographerId}`
-  const resp = await fetch(url, {
-    headers: {
-      'apikey': env.SUPABASE_SERVICE_KEY,
-      'Authorization': `Bearer ${env.SUPABASE_SERVICE_KEY}`,
-    }
-  })
-  const rows = await resp.json()
-  if (!rows || rows.length === 0) return
-
-  const current = rows[0].bytes_used || 0
-  const updated = Math.max(0, current - fileSize)
-
-  await fetch(url, {
-    method: 'PATCH',
-    headers: {
-      'apikey': env.SUPABASE_SERVICE_KEY,
-      'Authorization': `Bearer ${env.SUPABASE_SERVICE_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ bytes_used: updated, updated_at: new Date().toISOString() })
-  })
 }
 
 function jsonResponse(body, status, corsHeaders) {

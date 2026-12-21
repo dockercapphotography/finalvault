@@ -7,7 +7,6 @@ import PlainField from '../components/ui/PlainField.jsx'
 import { getGallery, updateGallery, getTags, getGalleryTags, assignTag, unassignTag, createAndAssignTag, deleteGallery, getFolderAncestors, buildGalleryCrumbs, linkGalleriesToClient, unlinkGalleryFromClient } from '../utils/galleryApi.js'
 import { getClients } from '../utils/crmApi.js'
 import { getImages } from '../utils/imageApi.js'
-import { deleteFromR2 } from '../utils/r2.js'
 import { THEMES } from '../utils/themes.js'
 import { supabase } from '../supabaseClient.js'
 import Tabs from '../components/ui/Tabs.jsx'
@@ -173,13 +172,6 @@ export default function GallerySettings() {
   async function handleDeleteGallery() {
     setDeleting(true)
     try {
-      const { data: { session } } = await supabase.auth.getSession()
-      const token = session?.access_token
-      const images = await getImages(id)
-      await Promise.all(images.map(img => Promise.all([
-        img.original_r2_key ? deleteFromR2({ key: img.original_r2_key, token }) : Promise.resolve(),
-        img.preview_r2_key ? deleteFromR2({ key: img.preview_r2_key, token }) : Promise.resolve(),
-      ])))
       await deleteGallery(id)
       navigate('/')
     } catch {

@@ -10,6 +10,7 @@ import { getGallery, updateGallery, getFolderAncestors, buildGalleryCrumbs, queu
 import { getImages, deleteImage, saveImageOrder, updateImageName, replaceImageFiles, setImagesAllowDownloads } from '../utils/imageApi.js'
 import { getBookmarkedImageIds } from '../utils/bookmarkApi.js'
 import { deleteFromR2, uploadToR2, buildOriginalKey, buildPreviewKey, buildWebKey } from '../utils/r2.js'
+import { deleteFiles, photoFileKeys } from '../utils/fileCleanup.js'
 import { supabase } from '../supabaseClient.js'
 import { useImageUpload } from '../hooks/useImageUpload.js'
 import { usePreviewUrls } from '../hooks/usePreviewUrls.js'
@@ -277,18 +278,16 @@ export default function GalleryDetail() {
     try {
       // Delete all images in this set first
       const imagesToDelete = images.filter(i => i.set_id === setId)
-      const { data: { session } } = await supabase.auth.getSession()
-      const token = session?.access_token
-      const workerUrl = import.meta.env.VITE_R2_WORKER_URL
+      const fileKeys = []
       await Promise.all(imagesToDelete.map(async img => {
         try {
           await deleteImage(img.id)
-          if (img.original_r2_key) await fetch(`${workerUrl}/delete/${encodeURIComponent(img.original_r2_key)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })
-          if (img.preview_r2_key) await fetch(`${workerUrl}/delete/${encodeURIComponent(img.preview_r2_key)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })
+          fileKeys.push(...photoFileKeys(img))
         } catch (err) {
           console.warn('Failed to delete image', img.id, err)
         }
       }))
+      await deleteFiles(fileKeys)
       // Remove images from state
       setImages(prev => prev.filter(i => i.set_id !== setId))
       // Delete the set
@@ -696,39 +695,35 @@ export default function GalleryDetail() {
 
   async function handleDeleteSelected() {
     const toDelete = [...selectedIds]
-    const { data: { session } } = await supabase.auth.getSession()
+    const deleted = new Set()
+    const fileKeys = []
     let errors = 0
     await Promise.all(toDelete.map(async (imageId) => {
       const image = images.find(i => i.id === imageId)
       if (!image) return
       try {
-        await Promise.all([
-          deleteFromR2({ key: image.original_r2_key, token: session.access_token }),
-          image.preview_r2_key ? deleteFromR2({ key: image.preview_r2_key, token: session.access_token }) : Promise.resolve()
-        ])
         await deleteImage(imageId)
+        deleted.add(imageId)
+        fileKeys.push(...photoFileKeys(image))
       } catch { errors++ }
     }))
-    setImages(prev => prev.filter(i => !selectedIds.has(i.id)))
+    setImages(prev => prev.filter(i => !deleted.has(i.id)))
     setSelectedIds(new Set())
     setToast({
       message: errors > 0 ? `Deleted with ${errors} error(s)` : `${toDelete.length} images deleted`,
       type: errors > 0 ? 'error' : 'success'
     })
+    await deleteFiles(fileKeys)
   }
 
   async function handleDeleteImage(imageId) {
     const image = images.find(i => i.id === imageId)
     if (!image) return
     try {
-      const { data: { session } } = await supabase.auth.getSession()
-      await Promise.all([
-        deleteFromR2({ key: image.original_r2_key, token: session.access_token }),
-        image.preview_r2_key ? deleteFromR2({ key: image.preview_r2_key, token: session.access_token }) : Promise.resolve()
-      ])
       await deleteImage(imageId)
       setImages(prev => prev.filter(i => i.id !== imageId))
       setToast({ message: 'Image deleted', type: 'success' })
+      await deleteFiles(photoFileKeys(image))
     } catch (err) {
       setToast({ message: err.message, type: 'error' })
     }
