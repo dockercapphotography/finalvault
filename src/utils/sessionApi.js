@@ -1,6 +1,7 @@
 import { supabase } from '../supabaseClient.js'
 import { getSessionPaymentStatuses } from './invoiceApi.js'
 import { formatPlainTimeRange } from './formatters.js'
+import { clientUploadKeys, deleteShotListFiles } from './shotListApi.js'
 
 const SESSION_TYPES = [
   'Boudoir', 'Convention', 'Corporate', 'Event', 'Family', 'Graduation',
@@ -166,12 +167,16 @@ export async function updateSessionStatus(id, newStatus) {
   return data
 }
 
+// A session's shot list goes with it (rows cascade); the photos clients
+// uploaded to it are files, so they are deleted from storage afterwards.
 export async function deleteSession(id) {
+  const keys = await clientUploadKeys({ sessionId: id }).catch(() => [])
   const { error } = await supabase
     .from('sessions')
     .delete()
     .eq('id', id)
   if (error) throw error
+  await deleteShotListFiles(keys)
 }
 
 // ── Submissions ───────────────────────────────────────────────────────────────

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Check, Lock, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Ban, Check, Copy, FileDown, Lock, Mail, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
+import PortalMenu from '../components/ui/PortalMenu.jsx'
 import PageBreadcrumb from '../components/ui/PageBreadcrumb.jsx'
 import ClientPicker from '../components/ui/ClientPicker.jsx'
 import Button from '../components/ui/Button.jsx'
@@ -113,7 +114,6 @@ export default function InvoiceEditor() {
   const [confirm, setConfirm] = useState(null)       // 'send' | 'resend' | 'remind' | 'void' | 'delete'
   const [paymentModal, setPaymentModal] = useState(null)  // { payment? }
   const [confirmDeletePaymentId, setConfirmDeletePaymentId] = useState(null)
-  const [menuOpen, setMenuOpen] = useState(false)
   const [errors, setErrors] = useState([])
   const [emailLog, setEmailLog] = useState([])
   const [logVersion, setLogVersion] = useState(0)
@@ -443,11 +443,11 @@ export default function InvoiceEditor() {
   const saveLabel = saving ? 'Saving…' : isNew || status === 'draft' ? 'Save draft' : 'Save'
 
   const menuItems = [
-    invoice && { label: dirty ? 'Download PDF (last saved)' : 'Download PDF', onClick: handleDownloadPdf, testId: 'invoice-pdf' },
-    invoice && status === 'sent' && { label: 'Email invoice again', onClick: () => setConfirm('resend'), testId: 'invoice-resend' },
-    invoice && { label: 'Duplicate as new draft', onClick: handleDuplicate, testId: 'invoice-duplicate' },
-    invoice && status === 'draft' && payments.length === 0 && { label: 'Delete draft…', danger: true, onClick: () => setConfirm('delete'), testId: 'invoice-delete' },
-    invoice && !isVoid && (status !== 'draft' || payments.length > 0) && { label: 'Void invoice…', danger: true, onClick: () => setConfirm('void'), testId: 'invoice-void' },
+    invoice && { label: dirty ? 'Download PDF (last saved)' : 'Download PDF', icon: <FileDown size={14} />, onClick: handleDownloadPdf, testId: 'invoice-pdf' },
+    invoice && status === 'sent' && { label: 'Email invoice again', icon: <Mail size={14} />, onClick: () => setConfirm('resend'), testId: 'invoice-resend' },
+    invoice && { label: 'Duplicate as new draft', icon: <Copy size={14} />, onClick: handleDuplicate, testId: 'invoice-duplicate' },
+    invoice && status === 'draft' && payments.length === 0 && { label: 'Delete draft…', icon: <Trash2 size={14} />, danger: true, onClick: () => setConfirm('delete'), testId: 'invoice-delete' },
+    invoice && !isVoid && (status !== 'draft' || payments.length > 0) && { label: 'Void invoice…', icon: <Ban size={14} />, danger: true, onClick: () => setConfirm('void'), testId: 'invoice-void' },
   ].filter(Boolean)
 
   const actionButtons = (
@@ -493,26 +493,18 @@ export default function InvoiceEditor() {
         <div className="flex flex-wrap items-center gap-2" style={{ position: 'relative' }}>
           {!narrow && actionButtons}
           {menuItems.length > 0 && (
-            <>
-              <button type="button" aria-label="More actions" aria-expanded={menuOpen} onClick={() => setMenuOpen(o => !o)} data-testid="invoice-menu"
-                className="p-2 rounded-lg" style={{ background: menuOpen ? 'var(--border)' : 'var(--surface-raised)', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', display: 'inline-flex' }}>
-                <MoreHorizontal size={18} />
-              </button>
-              {menuOpen && (
-                <>
-                  <div style={{ position: 'fixed', inset: 0, zIndex: 30 }} onClick={() => setMenuOpen(false)} />
-                  <div role="menu" style={{ position: 'absolute', right: 0, top: 'calc(100% + 6px)', zIndex: 31, width: 220, padding: 6, borderRadius: 12, border: '1px solid var(--border)', background: 'var(--surface)', boxShadow: '0 10px 30px rgba(0,0,0,0.12)' }}>
-                    {menuItems.map(item => (
-                      <button key={item.testId} type="button" role="menuitem" onClick={() => { setMenuOpen(false); item.onClick() }} data-testid={item.testId}
-                        className="w-full text-left text-sm rounded-lg" style={{ padding: '9px 10px', border: 'none', background: 'none', cursor: 'pointer', color: item.danger ? 'var(--danger)' : 'var(--text)' }}
-                        onMouseEnter={e => { e.currentTarget.style.background = 'var(--surface-raised)' }} onMouseLeave={e => { e.currentTarget.style.background = 'none' }}>
-                        {item.label}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-            </>
+            // The shared menu: stays inside the window on desktop and opens
+            // as a slide-up sheet on phones (the old one could hang off the
+            // left edge once the header wrapped on a phone).
+            <PortalMenu
+              trigger={<MoreHorizontal size={18} />}
+              triggerLabel="More actions"
+              triggerTestId="invoice-menu"
+              triggerClassName="p-2 rounded-lg"
+              triggerStyle={{ background: 'var(--surface-raised)', cursor: 'pointer', color: 'var(--text-secondary)', display: 'inline-flex' }}
+              mobileList
+              items={menuItems}
+            />
           )}
         </div>
       </header>

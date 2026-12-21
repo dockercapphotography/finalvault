@@ -3,16 +3,17 @@ import BottomSheet from '../components/layout/BottomSheet.jsx'
 import { useScrollLock } from '../hooks/useScrollLock.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
-import {ArrowLeft, BarChart2, Check, ChevronLeft, ChevronRight, Copy, Droplets, ExternalLink, ImageIcon, LayoutGrid, Link as LinkIcon, Mail, MoreVertical, Pencil, Plus, QrCode, Settings, SlidersHorizontal, Trash2, Upload, X} from 'lucide-react'
+import {ArrowLeft, BarChart2, Check, ChevronLeft, ChevronRight, Copy, Download, Droplets, ExternalLink, ImageIcon, LayoutGrid, Link as LinkIcon, Lock, Mail, MoreVertical, Pencil, Plus, QrCode, Settings, SlidersHorizontal, Trash2, Upload, X} from 'lucide-react'
 import PortalMenu from '../components/ui/PortalMenu.jsx'
 import RenameModal from '../components/ui/RenameModal.jsx'
 import { getGallery, updateGallery, getFolderAncestors, buildGalleryCrumbs, queueZipAsPhotographer, shouldQueueZip } from '../utils/galleryApi.js'
-import { getImages, deleteImage, saveImageOrder, updateImageWatermark, updateImageName, updateImageKeys } from '../utils/imageApi.js'
+import { getImages, deleteImage, saveImageOrder, updateImageName, updateImageKeys, setImagesAllowDownloads } from '../utils/imageApi.js'
 import { getBookmarkedImageIds } from '../utils/bookmarkApi.js'
 import { deleteFromR2, uploadToR2, buildOriginalKey, buildPreviewKey } from '../utils/r2.js'
 import { supabase } from '../supabaseClient.js'
 import { useImageUpload } from '../hooks/useImageUpload.js'
-import { usePreviewUrls, updatePreviewCache } from '../hooks/usePreviewUrls.js'
+import { usePreviewUrls } from '../hooks/usePreviewUrls.js'
+import { rewatermarkImages, NO_WATERMARK } from '../utils/rewatermark.js'
 import { usePageDrop } from '../hooks/usePageDrop.js'
 import ImageUploader from '../components/images/ImageUploader.jsx'
 import ImageGrid from '../components/images/ImageGrid.jsx'
@@ -102,6 +103,9 @@ export default function GalleryDetail() {
   useScrollLock(anyModalOpen)
 
   const activeSetImages = activeSetId ? images.filter(i => i.set_id === activeSetId) : images
+  // A view-only set: its photos can't be switched on one by one (a photo
+  // downloads only if its set allows it too), so those switches are hidden.
+  const activeSetDownloadsOff = sets.find(s => s.id === activeSetId)?.allow_downloads === false
   const hasImages = images.length > 0
   const hasSetImages = activeSetImages.length > 0
   const { previewUrls, setPreviewUrls } = usePreviewUrls(images)
@@ -143,6 +147,11 @@ export default function GalleryDetail() {
 
       // Use gallery-specific watermark if set, otherwise fall back to active watermark
       let wm = null
+      if (gallery.no_watermark) {
+        // v1.7.0 (146): this gallery's photos go up without a watermark.
+        setActiveWatermark(null)
+        return
+      }
       if (gallery.watermark_id) {
         const { data } = await supabase
           .from('watermarks')
@@ -187,6 +196,31 @@ export default function GalleryDetail() {
       setError(err.message)
     } finally {
       setLoading(false)
+    }
+  }
+
+  // v1.7.0 (145): downloads on/off for a set, or for some photos. Clients
+  // can still view and favorite them; the image server refuses downloads.
+  async function handleSetDownloads(set, allow) {
+    try {
+      const updated = await updateSet(set.id, { allow_downloads: allow })
+      setSets(prev => prev.map(s => s.id === set.id ? { ...s, ...updated } : s))
+      setToast({ message: allow ? `Downloads on for "${set.name}"` : `Downloads off for "${set.name}"`, type: 'success' })
+    } catch {
+      setToast({ message: 'Failed to update downloads', type: 'error' })
+    }
+  }
+
+  async function handleImagesDownloads(imageIds, allow) {
+    if (!imageIds.length) return
+    try {
+      await setImagesAllowDownloads(imageIds, allow)
+      const ids = new Set(imageIds)
+      setImages(prev => prev.map(i => ids.has(i.id) ? { ...i, allow_downloads: allow } : i))
+      const n = imageIds.length
+      setToast({ message: `Downloads ${allow ? 'on' : 'off'} for ${n} photo${n !== 1 ? 's' : ''}`, type: 'success' })
+    } catch {
+      setToast({ message: 'Failed to update downloads', type: 'error' })
     }
   }
 
@@ -502,108 +536,42 @@ export default function GalleryDetail() {
 
   function handleOpenWatermark(image = null) {
     setWatermarkTarget(image)
-    setSelectedWatermarkId(watermarks[0]?.id || null)
+    setSelectedWatermarkId(watermarks[0]?.id || NO_WATERMARK)
     setShowWatermark(true)
   }
 
+  // NO_WATERMARK in the dialog's list: take the watermark off.
   async function handleWatermark() {
-    const wm = watermarks.find(w => w.id === selectedWatermarkId)
-    if (!wm) return
+    const none = selectedWatermarkId === NO_WATERMARK
+    const wm = none ? null : watermarks.find(w => w.id === selectedWatermarkId)
+    if (!none && !wm) return
+    const targets = watermarkTarget === 'bulk'
+      ? images.filter(i => selectedIds.has(i.id))
+      : watermarkTarget
+      ? [watermarkTarget]
+      : images.filter(i => i.set_id === activeSetId)
     setWatermarking(true)
+    setWatermarkProgress({ current: 0, total: targets.length })
     try {
-      const { data: { session } } = await supabase.auth.getSession()
-      const workerUrl = import.meta.env.VITE_R2_WORKER_URL
-      const token = session.access_token
-      // Fetch watermark as blob since Image() can't send auth headers
-      const wmResp = await fetch(`${workerUrl}/watermark/${encodeURIComponent(wm.r2_key)}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      })
-      if (!wmResp.ok) { setToast({ message: 'Failed to load watermark', type: 'error' }); setWatermarking(false); return }
-      const wmBlobUrl = URL.createObjectURL(await wmResp.blob())
-      const wmObj = { url: wmBlobUrl, opacity: wm.opacity, position: wm.position, scale: wm.scale ?? 0.15 }
-
-      const targets = watermarkTarget === 'bulk'
-        ? images.filter(i => selectedIds.has(i.id))
-        : watermarkTarget
-        ? [watermarkTarget]
-        : images.filter(i => i.set_id === activeSetId)
-      setWatermarkProgress({ current: 0, total: targets.length })
-
-      for (const img of targets) {
-        // Fetch original
-        const origResp = await fetch(`${workerUrl}/original/${encodeURIComponent(img.original_r2_key)}`, {
-          headers: { Authorization: `Bearer ${token}`, 'X-Hires': 'true' }
-        })
-        if (!origResp.ok) continue
-        const origBlob = await origResp.blob()
-        const origUrl = URL.createObjectURL(origBlob)
-
-        // Apply watermark via canvas
-        const canvas = document.createElement('canvas')
-        const ctx = canvas.getContext('2d')
-        const original = await new Promise(res => { const i = new Image(); i.onload = () => res(i); i.src = origUrl })
-        const longEdge = Math.max(original.width, original.height)
-        const scale = longEdge > 1600 ? 1600 / longEdge : 1
-        canvas.width = Math.round(original.width * scale)
-        canvas.height = Math.round(original.height * scale)
-        ctx.drawImage(original, 0, 0, canvas.width, canvas.height)
-
-        // Load watermark
-        const wmImg = await new Promise((res, rej) => {
-          const i = new Image(); i.crossOrigin = 'anonymous'
-          i.onload = () => res(i)
-          i.onerror = (err) => rej(err)
-          i.src = wmObj.url
-        })
-        const wmScale = wmObj.scale || 0.15
-        const wmW = canvas.width * wmScale
-        const wmH = (wmImg.height / wmImg.width) * wmW
-        const positions = {
-          'center':       [(canvas.width - wmW) / 2, (canvas.height - wmH) / 2],
-          'top-left':     [canvas.width * 0.02, canvas.height * 0.02],
-          'top-right':    [canvas.width * 0.98 - wmW, canvas.height * 0.02],
-          'bottom-left':  [canvas.width * 0.02, canvas.height * 0.98 - wmH],
-          'bottom-right': [canvas.width * 0.98 - wmW, canvas.height * 0.98 - wmH],
-        }
-        const [wx, wy] = positions[wmObj.position] || positions['bottom-right']
-        ctx.globalAlpha = wmObj.opacity > 1 ? wmObj.opacity / 100 : wmObj.opacity
-        ctx.drawImage(wmImg, wx, wy, wmW, wmH)
-        ctx.globalAlpha = 1
-        URL.revokeObjectURL(origUrl)
-
-        // Upload new preview
-        const previewBlob = await new Promise(res => canvas.toBlob(res, 'image/webp', 0.80))
-        const formData = new FormData()
-        formData.append('file', previewBlob, 'preview.webp')
-        formData.append('key', img.preview_r2_key)
-        const uploadResp = await fetch(`${workerUrl}/upload`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-          body: formData,
-        })
-
-        if (uploadResp.status === 200) {
-          // Save the watermark_id that was just applied to this image
-          await updateImageWatermark(img.id, wm.id)
-
-          // Update local images state so future downloads use the new watermark_id
-          setImages(prev => prev.map(i => i.id === img.id ? { ...i, watermark_id: wm.id, updated_at: new Date().toISOString() } : i))
-
-          // Directly inject the new preview from the canvas blob — no need to re-fetch
+      const { updated, failed } = await rewatermarkImages({
+        images: targets,
+        watermark: wm,
+        onProgress: (current, total) => setWatermarkProgress({ current, total }),
+        onImageDone: (img, { watermarkId, updatedAt, previewBlob }) => {
+          setImages(prev => prev.map(i => i.id === img.id ? { ...i, watermark_id: watermarkId, updated_at: updatedAt } : i))
           setCacheBusts(prev => ({ ...prev, [img.id]: Date.now() }))
-          setWatermarkProgress(prev => ({ ...prev, current: prev.current + 1 }))
           const newBlobUrl = URL.createObjectURL(previewBlob)
-          updatePreviewCache(img.preview_r2_key, newBlobUrl)
           setPreviewUrls(prev => {
             if (prev[img.id]?.startsWith('blob:')) URL.revokeObjectURL(prev[img.id])
             return { ...prev, [img.id]: newBlobUrl }
           })
-        }
-      }
-
-      URL.revokeObjectURL(wmBlobUrl)
+        },
+      })
       setShowWatermark(false)
-      setToast({ message: `Watermark applied to ${targets.length} image${targets.length !== 1 ? 's' : ''}`, type: 'success' })
+      const what = none ? 'Watermark removed from' : 'Watermark applied to'
+      setToast(failed
+        ? { message: `${what} ${updated} of ${targets.length} images; ${failed} failed`, type: 'error' }
+        : { message: `${what} ${updated} image${updated !== 1 ? 's' : ''}`, type: 'success' })
     } catch (err) {
       setToast({ message: 'Watermark failed: ' + err.message, type: 'error' })
     } finally {
@@ -905,6 +873,12 @@ export default function GalleryDetail() {
                         }}>
                         {set.name}
                         <span className="text-xs opacity-70">({images.filter(i => i.set_id === set.id).length})</span>
+                        {set.allow_downloads === false && (
+                          <span title="Downloads off: clients can view these photos but not download them" aria-label="Downloads off"
+                            data-testid="set-downloads-off" style={{ display: 'inline-flex' }}>
+                            <Lock size={11} />
+                          </span>
+                        )}
                       </button>
 
                       {/* ••• set menu button */}
@@ -926,6 +900,9 @@ export default function GalleryDetail() {
                             ...(activeSetImages.length > 0 ? [
                               { label: 'Watermark set', icon: <Droplets size={13} />, onClick: () => handleOpenWatermark(null) },
                             ] : []),
+                            set.allow_downloads === false
+                              ? { label: 'Allow downloads', icon: <Download size={13} />, testId: 'set-downloads-on', onClick: () => handleSetDownloads(set, true) }
+                              : { label: 'Turn off downloads', icon: <Lock size={13} />, testId: 'set-downloads-off-item', onClick: () => handleSetDownloads(set, false) },
                             ...(sets.length > 1 ? [
                               { type: 'divider' },
                               {
@@ -1076,6 +1053,8 @@ export default function GalleryDetail() {
               sets={sets}
               onMoveToSet={handleMoveImage}
               onReWatermark={handleOpenWatermark}
+              onToggleDownloads={activeSetDownloadsOff ? undefined : (img, allow) => handleImagesDownloads([img.id], allow)}
+              setDownloadsOff={activeSetDownloadsOff}
               onDownload={handleDownloadImage}
               onReorder={handleImageReorder}
               viewSize={viewSize}
@@ -1108,6 +1087,13 @@ export default function GalleryDetail() {
           sets={sets.filter(s => s.id !== activeSetId)}
           onMoveToSet={handleMoveSelected}
           onWatermarkSelected={() => { setWatermarkTarget('bulk'); handleOpenWatermark('bulk') }}
+          extraActions={activeSetDownloadsOff ? [] : [{
+            key: 'downloads', label: 'Downloads', icon: Lock,
+            menu: [
+              { key: 'downloads-off', label: 'Turn off downloads', onClick: () => { const ids = [...selectedIds]; setSelectedIds(new Set()); handleImagesDownloads(ids, false) } },
+              { key: 'downloads-on', label: 'Allow downloads', onClick: () => { const ids = [...selectedIds]; setSelectedIds(new Set()); handleImagesDownloads(ids, true) } },
+            ],
+          }]}
           onDownloadSelected={async (hires) => {
             const selected = images.filter(i => selectedIds.has(i.id))
             setSelectedIds(new Set())
@@ -1196,6 +1182,7 @@ export default function GalleryDetail() {
               <select
                 value={selectedWatermarkId || ''}
                 onChange={e => setSelectedWatermarkId(e.target.value)}
+                aria-label="Select watermark" data-testid="watermark-select"
                 style={{
                   width: '100%', background: 'var(--surface)', border: '1px solid var(--border)',
                   color: 'var(--text)', borderRadius: '8px', padding: '9px 12px', fontSize: '14px',
@@ -1204,6 +1191,7 @@ export default function GalleryDetail() {
                 {watermarks.map(wm => (
                   <option key={wm.id} value={wm.id}>{wm.label}</option>
                 ))}
+                <option value={NO_WATERMARK}>No watermark</option>
               </select>
             </div>
             {watermarking ? (
@@ -1225,7 +1213,7 @@ export default function GalleryDetail() {
                 <button onClick={handleWatermark} disabled={!selectedWatermarkId}
                   className="flex-1 py-2.5 rounded-xl text-sm font-medium"
                   style={{ background: '#6366f1', color: '#fff', cursor: 'pointer' }}>
-                  Apply Watermark
+                  {selectedWatermarkId === NO_WATERMARK ? 'Remove Watermark' : 'Apply Watermark'}
                 </button>
                 <button onClick={() => setShowWatermark(false)}
                   className="px-4 py-2.5 rounded-xl text-sm"

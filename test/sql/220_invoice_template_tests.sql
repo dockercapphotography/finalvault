@@ -15,7 +15,7 @@ begin
   if p_got is distinct from p_want then raise exception 'FAIL %: got %, want %', p_label, p_got, p_want; end if;
   return 'ok  ' || p_label;
 end $$;
-grant execute on function t_fail(text, text), t_eq(text, anyelement, anyelement) to authenticated;
+grant execute on function t_fail(text, text), t_eq(text, anyelement, anyelement) to authenticated, anon;
 
 insert into photographers (id) values ('99999999-0000-0000-0000-000000000001'), ('88888888-0000-0000-0000-000000000001');
 update invoice_catalog_items set default_unit_price = 350 where name = 'Session Fee';

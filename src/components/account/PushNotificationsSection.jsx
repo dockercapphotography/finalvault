@@ -16,6 +16,7 @@ const EVENT_TYPES = [
   { key: 'contract_signed', label: 'Contract signed', desc: 'Get notified when a client signs a contract' },
   { key: 'questionnaire_response', label: 'Questionnaire response', desc: 'Get notified when a client submits a questionnaire' },
   { key: 'testimonial', label: 'New review', desc: 'Get notified when a client sends a review' },
+  { key: 'shot_list', label: 'Shot list activity', desc: 'Get notified when clients favorite poses, comment or add photos on a shot list (batched)' },
   { key: 'favorite', label: 'Client favorites', desc: 'Get notified when a client favorites images (batched)' },
   { key: 'comment', label: 'Client comments', desc: 'Get notified when a client leaves a comment' },
   { key: 'download', label: 'Client downloads', desc: 'Get notified when a client downloads images (batched)' },
@@ -197,11 +198,11 @@ export default function PushNotificationsSection({ photographerId, onSaveState }
             </div>
           ))}
 
-          {enabledOnThisDevice && preferences && (preferences.favorite || preferences.download) && (
+          {enabledOnThisDevice && preferences && (preferences.favorite || preferences.download || preferences.shot_list) && (
             <div className="flex items-center justify-between px-5 py-4"
               style={{ borderTop: '1px solid var(--border)', borderBottom: 'none', background: 'var(--surface)' }}>
               <div>
-                <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>Batch favorites & downloads</p>
+                <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>Batch favorites, downloads & shot lists</p>
                 <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>Wait this long after their last click before sending one combined notification</p>
               </div>
               <div className="flex items-center gap-2">

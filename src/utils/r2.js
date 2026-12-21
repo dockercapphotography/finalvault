@@ -76,20 +76,26 @@ export async function fetchPreviewObjectUrl({ key, shareToken, token, cacheBust 
     return previewFetchInFlight.get(cacheKey)
   }
 
+  // The in-flight entry is cleared on failure too: before, a failed fetch
+  // (asleep, offline, expired login) stayed in the map and every later
+  // request for that picture got the same failure until a page reload.
   const fetchPromise = (async () => {
-    const headers = {}
-    if (token) headers['Authorization'] = `Bearer ${token}`
-    if (shareToken) headers['X-Share-Token'] = shareToken
+    try {
+      const headers = {}
+      if (token) headers['Authorization'] = `Bearer ${token}`
+      if (shareToken) headers['X-Share-Token'] = shareToken
 
-    const bust = cacheBust ? `?t=${encodeURIComponent(cacheBust)}` : ''
-    const resp = await fetch(`${WORKER_URL}/preview/${encodeURIComponent(key)}${bust}`, { headers })
-    if (!resp.ok) throw new Error('Failed to fetch preview')
+      const bust = cacheBust ? `?t=${encodeURIComponent(cacheBust)}` : ''
+      const resp = await fetch(`${WORKER_URL}/preview/${encodeURIComponent(key)}${bust}`, { headers })
+      if (!resp.ok) throw new Error('Failed to fetch preview')
 
-    const blob = await resp.blob()
-    const objectUrl = URL.createObjectURL(blob)
-    previewBlobCache.set(cacheKey, objectUrl)
-    previewFetchInFlight.delete(cacheKey)
-    return objectUrl
+      const blob = await resp.blob()
+      const objectUrl = URL.createObjectURL(blob)
+      previewBlobCache.set(cacheKey, objectUrl)
+      return objectUrl
+    } finally {
+      previewFetchInFlight.delete(cacheKey)
+    }
   })()
 
   previewFetchInFlight.set(cacheKey, fetchPromise)

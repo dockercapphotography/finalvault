@@ -10,7 +10,7 @@ export async function getSets(galleryId) {
   return data
 }
 
-export async function createSet(galleryId, name, description = '') {
+export async function createSet(galleryId, name, description = '', allowDownloads = true) {
   const { data: existing } = await supabase
     .from('gallery_sets')
     .select('sort_order')
@@ -20,7 +20,7 @@ export async function createSet(galleryId, name, description = '') {
   const nextOrder = existing?.length ? (existing[0].sort_order + 1) : 0
   const { data, error } = await supabase
     .from('gallery_sets')
-    .insert({ gallery_id: galleryId, name: name.trim(), description: description.trim(), sort_order: nextOrder })
+    .insert({ gallery_id: galleryId, name: name.trim(), description: description.trim(), sort_order: nextOrder, allow_downloads: allowDownloads })
     .select()
     .single()
   if (error) throw error

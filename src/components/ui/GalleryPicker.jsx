@@ -1,12 +1,15 @@
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Search, Image, X, ChevronDown } from 'lucide-react'
+import { useMediaQuery } from '../../hooks/useMediaQuery.js'
+import BottomSheet from '../layout/BottomSheet.jsx'
 
 /**
  * GalleryPicker — searchable combobox for selecting a gallery.
  * Modeled after ClientPicker.
  */
 export default function GalleryPicker({ galleries = [], value = null, onChange, placeholder = 'Select a gallery...', allowNone = true, noneLabel = 'No specific gallery', noneSubLabel = 'Gallery variables will be left blank' }) {
+  const isPhone = useMediaQuery('(max-width: 767px)')
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [dropdownStyle, setDropdownStyle] = useState({})
@@ -58,7 +61,7 @@ export default function GalleryPicker({ galleries = [], value = null, onChange, 
   useEffect(() => {
     if (open) {
       setQuery('')
-      setTimeout(() => inputRef.current?.focus(), 10)
+      if (window.matchMedia('(min-width: 768px)').matches) setTimeout(() => inputRef.current?.focus(), 10)
     }
   }, [open])
 
@@ -92,18 +95,8 @@ export default function GalleryPicker({ galleries = [], value = null, onChange, 
     onChange(null)
   }
 
-  const dropdown = open && createPortal(
-    <div
-      ref={dropdownRef}
-      style={{
-        ...dropdownStyle,
-        background: 'var(--surface)',
-        border: '1px solid var(--border)',
-        borderRadius: 10,
-        boxShadow: '0 8px 32px rgba(0,0,0,0.18)',
-        overflow: 'hidden',
-      }}
-    >
+  const dropdownBody = (
+    <>
       <div style={{ padding: '8px 8px 4px', borderBottom: '1px solid var(--border)' }}>
         <div style={{ position: 'relative' }}>
           <Search size={13} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
@@ -130,7 +123,7 @@ export default function GalleryPicker({ galleries = [], value = null, onChange, 
         </div>
       </div>
 
-      <div style={{ maxHeight: 240, overflowY: 'auto' }}>
+      <div style={{ maxHeight: isPhone ? '55vh' : 240, overflowY: 'auto' }}>
         {allowNone && (
           <button
             type="button"
@@ -199,9 +192,32 @@ export default function GalleryPicker({ galleries = [], value = null, onChange, 
           )
         })}
       </div>
+    </>
+  )
+
+  // Phones: a slide-up sheet, like every other menu on a phone -- a
+  // dropdown under the field could run off a narrow screen. It sits
+  // above dialogs (New Session, Send contract) that hold these pickers.
+  const dropdown = open && (isPhone ? (
+    <BottomSheet open onClose={() => setOpen(false)} zIndex={90}>
+      <div ref={dropdownRef} style={{ padding: '0 4px 8px' }}>{dropdownBody}</div>
+    </BottomSheet>
+  ) : createPortal(
+    <div
+      ref={dropdownRef}
+      style={{
+        ...dropdownStyle,
+        background: 'var(--surface)',
+        border: '1px solid var(--border)',
+        borderRadius: 10,
+        boxShadow: '0 8px 32px rgba(0,0,0,0.18)',
+        overflow: 'hidden',
+      }}
+    >
+      {dropdownBody}
     </div>,
     document.body
-  )
+  ))
 
   return (
     <div style={{ position: 'relative', width: '100%' }}>

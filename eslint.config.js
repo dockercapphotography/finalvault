@@ -4,7 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 
 export default [
-  { ignores: ['dist', 'r2-worker'] },
+  { ignores: ['dist', 'dist-e2e', 'dev-dist', 'r2-worker'] },
   {
     files: ['**/*.{js,jsx}'],
     languageOptions: {

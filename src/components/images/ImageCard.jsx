@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react'
-import { Trash2, MoreVertical, Download, FolderInput, Droplets, Maximize2, ImageIcon, Pencil, RefreshCw, Bookmark } from 'lucide-react'
+import { Trash2, MoreVertical, Download, FolderInput, Droplets, Maximize2, ImageIcon, Pencil, RefreshCw, Bookmark, Lock } from 'lucide-react'
 import PortalMenu from '../ui/PortalMenu.jsx'
 import RenameModal from '../ui/RenameModal.jsx'
 import { bookmarkImage, unbookmarkImage } from '../../utils/bookmarkApi.js'
@@ -7,6 +7,7 @@ import { bookmarkImage, unbookmarkImage } from '../../utils/bookmarkApi.js'
 export default function ImageCard({
   image, previewUrl, onDelete, isCover, selected, onSelect,
   sets, onMoveToSet, onReWatermark, onDownload,
+  onToggleDownloads, setDownloadsOff = false,
   onSetAsCover, onRename, onReplace, onOpen,
   isBookmarked: initialBookmarked = false,
   simplified = false,
@@ -130,8 +131,14 @@ export default function ImageCard({
     ...(onReWatermark ? [{
       label: 'Watermark',
       icon: <Droplets size={13} />,
+      testId: 'image-menu-watermark',
       onClick: () => onReWatermark(image),
     }] : []),
+    // v1.7.0: this photo's own downloads switch. Not offered in a view-only
+    // set (GalleryDetail passes no onToggleDownloads there): the set wins.
+    ...(onToggleDownloads ? [image.allow_downloads === false
+      ? { label: 'Allow downloads', icon: <Download size={13} />, testId: 'image-downloads-on', onClick: () => onToggleDownloads(image, true) }
+      : { label: 'Turn off downloads', icon: <Lock size={13} />, testId: 'image-downloads-off', onClick: () => onToggleDownloads(image, false) }] : []),
     {
       label: bookmarked ? 'Remove Bookmark' : 'Bookmark',
       icon: <Bookmark size={13} fill={bookmarked ? 'currentColor' : 'none'} />,
@@ -198,6 +205,16 @@ export default function ImageCard({
         <div className="absolute top-2 left-2 px-1.5 py-0.5 rounded text-xs font-medium"
           style={{ background: '#f59e0b', color: '#fff', zIndex: 10 }}>
           Cover
+        </div>
+      )}
+
+      {/* Downloads off: by this photo's own switch, or its set's */}
+      {!simplified && (image.allow_downloads === false || setDownloadsOff) && (
+        <div className="absolute bottom-2 left-2 flex items-center justify-center"
+          title={image.allow_downloads === false ? 'Downloads off for this photo' : 'Downloads off for this set'}
+          aria-label="Downloads off" data-testid="image-downloads-off-badge"
+          style={{ zIndex: 10, width: 24, height: 24, borderRadius: '50%', background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(4px)' }}>
+          <Lock size={12} color="#fff" />
         </div>
       )}
 

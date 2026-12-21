@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useScrollLock } from '../../hooks/useScrollLock.js'
 
@@ -9,7 +9,16 @@ import { useScrollLock } from '../../hooks/useScrollLock.js'
  *   open        {boolean}   — controls visibility
  *   onClose     {function}  — called when user dismisses
  *   maxHeight   {string}    — CSS max-height (default '85vh')
+ *   zIndex      {number}    — backdrop z-index; the sheet sits 10 above it
+ *                             (default 40). Raise it to open over another
+ *                             overlay, e.g. a lightbox.
+ *   sheetStyle  {object}    — extra styles for the sheet panel, e.g. a public
+ *                             page's own colors (CSS variables included)
  *   children    {node}      — sheet content
+ *
+ * A ref gets { close() }: slides the sheet down, then calls onClose -- for
+ * buttons inside the sheet (Cancel, Save) that should close it the same
+ * way as a backdrop tap.
  *
  * Usage:
  *   <BottomSheet open={open} onClose={() => setOpen(false)}>
@@ -24,7 +33,7 @@ import { useScrollLock } from '../../hooks/useScrollLock.js'
  *   - Blocking touchmove on non-scrollable areas (prevents background scroll)
  *   - Backdrop click to close
  */
-export default function BottomSheet({ open, onClose, maxHeight = '85vh', children }) {
+const BottomSheet = forwardRef(function BottomSheet({ open, onClose, maxHeight = '85vh', zIndex = 40, sheetStyle, children }, ref) {
   const [visible, setVisible] = useState(false)
   const sheetRef = useRef(null)
   const touchStartY = useRef(null)
@@ -44,9 +53,11 @@ export default function BottomSheet({ open, onClose, maxHeight = '85vh', childre
   // actual gap that let content behind the sheet still scroll on mobile.
 
   function handleClose() {
-setVisible(false)
+    setVisible(false)
     setTimeout(onClose, 300)
   }
+
+  useImperativeHandle(ref, () => ({ close: handleClose }))
 
   if (!open) return null
 
@@ -56,6 +67,7 @@ setVisible(false)
       <div
         className="fixed inset-0 z-40"
         style={{
+          zIndex,
           background: visible ? 'rgba(0,0,0,0.4)' : 'rgba(0,0,0,0)',
           transition: 'background 0.3s ease',
         }}
@@ -75,6 +87,8 @@ setVisible(false)
           maxHeight,
           transform: visible ? 'translateY(0)' : 'translateY(100%)',
           transition: 'transform 0.3s cubic-bezier(0.32, 0.72, 0, 1)',
+          zIndex: zIndex + 10,
+          ...sheetStyle,
         }}
       >
         {/* Drag handle — swipe-to-close target */}
@@ -115,4 +129,6 @@ setVisible(false)
     </>,
     document.body
   )
-}
+})
+
+export default BottomSheet

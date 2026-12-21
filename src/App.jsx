@@ -9,12 +9,16 @@ import GallerySettings from './routes/GallerySettings.jsx'
 import GalleryActivity from './routes/GalleryActivity.jsx'
 import Account from './routes/Account.jsx'
 import Bookmarked from './routes/Bookmarked.jsx'
+import PoseLibrary from './routes/PoseLibrary.jsx'
 import Clients from './routes/Clients.jsx'
 import ClientDetail from './routes/ClientDetail.jsx'
 import ContractDetail from './routes/ContractDetail.jsx'
 import Sessions from './routes/Sessions.jsx'
 import SubmitForm from './routes/SubmitForm.jsx'
 import ReviewForm from './routes/ReviewForm.jsx'
+import ShotListPage from './routes/ShotListPage.jsx'
+import ShotListStopEmails from './routes/ShotListStopEmails.jsx'
+import ClientPortalShotLists from './routes/ClientPortalShotLists.jsx'
 import SessionDetail from './routes/SessionDetail.jsx'
 import InvoiceEditor from './routes/InvoiceEditor.jsx'
 import Financials from './routes/Financials.jsx'
@@ -142,6 +146,11 @@ export default function App() {
           <PageWrapper session={session}><GalleryActivity /></PageWrapper>
         </ProtectedRoute>
       } />
+      <Route path="/pose-library" element={
+        <ProtectedRoute session={session}>
+          <PageWrapper session={session}><PoseLibrary /></PageWrapper>
+        </ProtectedRoute>
+      } />
       <Route path="/bookmarked" element={
         <ProtectedRoute session={session}>
           <PageWrapper session={session}><Bookmarked /></PageWrapper>
@@ -166,6 +175,8 @@ export default function App() {
       <Route path="/download/:jobId" element={<DownloadZip />} />
       <Route path="/submit/:token" element={<SubmitForm />} />
       <Route path="/review/:token" element={<ReviewForm />} />
+      <Route path="/poses/:token" element={<ShotListPage />} />
+      <Route path="/poses/:token/stop-emails" element={<ShotListStopEmails />} />
       <Route path="/client/:token" element={<ClientPortalRedirect />} />
       <Route path="/book/:token" element={<SignupBooking />} />
       <Route path="/book/all/:token" element={<AllSessionsBooking />} />
@@ -173,6 +184,7 @@ export default function App() {
       <Route path="/client/:token/contracts" element={<ClientPortalContracts />} />
       <Route path="/client/:token/contracts/:contractId" element={<ClientPortalContractDetail />} />
       <Route path="/client/:token/questionnaires" element={<ClientPortalQuestionnaires />} />
+      <Route path="/client/:token/shot-lists" element={<ClientPortalShotLists />} />
       <Route path="/client/:token/invoices" element={<ClientPortalInvoices />} />
       <Route path="/client/:token/invoices/:invoiceId" element={<ClientPortalInvoiceDetail />} />
       <Route path="/clients" element={

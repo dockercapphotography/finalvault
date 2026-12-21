@@ -293,17 +293,32 @@ test.describe('Push notifications', () => {
     }
   })
 
-  test('batch minutes input is hidden until favorites or downloads is turned on', async ({ page }) => {
+  test('batch minutes input is hidden until favorites, downloads or shot lists is turned on', async ({ page }) => {
     await gotoNotificationsTab(page)
 
     await pushSection(page).getByRole('checkbox').click({ force: true })
     await expect(pushSection(page).getByText('This device', { exact: true })).toBeVisible({ timeout: 10000 })
 
-    await expect(pushSection(page).getByText('Batch favorites & downloads')).not.toBeVisible()
+    // Shot list activity (v1.7.0) is batched too and defaults on; turn it
+    // off so none of the batched kinds are on.
+    await expect(pushSection(page).getByText('Batch favorites, downloads & shot lists')).toBeVisible({ timeout: 10000 })
+    await preferenceRow(page, 'Shot list activity').getByRole('checkbox').click({ force: true })
 
-    await preferenceRow(page, 'Client favorites').getByRole('checkbox').click({ force: true })
+    await expect(pushSection(page).getByText('Batch favorites, downloads & shot lists')).not.toBeVisible()
+    // A second toggle is ignored while the first is still saving.
+    await expect
+      .poll(async () => (await sb.from('push_notification_preferences').select('shot_list').eq('photographer_id', photographerId).maybeSingle()).data?.shot_list)
+      .toBe(false)
 
-    await expect(pushSection(page).getByText('Batch favorites & downloads')).toBeVisible({ timeout: 10000 })
+    // The saved value lands just before the toggle is free again, so the
+    // click is retried until it takes.
+    const favorites = preferenceRow(page, 'Client favorites').getByRole('checkbox')
+    await expect(async () => {
+      if (!(await favorites.isChecked())) await favorites.click({ force: true })
+      await expect(favorites).toBeChecked({ timeout: 1000 })
+    }).toPass({ timeout: 10000 })
+
+    await expect(pushSection(page).getByText('Batch favorites, downloads & shot lists')).toBeVisible({ timeout: 10000 })
   })
 
   test('batch minutes defaults to 5 and persists a changed value on blur', async ({ page }) => {
@@ -313,7 +328,7 @@ test.describe('Push notifications', () => {
     await expect(pushSection(page).getByText('This device', { exact: true })).toBeVisible({ timeout: 10000 })
     await preferenceRow(page, 'Client favorites').getByRole('checkbox').click({ force: true })
 
-    const batchRow = pushSection(page).getByText('Batch favorites & downloads').locator('xpath=../..')
+    const batchRow = pushSection(page).getByText('Batch favorites, downloads & shot lists').locator('xpath=../..')
     const input = batchRow.locator('input[type="number"]')
     await expect(input).toHaveValue('5', { timeout: 10000 })
 

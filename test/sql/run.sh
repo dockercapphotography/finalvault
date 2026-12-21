@@ -1,5 +1,5 @@
 #!/bin/bash
-# FinalVault database behaviour tests (v1.6.0 invoicing).
+# FinalVault database behaviour tests (v1.6.0 invoicing, v1.7.0 shot lists).
 #
 # Builds throwaway databases on a LOCAL Postgres (16+), applies a stub of the
 # live Supabase schema plus migrations 107 onward, then runs the checks
@@ -44,8 +44,29 @@ fresh_db fvtest_d 114_ && run_check fvtest_d 240_session_money_migration_tests.s
 fresh_db fvtest_e && run_check fvtest_e 250_portal_invoice_tests.sql
 fresh_db fvtest_f && run_check fvtest_f 260_invoice_email_tests.sql
 fresh_db fvtest_g && run_check fvtest_g 270_booking_invoice_tests.sql
+fresh_db fvtest_j && run_check fvtest_j 275_admin_flag_tests.sql
+fresh_db fvtest_h && run_check fvtest_h 280_pose_library_tests.sql
+fresh_db fvtest_i && run_check fvtest_i 290_shot_list_tests.sql
+fresh_db fvtest_k && run_check fvtest_k 295_pose_folder_tests.sql
+fresh_db fvtest_l && run_check fvtest_l 297_ai_premium_tests.sql
+fresh_db fvtest_m && run_check fvtest_m 298_pose_tag_list_tests.sql
+fresh_db fvtest_n && run_check fvtest_n 299_pose_name_tests.sql
+fresh_db fvtest_o && run_check fvtest_o 300_pose_description_tests.sql
+fresh_db fvtest_p && run_check fvtest_p 301_admin_ai_usage_tests.sql
+fresh_db fvtest_q && run_check fvtest_q 302_shot_list_branding_tests.sql
+fresh_db fvtest_r && run_check fvtest_r 303_shot_list_avatar_tests.sql
+fresh_db fvtest_s && run_check fvtest_s 304_security_lockdown_tests.sql
+fresh_db fvtest_t && run_check fvtest_t 305_shot_list_access_code_tests.sql
+fresh_db fvtest_u && run_check fvtest_u 306_shot_list_email_tests.sql
+fresh_db fvtest_v && run_check fvtest_v 307_shot_list_notification_tests.sql
+fresh_db fvtest_w && run_check fvtest_w 308_shot_list_reply_email_tests.sql
+fresh_db fvtest_x && run_check fvtest_x 309_portal_shot_list_tests.sql
+# 144 runs inside its test, after data made before it and a wrong-type check.
+fresh_db fvtest_y 144_ && run_check fvtest_y 310_deleted_image_cleanup_tests.sql
+fresh_db fvtest_z && run_check fvtest_z 311_download_blocking_tests.sql
+fresh_db fvtest_za && run_check fvtest_za 312_gallery_no_watermark_tests.sql
 
-for db in fvtest_a fvtest_b fvtest_c fvtest_d fvtest_e fvtest_f fvtest_g; do dropdb --if-exists "$db" >/dev/null 2>&1; done
+for db in fvtest_a fvtest_b fvtest_c fvtest_d fvtest_e fvtest_f fvtest_g fvtest_h fvtest_i fvtest_j fvtest_k fvtest_l fvtest_m fvtest_n fvtest_o fvtest_p fvtest_q fvtest_r fvtest_s fvtest_t fvtest_u fvtest_v fvtest_w fvtest_x fvtest_y fvtest_z fvtest_za; do dropdb --if-exists "$db" >/dev/null 2>&1; done
 
 if [ "$failures" -gt 0 ]; then echo "$failures test file(s) failed"; exit 1; fi
 echo "All database checks passed"

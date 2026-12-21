@@ -110,6 +110,18 @@ async function clickHighResDownload(page) {
   await page.getByText(/High Resolution|High Res/).click()
 }
 
+// The gallery's zip_jobs rows (oldest first), once there are `count` of
+// them: polled for up to 15s instead of a fixed sleep.
+async function waitForJobs(galleryId, count) {
+  let jobs = []
+  await expect.poll(async () => {
+    const { data } = await sb().from('zip_jobs').select('*').eq('gallery_id', galleryId).order('created_at', { ascending: true })
+    jobs = data || []
+    return jobs.length
+  }, { timeout: 15000 }).toBe(count)
+  return jobs
+}
+
 async function clickWebSizeDownload(page) {
   await page.evaluate(() => window.scrollTo({ top: 800, behavior: 'instant' }))
   await page.waitForTimeout(500)
@@ -182,11 +194,10 @@ test.describe('Async hi-res ZIP queue — over-threshold gallery queues instead'
     await clickHighResDownload(page)
     await expect(page.getByText(/preparing your download/i)).toBeVisible({ timeout: 10000 })
 
-    // Give the request a moment to land, then verify the real backend
-    // actually created the job with the right fields.
-    await page.waitForTimeout(1000)
-    const { data: jobs } = await sb().from('zip_jobs').select('*').eq('gallery_id', gallery.id)
-    expect(jobs).toHaveLength(1)
+    // Wait for the request to land (polling: the image server now checks
+    // for view-only photos first, one more database call, so a fixed short
+    // wait was a race), then verify the real backend created the job.
+    const jobs = await waitForJobs(gallery.id, 1)
     expect(jobs[0].image_count).toBe(IMAGE_COUNT)
     expect(jobs[0].notify_email).toBe('testclient@example.com')
     expect(['queued', 'processing', 'ready']).toContain(jobs[0].status)
@@ -222,9 +233,7 @@ test.describe('Async hi-res ZIP queue — PIN gate', () => {
     await page.getByRole('button', { name: 'Download' }).click()
 
     await expect(page.getByText(/preparing your download/i)).toBeVisible({ timeout: 10000 })
-    await page.waitForTimeout(1000)
-    const { data: jobsAfter } = await sb().from('zip_jobs').select('id').eq('gallery_id', gallery.id)
-    expect(jobsAfter).toHaveLength(1)
+    await waitForJobs(gallery.id, 1)
   })
 })
 
@@ -268,9 +277,7 @@ test.describe('Async web-size ZIP queue — over-threshold gallery queues instea
     await clickWebSizeDownload(page)
     await expect(page.getByText(/preparing your download/i)).toBeVisible({ timeout: 10000 })
 
-    await page.waitForTimeout(1000)
-    const { data: jobs } = await sb().from('zip_jobs').select('*').eq('gallery_id', gallery.id)
-    expect(jobs).toHaveLength(1)
+    const jobs = await waitForJobs(gallery.id, 1)
     expect(jobs[0].size).toBe('web')
     expect(jobs[0].image_count).toBe(IMAGE_COUNT)
     expect(jobs[0].notify_email).toBe('testclient@example.com')
@@ -325,10 +332,8 @@ test.describe('Async ZIP queue — content-based dedup', () => {
     await clickWebSizeDownload(page)
     await expect(page.getByText(/preparing your download/i)).toBeVisible({ timeout: 10000 })
 
-    // Give the request a moment to land, then verify the adopted job.
-    await page.waitForTimeout(1500)
-    const { data: jobs } = await sb().from('zip_jobs').select('*').eq('gallery_id', gallery.id).order('created_at', { ascending: true })
-    expect(jobs).toHaveLength(2)
+    // Wait for the request to land, then verify the adopted job.
+    const jobs = await waitForJobs(gallery.id, 2)
 
     const adoptedJob = jobs.find(j => j.id !== sourceJob.id)
     expect(adoptedJob).toBeTruthy()

@@ -63,6 +63,27 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
     )
 
+    // v1.7.0 (sql/141): flush_shot_list_batches sends the text it already
+    // wrote for the bell entry ("Emma favorited 3 poses and left a
+    // comment" / "Shot list · Test"), so this only delivers it.
+    if (mode === 'shot_list') {
+      const { photographerId, title, body, url } = payload
+      if (typeof photographerId !== 'string' || typeof body !== 'string' || !body) {
+        return new Response(JSON.stringify({ error: 'Missing shot list fields' }), {
+          status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
+      const safeUrl = typeof url === 'string' && url.startsWith('/') ? url : '/sessions'
+      const { sent, cleaned } = await sendPushToPhotographer(supabase, photographerId, {
+        title: typeof title === 'string' && title ? title : 'Shot list',
+        body,
+        url: safeUrl,
+      })
+      return new Response(JSON.stringify({ ok: true, sent, cleaned }), {
+        status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
+
     if (mode === 'batch') {
       const { galleryId, viewerId, category, count } = payload
       if (!galleryId || !viewerId || !category || !count) {

@@ -18,20 +18,20 @@ async function getSessionByToken(token, questionnaireId) {
   return { ...data, _questionnaireId: questionnaireId }
 }
 
-async function submitForm({ sessionId, email, creditHandle, questions, answers, agreedToTerms, questionnaireId }) {
-  const { error } = await supabase
-    .from('session_submissions')
-    .insert({
-      session_id: sessionId,
+// Sent through the form's own link (sql/135): the database finds the
+// session from the token and only takes the form's fields.
+async function submitForm({ token, email, creditHandle, questions, answers, agreedToTerms, questionnaireId }) {
+  const { error } = await supabase.rpc('submit_session_form', {
+    p_token: token,
+    p_submission: {
       email: email.trim(),
       credit_handle: creditHandle?.trim() || null,
       questions,
       answers,
       agreed_to_terms: agreedToTerms,
-      agreed_at: agreedToTerms ? new Date().toISOString() : null,
-      submitted_at: new Date().toISOString(),
       questionnaire_id: questionnaireId || null,
-    })
+    },
+  })
   if (error) throw error
 }
 
@@ -85,14 +85,14 @@ export function LoadingScreen() {
   )
 }
 
-export function ErrorScreen({ message }) {
+export function ErrorScreen({ message, title = 'Form unavailable' }) {
   return (
     <div style={{ minHeight: '100vh', background: '#f9fafb', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
       <div style={{ maxWidth: 420, width: '100%', textAlign: 'center' }}>
         <div style={{ width: 56, height: 56, borderRadius: '50%', background: '#fee2e2', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
           <AlertCircle size={24} style={{ color: '#ef4444' }} />
         </div>
-        <h1 style={{ fontSize: 20, fontWeight: 700, color: '#111', margin: '0 0 8px', fontFamily: 'system-ui, sans-serif' }}>Form unavailable</h1>
+        <h1 style={{ fontSize: 20, fontWeight: 700, color: '#111', margin: '0 0 8px', fontFamily: 'system-ui, sans-serif' }}>{title}</h1>
         <p style={{ fontSize: 15, color: '#6b7280', margin: 0, fontFamily: 'system-ui, sans-serif', lineHeight: 1.6 }}>{message}</p>
       </div>
     </div>
@@ -336,7 +336,7 @@ export default function SubmitForm() {
         .map(q => ({ id: q.id, type: q.type, label: q.label, options: q.options }))
 
       await submitForm({
-        sessionId: session.id,
+        token,
         email: email.trim(),
         creditHandle: creditHandle.trim() || null,
         questions,

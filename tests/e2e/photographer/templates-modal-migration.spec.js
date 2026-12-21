@@ -162,7 +162,7 @@ test.describe('Gallery Templates — modal migration', () => {
   test('New opens a modal with the custom form content (theme, grid, sets)', async ({ page }) => {
     await page.goto('/account?tab=templates')
     await page.waitForLoadState('networkidle')
-    await page.getByRole('button', { name: 'New' }).first().click()
+    await page.getByRole('button', { name: 'New', exact: true }).first().click()
     await expect(page.getByRole('heading', { name: 'New Gallery Template' })).toBeVisible({ timeout: 5000 })
     await expect(page.getByText('Theme').first()).toBeVisible()
     await expect(page.getByText('Grid size').first()).toBeVisible()
@@ -174,7 +174,7 @@ test.describe('Gallery Templates — modal migration', () => {
     const name = `Gallery Save Test ${uid}`
     await page.goto('/account?tab=templates')
     await page.waitForLoadState('networkidle')
-    await page.getByRole('button', { name: 'New' }).first().click()
+    await page.getByRole('button', { name: 'New', exact: true }).first().click()
     await page.getByPlaceholder('e.g. Wedding Delivery').fill(name)
     await page.getByPlaceholder('Set name').fill('Test Set')
     await page.getByRole('button', { name: 'Save Template' }).click()

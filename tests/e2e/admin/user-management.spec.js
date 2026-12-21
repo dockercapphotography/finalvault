@@ -85,6 +85,99 @@ test.describe('Admin — User Management', () => {
   })
 })
 
+test.describe('Admin — AI tagging switch', () => {
+  // v1.7.0: AI tag suggestions need this switch AND a premium plan (sql/128).
+  test('turning AI tagging on for an account saves it, and it turns off again', async ({ page }) => {
+    const { data: { users } } = await sb().auth.admin.listUsers({ perPage: 1000 })
+    const me = users.find(u => u.email === process.env.PLAYWRIGHT_TEST_EMAIL)
+    const reset = () => sb().from('photographer_features').delete().eq('photographer_id', me.id).eq('feature', 'ai_tag_suggestions')
+    const saved = async () => {
+      const { data } = await sb().from('photographer_features').select('enabled')
+        .eq('photographer_id', me.id).eq('feature', 'ai_tag_suggestions').maybeSingle()
+      return data?.enabled ?? false
+    }
+    await reset()
+    try {
+      await goToAdmin(page)
+      await page.locator('input[placeholder*="Search"]').fill('Test Studio')
+      const toggle = page.getByTestId(`admin-ai-toggle-${me.id}`)
+      await expect(toggle).toHaveText(/Off/)
+      await toggle.click()
+      await expect(toggle).toHaveText(/On/)
+      await expect.poll(saved, { timeout: 10000 }).toBe(true)
+      await toggle.click()
+      await expect(toggle).toHaveText(/Off/)
+      await expect.poll(saved, { timeout: 10000 }).toBe(false)
+    } finally {
+      await reset()
+    }
+  })
+})
+
+test.describe('Admin — AI usage', () => {
+  // The numbers are faked so the cost maths can be checked exactly:
+  // only neurons over 10,000 on a UTC day are billed, at $0.011 per 1,000.
+  test('shows usage and works out the bill per UTC day', async ({ page }) => {
+    await page.route('**/rest/v1/rpc/admin_ai_usage', route => route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({
+        totals: { calls: 3, failed: 1, tokens_in: 3000, tokens_out: 300, neurons: 12030, estimated_calls: 0 },
+        by_day: [
+          { day: '2026-12-11', calls: 2, failed: 0, tokens_in: 2000, tokens_out: 200, neurons: 12015 },
+          { day: '2026-12-10', calls: 1, failed: 1, tokens_in: 1000, tokens_out: 100, neurons: 15 },
+        ],
+        by_photographer: [{
+          photographer_id: '00000000-0000-0000-0000-0000000000aa', display_name: 'PW Heavy User',
+          calls: 3, failed: 1, tokens_in: 3000, tokens_out: 300, neurons: 12030, last_used: '2026-12-11T12:00:00Z',
+        }],
+      }),
+    }))
+    await goToAdmin(page)
+    await page.getByRole('button', { name: 'AI Usage' }).click()
+    const usage = page.getByTestId('admin-ai-usage')
+    await expect(usage.getByTestId('admin-ai-stat-calls')).toContainText('1 failed')
+    // (12,015 - 10,000) neurons × $0.000011 = $0.022
+    await expect(usage.getByTestId('admin-ai-status')).toContainText('Over the free allowance on 1 day: about $0.02 to pay')
+    await expect(usage.getByTestId('admin-ai-stat-billed')).toContainText('$0.02')
+    await expect(usage.getByTestId('admin-ai-stat-billed')).toContainText('1 day over the free 10,000')
+    await expect(usage.getByTestId('admin-ai-stat-busiest')).toContainText('120%')
+    // 12,030 × $0.000011 = $0.13
+    await expect(usage.getByTestId('admin-ai-stat-list')).toContainText('$0.13')
+    await expect(usage.getByTestId('admin-ai-day')).toHaveCount(2)
+    await expect(usage.getByTestId('admin-ai-day').first()).toContainText('Over the free allowance')
+    await expect(usage.getByTestId('admin-ai-day').last()).not.toContainText('Over the free allowance')
+    await expect(usage.getByTestId('admin-ai-photographer')).toContainText('PW Heavy User')
+  })
+
+  test('says plainly when nothing is owed', async ({ page }) => {
+    await page.route('**/rest/v1/rpc/admin_ai_usage', route => route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({
+        totals: { calls: 13, failed: 0, tokens_in: 16397, tokens_out: 1707, neurons: 195.6, estimated_calls: 0 },
+        by_day: [{ day: '2026-12-13', calls: 13, failed: 0, tokens_in: 16397, tokens_out: 1707, neurons: 195.6 }],
+        by_photographer: [{
+          photographer_id: '00000000-0000-0000-0000-0000000000aa', display_name: 'PW Light User',
+          calls: 13, failed: 0, tokens_in: 16397, tokens_out: 1707, neurons: 195.6, last_used: '2026-12-13T12:00:00Z',
+        }],
+      }),
+    }))
+    await goToAdmin(page)
+    await page.getByRole('button', { name: 'AI Usage' }).click()
+    const usage = page.getByTestId('admin-ai-usage')
+    await expect(usage.getByTestId('admin-ai-status')).toContainText('Within the free allowance: nothing to pay')
+    await expect(usage.getByTestId('admin-ai-status')).toContainText('used 196 of them (2%)')
+    await expect(usage.getByTestId('admin-ai-stat-billed')).toContainText('$0.00')
+    await expect(usage.getByTestId('admin-ai-day')).toContainText('2% of the free 10,000')
+  })
+
+  test('real usage loads for an admin', async ({ page }) => {
+    await goToAdmin(page)
+    await page.getByRole('button', { name: 'AI Usage' }).click()
+    await page.getByTestId('admin-ai-period').selectOption('all')
+    await expect(page.getByTestId('admin-ai-stat-calls')).toBeVisible({ timeout: 10000 })
+  })
+})
+
 test.describe('Admin — Tier Management', () => {
   test('admin page is accessible to admin users', async ({ page }) => {
     await goToAdmin(page)

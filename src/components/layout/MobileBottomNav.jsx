@@ -1,6 +1,14 @@
 import { NavLink } from 'react-router-dom'
 
-export default function MobileBottomNav({ items, breakpoint = 'md' }) {
+// Phone bottom menu. Used by the app (Sidebar), the microsite editor and,
+// from v1.7.0, the client shot list page. The optional props only exist for
+// pages outside the app's own theme (the shot list page uses the
+// photographer's branding colors); everything defaults to the app's look.
+//   navStyle      -- merged into the bar's style (e.g. background, border)
+//   activeColor / inactiveColor -- label colors
+//   item.color    -- one item in its own color (e.g. a red "Add photo")
+//   item.badge    -- a small count on the icon (hidden when 0 / empty)
+export default function MobileBottomNav({ items, breakpoint = 'md', navStyle, activeColor = 'var(--text)', inactiveColor = 'var(--text-muted)' }) {
   const hiddenClass = breakpoint === 'lg' ? 'lg:hidden' : 'md:hidden'
 
   return (
@@ -11,12 +19,21 @@ export default function MobileBottomNav({ items, breakpoint = 'md' }) {
         borderTop: '1px solid var(--border)',
         height: 60,
         paddingBottom: 'env(safe-area-inset-bottom)',
+        ...navStyle,
       }}
     >
-      {items.map(({ to, onClick, label, icon: Icon, end, active, testId }) => {
+      {items.map(({ to, onClick, label, icon: Icon, end, active, testId, color, badge }) => {
         const content = (
           <>
-            <Icon size={18} />
+            <span style={{ position: 'relative', display: 'inline-flex' }}>
+              <Icon size={18} />
+              {!!badge && (
+                <span data-testid={testId ? `${testId}-badge` : undefined}
+                  style={{ position: 'absolute', top: -6, left: 11, minWidth: 16, height: 16, padding: '0 4px', boxSizing: 'border-box', borderRadius: 999, background: '#dc2626', color: '#fff', fontSize: 10, fontWeight: 700, lineHeight: '16px', textAlign: 'center' }}>
+                  {badge}
+                </span>
+              )}
+            </span>
             <span style={{ fontSize: 10 }}>{label}</span>
           </>
         )
@@ -29,7 +46,7 @@ export default function MobileBottomNav({ items, breakpoint = 'md' }) {
               data-testid={testId}
               className="flex flex-col items-center justify-center flex-1 h-full transition-colors"
               style={({ isActive }) => ({
-                color: isActive ? 'var(--text)' : 'var(--text-muted)',
+                color: color || (isActive ? activeColor : inactiveColor),
                 fontWeight: isActive ? '500' : '400',
                 gap: 3,
               })}
@@ -43,14 +60,16 @@ export default function MobileBottomNav({ items, breakpoint = 'md' }) {
             key={label}
             onClick={onClick}
             data-testid={testId}
+            aria-pressed={active ? 'true' : undefined}
             className="flex flex-col items-center justify-center flex-1 h-full transition-colors"
             style={{
-              color: active ? 'var(--text)' : 'var(--text-muted)',
-              fontWeight: active ? '500' : '400',
+              color: color || (active ? activeColor : inactiveColor),
+              fontWeight: active || color ? '500' : '400',
               gap: 3,
               background: 'none',
               border: 'none',
               cursor: 'pointer',
+              fontFamily: 'inherit',
             }}
           >
             {content}

@@ -21,7 +21,7 @@ import Button from './Button.jsx'
  *   onSave  : async (trimmedValue) => void
  *   onClose : () => void
  */
-export default function RenameModal({ open, value, label = 'Name', onSave, onClose }) {
+export default function RenameModal({ open, value, label = 'Name', title = 'Rename', onSave, onClose }) {
   const [name, setName] = useState('')
   const [saving, setSaving] = useState(false)
   const [visible, setVisible] = useState(false)
@@ -68,7 +68,7 @@ export default function RenameModal({ open, value, label = 'Name', onSave, onClo
       >
         <div className="rounded-2xl overflow-hidden shadow-xl" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
           <div className="px-4 py-3" style={{ borderBottom: '1px solid var(--border)' }}>
-            <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>Rename</p>
+            <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>{title}</p>
           </div>
           <div style={{ padding: '16px' }}>
             <label className="text-sm font-medium block mb-1.5" style={{ color: 'var(--text)' }}>{label}</label>

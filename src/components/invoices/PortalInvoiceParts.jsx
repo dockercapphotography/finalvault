@@ -7,6 +7,7 @@ import { formatMoney } from '../../utils/invoiceApi.js'
 import {
   clientPaymentLabel, invoiceTitle, needsPayment, payOption, nextAmountText, pendingInvoiceCount, shortDate,
 } from '../../utils/portalInvoices.js'
+import { pendingShotListCount } from '../../utils/portalShotLists.js'
 
 // ── Client Portal invoice pieces (v1.6.0) ────────────────────────────────
 
@@ -34,6 +35,7 @@ export function InvoicePortalLayout({ token, data, children }) {
       pendingContracts={(data?.contracts || []).filter(c => c.status !== 'signed').length}
       pendingQuestionnaires={(data?.pending_questionnaires || []).length}
       pendingInvoices={pendingInvoiceCount(data)}
+      pendingShotLists={pendingShotListCount(data)}
     >
       {children}
     </ClientPortalLayout>

@@ -245,6 +245,10 @@ export default function FilterSortControl({ sections, onClearAll, panelWidth = 2
   const [mobileOpen, setMobileOpen] = useState(false)
   const [desktopOpen, setDesktopOpen] = useState(false)
   const [subScreen, setSubScreen] = useState(null) // null | sectionKey | `${sectionKey}:range`
+  // Search text for the phone's multi-select list, remembered per sub-screen
+  // so opening another list starts empty.
+  const [mobileSearch, setMobileSearch] = useState({ screen: null, q: '' })
+  const mobileQuery = mobileSearch.screen === subScreen ? mobileSearch.q : ''
   const [panelPos, setPanelPos] = useState(null) // { top, right } in viewport px
   const desktopButtonRef = useRef(null)
   const desktopPanelRef = useRef(null)
@@ -340,8 +344,15 @@ export default function FilterSortControl({ sections, onClearAll, panelWidth = 2
       return (
         <>
           <SubScreenHeader title={section.label} onClear={value.length > 0 ? () => section.onChange([]) : null} />
+          {(section.options || []).length > 6 && (
+            <div style={{ padding: '12px 20px 4px' }}>
+              <input type="text" value={mobileQuery} onChange={e => setMobileSearch({ screen: subScreen, q: e.target.value })}
+                placeholder={`Search ${section.label.toLowerCase()}...`} aria-label={`Search ${section.label.toLowerCase()}`}
+                style={{ width: '100%', boxSizing: 'border-box', fontSize: 15, padding: '10px 12px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', outline: 'none' }} />
+            </div>
+          )}
           <div style={{ padding: '8px 0' }}>
-            {(section.options || []).map(o => {
+            {(section.options || []).filter(o => !mobileQuery.trim() || o.label.toLowerCase().includes(mobileQuery.trim().toLowerCase())).map(o => {
               const selected = value.includes(o.value)
               return (
                 <button key={o.value} onClick={() => section.onChange(selected ? value.filter(v => v !== o.value) : [...value, o.value])}

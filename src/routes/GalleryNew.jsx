@@ -12,6 +12,7 @@ import ClientAvatarCircle from '../components/ui/ClientAvatarCircle.jsx'
 import Input from '../components/ui/Input.jsx'
 import TagInput from '../components/ui/TagInput.jsx'
 import { generatePin, generatePassword } from '../utils/secretGenerators.js'
+import SetDownloadsToggle from '../components/galleries/SetDownloadsToggle.jsx'
 
 export default function GalleryNew() {
   const navigate = useNavigate()
@@ -27,7 +28,7 @@ export default function GalleryNew() {
   const [selectedClientIds, setSelectedClientIds] = useState([])
   const [allTags, setAllTags] = useState([])
   const [selectedTagNames, setSelectedTagNames] = useState([])
-  const [sets, setSets] = useState([{ name: '' }])
+  const [sets, setSets] = useState([{ name: '', allowDownloads: true }])
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState(null)
   const [loadingTemplates, setLoadingTemplates] = useState(true)
@@ -42,17 +43,17 @@ export default function GalleryNew() {
 
   function handleSelectTemplate(template) {
     setSelectedTemplate(template)
-    setSets(template.sets.map(name => ({ name })))
+    setSets(template.sets.map(name => ({ name, allowDownloads: !(template.no_download_sets || []).includes(name) })))
   }
 
   function handleSkipTemplate() {
     setSelectedTemplate(null)
-    setSets([{ name: '' }])
+    setSets([{ name: '', allowDownloads: true }])
     setStep('info')
   }
 
   function handleAddSet() {
-    setSets(prev => [...prev, { name: '' }])
+    setSets(prev => [...prev, { name: '', allowDownloads: true }])
   }
 
   function handleSetName(index, value) {
@@ -113,7 +114,7 @@ export default function GalleryNew() {
         else await createAndAssignTag(gallery.id, { name })
       }
       for (let i = 0; i < validSets.length; i++) {
-        await createSet(gallery.id, validSets[i].name)
+        await createSet(gallery.id, validSets[i].name, '', validSets[i].allowDownloads !== false)
       }
       navigate(`/galleries/${gallery.id}`)
     } catch (err) {
@@ -420,6 +421,8 @@ export default function GalleryNew() {
                       onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleAddSet() } }}
                     />
                   </div>
+                  <SetDownloadsToggle setName={set.name} allowed={set.allowDownloads !== false}
+                    onChange={allowed => setSets(prev => prev.map((st, idx) => idx === i ? { ...st, allowDownloads: allowed } : st))} />
                   <button
                     onClick={() => handleRemoveSet(i)}
                     disabled={sets.length === 1}

@@ -4,6 +4,7 @@ import ImageCard from './ImageCard.jsx'
 export default function ImageGrid({
   images, previewUrls, onDelete, coverId, selectedIds, onSelect, selectionMode,
   sets, onMoveToSet, onReWatermark, onDownload, onReorder,
+  onToggleDownloads, setDownloadsOff = false,
   viewSize = 'small', showFilename = false,
   onSetAsCover, onRename, onReplace, onOpen,
   bookmarkedImageIds = new Set(),
@@ -90,6 +91,8 @@ export default function ImageGrid({
               sets={sets}
               onMoveToSet={onMoveToSet}
               onReWatermark={onReWatermark}
+              onToggleDownloads={onToggleDownloads}
+              setDownloadsOff={setDownloadsOff}
               onDownload={onDownload}
               onSetAsCover={onSetAsCover}
               onRename={onRename}

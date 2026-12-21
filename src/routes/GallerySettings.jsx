@@ -19,6 +19,10 @@ import Button from '../components/ui/Button.jsx'
 import PageBreadcrumb from '../components/ui/PageBreadcrumb.jsx'
 import ClientPicker from '../components/ui/ClientPicker.jsx'
 import { generatePin, generatePassword } from '../utils/secretGenerators.js'
+import { getWatermarks, getActiveWatermark } from '../utils/watermarkApi.js'
+import Modal from '../components/ui/Modal.jsx'
+import Toast from '../components/ui/Toast.jsx'
+import { rewatermarkImages, NO_WATERMARK } from '../utils/rewatermark.js'
 
 const TABS = [
   { id: 'general',  label: 'General' },
@@ -49,6 +53,16 @@ export default function GallerySettings() {
   const navigate = useNavigate()
   const location = useLocation()
   const [gallery, setGallery] = useState(null)
+  // v1.7.0: the gallery's watermark (what new uploads get). null = your
+  // account's default watermark; NO_WATERMARK = none (galleries.no_watermark).
+  const [watermarks, setWatermarks] = useState([])
+  const [accountWatermark, setAccountWatermark] = useState(null)
+  const [watermarkId, setWatermarkId] = useState(null)
+  // After a change: { watermark (row, or null for none), images } while
+  // asking whether to redo the photos already in the gallery, then
+  // { ..., progress: { current, total } } while redoing them.
+  const [rewatermarkAsk, setRewatermarkAsk] = useState(null)
+  const [toast, setToast] = useState(null)
   const [folderAncestors, setFolderAncestors] = useState([])
   const [loading, setLoading] = useState(true)
   const [saveState, setSaveState] = useState('idle')
@@ -108,6 +122,9 @@ export default function GallerySettings() {
       setLoading(true)
       const g = await getGallery(id)
       setGallery(g)
+      setWatermarkId(g.no_watermark ? NO_WATERMARK : (g.watermark_id || null))
+      getWatermarks().then(setWatermarks).catch(() => {})
+      getActiveWatermark().then(setAccountWatermark).catch(() => {})
       // Folder context: prefer what GalleryDetail relayed via navigation
       // state, otherwise fetch fresh from the gallery's folder_id. Fetching
       // as a fallback (not just trusting relayed state) keeps the breadcrumb
@@ -224,6 +241,53 @@ export default function GallerySettings() {
       requirePassword, password, requireDownloadPin, downloadPin,
       allowDownloads, downloadWatermarked, allowHiresDownload,
       allowFavorites, allowComments, showGuide, themeColor, gridSize, gridSpacing, id])
+
+  // Changing the gallery's watermark: new uploads get it straight away.
+  // Photos already in the gallery keep theirs unless you choose to redo
+  // them, which happens right here with a progress bar.
+  async function handleWatermarkChange(value) {
+    const none = value === NO_WATERMARK
+    const next = none ? NO_WATERMARK : (value || null)
+    const previous = watermarkId
+    const fields = { watermark_id: none ? null : next, no_watermark: none }
+    setWatermarkId(next)
+    try {
+      await updateGallery(id, fields)
+      setGallery(prev => ({ ...prev, ...fields }))
+      setSaveState('saved')
+    } catch {
+      setWatermarkId(previous)
+      setSaveState('error')
+      return
+    }
+    // What the photos should now carry: the chosen one, the account
+    // default, or nothing.
+    const watermark = none ? null : next ? watermarks.find(w => w.id === next) || null : accountWatermark
+    if (!none && !watermark) return
+    try {
+      const imgs = await getImages(id)
+      if (imgs.length) setRewatermarkAsk({ watermark, images: imgs })
+    } catch { /* the watermark is saved either way */ }
+  }
+
+  async function handleRedoAll() {
+    const { watermark, images } = rewatermarkAsk
+    setRewatermarkAsk(prev => ({ ...prev, progress: { current: 0, total: images.length } }))
+    try {
+      const { updated, failed } = await rewatermarkImages({
+        images,
+        watermark,
+        onProgress: (current, total) => setRewatermarkAsk(prev => prev && ({ ...prev, progress: { current, total } })),
+      })
+      setRewatermarkAsk(null)
+      setToast(failed
+        ? { message: `${updated} of ${images.length} photos updated; ${failed} failed. Try those again from the gallery page.`, type: 'error' }
+        : { message: watermark ? `Watermark updated on ${updated} photo${updated !== 1 ? 's' : ''}` : `Watermark removed from ${updated} photo${updated !== 1 ? 's' : ''}`, type: 'success' })
+    } catch (err) {
+      setRewatermarkAsk(null)
+      setToast({ message: 'Watermark failed: ' + err.message, type: 'error' })
+    }
+  }
 
   function handleToggle(setter, key, val) {
     setter(val)
@@ -601,6 +665,18 @@ export default function GallerySettings() {
 
       {activeTab === 'display' && (
         <div className="space-y-4">
+          <SettingsSection title="Watermark" description="Put on new uploads to this gallery. Change it here, then choose whether to redo the photos already in it.">
+            <div className="px-4 py-4" style={{ background: 'var(--surface)' }}>
+              <select value={watermarkId || ''} onChange={e => handleWatermarkChange(e.target.value)}
+                aria-label="Gallery watermark" data-testid="gallery-watermark"
+                style={{ width: '100%', background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)', borderRadius: 8, padding: '9px 12px', fontSize: 14, outline: 'none', cursor: 'pointer' }}>
+                <option value="">{accountWatermark ? `Account default (${accountWatermark.label})` : 'Account default'}</option>
+                {watermarks.map(wm => <option key={wm.id} value={wm.id}>{wm.label}</option>)}
+                <option value={NO_WATERMARK}>No watermark</option>
+              </select>
+            </div>
+          </SettingsSection>
+
           <SettingsSection title="Color Theme" description="Background and accent colors for the client gallery">
             <div className="p-4 grid grid-cols-2 sm:grid-cols-4 gap-3" style={{ background: 'var(--surface)' }}>
               {THEMES.map(t => (
@@ -656,6 +732,52 @@ export default function GallerySettings() {
         </div>
       )}
 
+      {rewatermarkAsk && (() => {
+        const count = rewatermarkAsk.images.length
+        const photos = `${count} photo${count !== 1 ? 's' : ''}`
+        const progress = rewatermarkAsk.progress
+        const pct = progress?.total ? Math.round((progress.current / progress.total) * 100) : 0
+        return (
+          <Modal
+            title={progress
+              ? (rewatermarkAsk.watermark ? 'Updating watermark' : 'Removing watermark')
+              : (rewatermarkAsk.watermark ? 'Redo existing photos?' : 'Remove from existing photos?')}
+            onClose={() => { if (!progress) setRewatermarkAsk(null) }} closable={!progress} size="sm">
+            <div className="space-y-4" data-testid="rewatermark-ask">
+              {progress ? (
+                <div className="space-y-3" data-testid="rewatermark-progress">
+                  <div className="flex items-center justify-between text-xs" style={{ color: 'var(--text-muted)' }}>
+                    <span>Processing {progress.current} of {progress.total}...</span>
+                    <span>{pct}%</span>
+                  </div>
+                  <div className="w-full h-2 rounded-full overflow-hidden" style={{ background: 'var(--surface-raised)' }}>
+                    <div className="h-full rounded-full transition-all duration-300" style={{ width: `${pct}%`, background: '#6366f1' }} />
+                  </div>
+                  <p className="text-xs text-center" style={{ color: 'var(--text-muted)' }}>
+                    Please keep this window open until complete.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+                    {rewatermarkAsk.watermark
+                      ? `New uploads get the new watermark. The ${photos} already in this gallery keep their current one unless you redo them now.`
+                      : `New uploads go up without a watermark. The ${photos} already in this gallery keep theirs unless you remove it now.`}
+                  </p>
+                  {/* Stacked full width: two long labels don't fit side by side in a small dialog. */}
+                  <div className="flex flex-col gap-2">
+                    <Button className="w-full" onClick={handleRedoAll}>
+                      {rewatermarkAsk.watermark ? `Redo all ${photos}` : `Remove from all ${photos}`}
+                    </Button>
+                    <Button className="w-full" variant="secondary" onClick={() => setRewatermarkAsk(null)}>Only new uploads</Button>
+                  </div>
+                </>
+              )}
+            </div>
+          </Modal>
+        )
+      })()}
+
       {activeTab === 'danger' && (
         <div className="space-y-4">
           <SettingsSection title="Delete Gallery">
@@ -687,6 +809,11 @@ export default function GallerySettings() {
       )}
 
       <SaveIndicator state={saveState} />
+      {toast && (
+        <div className="fixed bottom-20 right-6 z-50">
+          <Toast message={toast.message} type={toast.type} onDismiss={() => setToast(null)} />
+        </div>
+      )}
     </div>
   )
 }

@@ -10,6 +10,7 @@ import { useScrollLock } from '../hooks/useScrollLock.js'
 import PageBreadcrumb from '../components/ui/PageBreadcrumb.jsx'
 import PaginationFooter from '../components/ui/PaginationFooter.jsx'
 import { usePagination } from '../hooks/usePagination.js'
+import { useAuthToken } from '../hooks/useAuthToken.js'
 
 const ACTION_CONFIG = {
   view:            { icon: Eye,          label: 'Viewed gallery',        color: '#6366f1' },
@@ -368,7 +369,7 @@ function ClientFavoritesSection({ galleryId, authToken, totalImages }) {
       .select(`
         id, image_id, viewer_id, created_at,
         gallery_viewers ( id, email, display_name ),
-        gallery_images ( id, file_name, preview_r2_key )
+        gallery_images ( id, file_name, preview_r2_key, deleted_at )
       `)
       .eq('gallery_id', galleryId)
       .order('created_at', { ascending: false })
@@ -380,7 +381,9 @@ function ClientFavoritesSection({ galleryId, authToken, totalImages }) {
       const v = fav.gallery_viewers
       if (!v) continue
       if (!byViewer.has(v.id)) byViewer.set(v.id, { viewer: v, favorites: [] })
-      if (fav.gallery_images) {
+      // A deleted photo's file is gone; 144 removes its favorites, and this
+      // keeps any that slip through from showing as a broken image.
+      if (fav.gallery_images && !fav.gallery_images.deleted_at) {
         byViewer.get(v.id).favorites.push({
           id: fav.id,
           created_at: fav.created_at,
@@ -458,7 +461,8 @@ export default function GalleryActivity() {
   const [stats, setStats] = useState({ views: 0, favorites: 0, downloads: 0, uniqueViewers: 0 })
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState('all')
-  const [authToken, setAuthToken] = useState(null)
+  // Kept current: the favorites' image links carry it, and it expires hourly.
+  const authToken = useAuthToken()
   const [replyingTo, setReplyingTo] = useState(null)
   const [replyText, setReplyText] = useState('')
   const [sendingReply, setSendingReply] = useState(false)
@@ -485,13 +489,9 @@ export default function GalleryActivity() {
 
   async function loadGallery() {
     try {
-      const [{ data: { session } }, { data: g }] = await Promise.all([
-        supabase.auth.getSession(),
-        supabase.from('galleries')
-          .select('id, title, folder_id, image_count:gallery_images!gallery_images_gallery_id_fkey(count)')
-          .eq('id', id).single(),
-      ])
-      setAuthToken(session?.access_token || null)
+      const { data: g } = await supabase.from('galleries')
+        .select('id, title, folder_id, image_count:gallery_images!gallery_images_gallery_id_fkey(count)')
+        .eq('id', id).single()
       setGallery(g)
       // Folder context: prefer what GalleryDetail relayed via navigation
       // state, otherwise fetch fresh from the gallery's folder_id. Fetching
@@ -710,6 +710,9 @@ export default function GalleryActivity() {
                     alt={fileName}
                     className="w-7 h-7 rounded object-cover flex-shrink-0"
                     style={{ objectFit: 'cover' }}
+                    // The activity log keeps history for deleted photos, whose
+                    // files are gone: hide the thumbnail instead of a broken image.
+                    onError={e => { e.currentTarget.style.display = 'none' }}
                   />
                 )}
                 <div className="flex-1 min-w-0">

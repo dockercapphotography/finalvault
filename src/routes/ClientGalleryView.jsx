@@ -2,8 +2,11 @@ import { useState, useEffect, useRef } from 'react'
 import { useScrollLock } from '../hooks/useScrollLock.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
-import { Heart, Download, X, ChevronLeft, ChevronRight, MessageCircle } from 'lucide-react'
+import { Heart, Download, X, ChevronLeft, ChevronRight, MessageCircle, Images, Layers, Check, Lock } from 'lucide-react'
 import GalleryGuide from '../components/client/GalleryGuide.jsx'
+import MobileBottomNav from '../components/layout/MobileBottomNav.jsx'
+import BottomSheet from '../components/layout/BottomSheet.jsx'
+import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch'
 import {
   getGalleryByToken, getClientGalleryContent, getOwnGalleryContent, getStoredGalleryPassword, getViewerFromSession,
@@ -235,14 +238,15 @@ function Lightbox({ images, index, onClose, onPrev, onNext, favorites, onToggleF
 
       <div className="absolute top-4 right-4 flex items-center gap-2 z-20"
         onClick={e => e.stopPropagation()}>
-        {allowDownloads && (
+        {allowDownloads && image.allow_downloads !== false && (
           <LightboxDownloadButton
             allowWebSize={allowWebSize}
             allowHires={allowHires}
             onDownload={hires => onDownload(image, hires)}
           />
         )}
-        <button onClick={() => onToggleFavorite(image.id)}
+        <button onClick={() => onToggleFavorite(image.id)} data-testid="lightbox-favorite"
+          aria-label={isFav ? 'Remove from favorites' : 'Add to favorites'}
           className="w-9 h-9 rounded-full flex items-center justify-center"
           style={{ background: isFav ? 'rgba(239,68,68,0.3)' : 'rgba(255,255,255,0.1)', color: isFav ? '#ef4444' : '#fff', cursor: 'pointer' }}>
           <Heart size={16} fill={isFav ? '#ef4444' : 'none'} />
@@ -560,6 +564,14 @@ export default function ClientGalleryView() {
   const [error, setError] = useState(null)
   const [heroUrl, setHeroUrl] = useState(null)
   const [lightboxIndex, setLightboxIndex] = useState(null)
+  // The lightbox keeps the list it opened with, so un-hearting a photo in
+  // the favorites view doesn't pull it out from under the viewer.
+  const [lightboxImages, setLightboxImages] = useState([])
+  // v1.7.0: "My favorites" view (phone bottom bar or desktop toggle), and
+  // which phone sheet is open: 'sets' | 'download' | null.
+  const [favoritesOnly, setFavoritesOnly] = useState(false)
+  const [sheet, setSheet] = useState(null)
+  const desktop = useMediaQuery('(min-width: 768px)')
   const [activeCommentImageId, setActiveCommentImageId] = useState(null)
   const [showPinGate, setShowPinGate] = useState(false)
   const [pinError, setPinError] = useState('')
@@ -614,7 +626,7 @@ export default function ClientGalleryView() {
   }
 
   function handleDownloadSingle(image, hires = false) {
-    if (!gallery.allow_downloads) return
+    if (!gallery.allow_downloads || image.allow_downloads === false) return
     if (gallery.require_download_pin) {
       setPendingDownload({ type: 'single', image, hires }); setShowPinGate(true)
     } else {
@@ -624,13 +636,27 @@ export default function ClientGalleryView() {
     }
   }
 
-  function handleDownloadZip(hires = false) {
-    if (!gallery.allow_downloads) return
-    if (gallery.require_download_pin) { setPendingDownload({ type: 'zip', hires }); setShowPinGate(true) }
-    else doZipDownload(null, hires)
+  // Photos that can be downloaded: downloads on for the photo and its set.
+  const downloadableImages = images.filter(i => i.allow_downloads !== false)
+
+  // v1.7.0: the phone Download sheet can also zip just your favorites.
+  const downloadableFavorites = downloadableImages.filter(i => favorites.has(i.id))
+
+  // which: 'all' (Download all) or 'favorites'.
+  function handleDownloadZip(hires = false, which = 'all') {
+    const list = which === 'favorites' ? downloadableFavorites : downloadableImages
+    if (!gallery.allow_downloads || !list.length) return
+    if (gallery.require_download_pin) { setPendingDownload({ type: 'zip', hires, which }); setShowPinGate(true) }
+    else doZipDownload(null, hires, which)
   }
 
-  async function doZipDownload(pin = null, hires = false) {
+  async function doZipDownload(pin = null, hires = false, which = 'all') {
+    // v1.7.0 (145): photos with downloads off (their own switch or their
+    // set's) stay out of Download all; the image server refuses them too.
+    const favs = which === 'favorites'
+    const images = favs ? downloadableFavorites : downloadableImages
+    const zipTitle = favs ? `${gallery.title} - Favorites` : gallery.title
+    const logMeta = favs ? { favorites: true } : null
     const total = images.length
     const size = hires ? 'hires' : 'web'
     // Threshold is measured against ORIGINAL file sizes for both hi-res
@@ -666,7 +692,7 @@ export default function ClientGalleryView() {
         // 'download_all_queued' was never in gallery_activity_log's action
         // CHECK constraint, so every insert was rejected (23514) and queued
         // downloads never reached the activity feed, bell, or push.
-        if (!isPreview) logActivity(gallery.id, viewer?.id, 'download_all')
+        if (!isPreview) logActivity(gallery.id, viewer?.id, 'download_all', null, logMeta)
         await new Promise(r => setTimeout(r, 3000))
       } catch (err) { console.error(err) }
       finally { setDownloadingZip(false); setZipProgress(null) }
@@ -681,7 +707,7 @@ export default function ClientGalleryView() {
       const watermarkIds = images.map(i => i.watermark_id || null)
       const webKeys = images.map(i => i.web_r2_key || null)
       await downloadZip(
-        gallery.id, token, keys, names, gallery.title, pin,
+        gallery.id, token, keys, names, zipTitle, pin,
         hires ? 'hires' : 'web',
         watermarkIds,
         webKeys,
@@ -689,7 +715,7 @@ export default function ClientGalleryView() {
           ? (bytes) => setZipProgress(prev => ({ ...prev, bytes }))
           : (current, t) => setZipProgress(prev => ({ ...prev, current }))
       )
-      if (!isPreview) logActivity(gallery.id, viewer?.id, 'download_all')
+      if (!isPreview) logActivity(gallery.id, viewer?.id, 'download_all', null, logMeta)
       // Show completion state briefly before closing
       setZipProgress(prev => ({ ...prev, current: total, bytes: prev.totalBytes || prev.bytes }))
       await new Promise(r => setTimeout(r, 1200))
@@ -708,10 +734,10 @@ export default function ClientGalleryView() {
         else await downloadWebSize(pendingDownload.image.original_r2_key, pendingDownload.image.file_name.replace(/\.[^.]+$/, '_web.jpg'), token, pin, pendingDownload.image.watermark_id, pendingDownload.image.web_r2_key || null)
         if (!isPreview) logActivity(gallery.id, viewer?.id, 'download_single', pendingDownload.image.id)
       } else {
-        await doZipDownload(pin, pendingDownload?.hires || false)
+        await doZipDownload(pin, pendingDownload?.hires || false, pendingDownload?.which || 'all')
       }
       setPendingDownload(null)
-    } catch { setPinError('Something went wrong.') }
+    } catch (err) { setPinError(err?.message?.includes('Too many attempts') ? err.message : 'Something went wrong.') }
     finally { setPinLoading(false) }
   }
 
@@ -727,7 +753,33 @@ export default function ClientGalleryView() {
     </div>
   )
 
-  const activeImages = activeSetId ? images.filter(i => i.set_id === activeSetId) : images
+  // Favorites view: every hearted photo, across all sets, in gallery order.
+  const activeImages = favoritesOnly
+    ? images.filter(i => favorites.has(i.id))
+    : activeSetId ? images.filter(i => i.set_id === activeSetId) : images
+  const activeSet = sets.find(s => s.id === activeSetId)
+  const canDownloadAll = gallery.allow_downloads && downloadableImages.length > 0 && (gallery.download_watermarked || gallery.allow_hires_download)
+
+  // v1.7.0 phone bottom bar (same MobileBottomNav as the shot list page).
+  // Only what the gallery offers; with nothing beyond Photos (one set, no
+  // favorites, no downloads) there's no bar at all.
+  const navItems = [
+    { label: 'Photos', icon: Images, testId: 'gallery-nav-photos', active: !favoritesOnly && sheet !== 'sets' && sheet !== 'download',
+      onClick: () => { setSheet(null); setFavoritesOnly(false) } },
+    ...(sets.length > 1 ? [{ label: 'Sets', icon: Layers, testId: 'gallery-nav-sets', active: sheet === 'sets', onClick: () => setSheet('sets') }] : []),
+    ...(gallery.allow_favorites ? [{ label: 'Favorites', icon: Heart, testId: 'gallery-nav-favorites', active: favoritesOnly && !sheet,
+      badge: favorites.size || null, onClick: () => { setSheet(null); setFavoritesOnly(true) } }] : []),
+    ...(canDownloadAll ? [{ label: 'Download', icon: Download, testId: 'gallery-nav-download', active: sheet === 'download', onClick: () => setSheet('download') }] : []),
+  ]
+  const showNav = !desktop && navItems.length > 1
+  // On phones the Sets sheet replaces the sideways tabs.
+  const showTabs = sets.length >= 1 && !(showNav && sets.length > 1)
+  const viewLabel = favoritesOnly ? 'My favorites' : (sets.length > 1 && !desktop ? activeSet?.name : null)
+
+  function chooseSet(id) {
+    setActiveSetId(id)
+    setFavoritesOnly(false)
+  }
   const theme = getTheme(gallery.theme_color || 'light')
   const gridCols = gallery.grid_size === 'large' ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
   const gridGap = gallery.grid_spacing === 'large' ? 'gap-4' : 'gap-1'
@@ -736,7 +788,7 @@ export default function ClientGalleryView() {
   const eventDateStr = gallery.event_date ? new Date(gallery.event_date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : null
 
   return (
-    <div className="min-h-screen" style={{ background: theme.bg, ...themeStyle, overflowX: "hidden", minHeight: "100svh" }} onContextMenu={noContext}>
+    <div className="min-h-screen" style={{ background: theme.bg, ...themeStyle, overflowX: "hidden", minHeight: "100svh", paddingBottom: showNav ? 'calc(60px + env(safe-area-inset-bottom))' : undefined }} onContextMenu={noContext}>
 
       {isPreview && (
         <div style={{ background: '#6366f1', color: '#fff', textAlign: 'center', padding: '8px 16px', fontSize: 13, fontWeight: 500, letterSpacing: '0.01em' }}>
@@ -763,8 +815,13 @@ export default function ClientGalleryView() {
 
       <div className="sticky top-0 z-30 px-4 py-3 flex items-center justify-between"
         style={{ background: theme.bg, borderBottom: `1px solid ${theme.border}`, maxWidth: "100%", boxSizing: "border-box" }}>
-        <h1 className="text-sm font-semibold truncate" style={{ color: theme.text }}>{gallery.title}</h1>
-        {gallery.allow_downloads && (
+        <h1 className="text-sm font-semibold truncate" style={{ color: theme.text }}>
+          {gallery.title}
+          {viewLabel && <span data-testid="gallery-view-label" style={{ color: theme.muted, fontWeight: 400 }}> · {viewLabel}</span>}
+        </h1>
+        {/* Hidden only when every photo is view only (145). On phones with
+            the bottom bar, Download lives there instead. */}
+        {gallery.allow_downloads && !(images.length > 0 && downloadableImages.length === 0) && !(showNav && canDownloadAll) && (
           <DownloadMenu allowWebSize={gallery.download_watermarked} allowHires={gallery.allow_hires_download} onDownload={handleDownloadZip} loading={downloadingZip} />
         )}
       </div>
@@ -772,35 +829,58 @@ export default function ClientGalleryView() {
       {/* Set tabs -- shown even with just one set (v1.5.5) so the tab
           bar stays consistent whether a gallery has one collection or
           several, rather than appearing/disappearing based on count. */}
-      {sets.length >= 1 && (
-        <div className="overflow-x-auto"
+      {showTabs && (
+        <div className="flex items-center"
           style={{ borderBottom: `1px solid ${theme.border}`, background: theme.bg }}>
-          <div className="flex items-center px-4">
+          <div className="flex items-center px-4 overflow-x-auto flex-1 min-w-0">
             {sets.map(set => (
               <button
                 key={set.id}
-                onClick={() => setActiveSetId(set.id)}
+                onClick={() => chooseSet(set.id)}
                 className="px-4 py-3 text-sm font-medium whitespace-nowrap transition-colors relative"
                 style={{
-                  color: activeSetId === set.id ? theme.text : theme.muted,
+                  color: activeSetId === set.id && !favoritesOnly ? theme.text : theme.muted,
                   background: 'transparent',
                   border: 'none',
                   cursor: 'pointer',
                 }}>
                 {set.name}
-                {activeSetId === set.id && (
+                {activeSetId === set.id && !favoritesOnly && (
                   <div className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full"
                     style={{ background: theme.accent }} />
                 )}
               </button>
             ))}
           </div>
+          {/* v1.7.0: desktop "My favorites" view (phones use the bottom bar). */}
+          {desktop && gallery.allow_favorites && (
+            <button onClick={() => setFavoritesOnly(f => !f)} data-testid="gallery-favorites-toggle"
+              aria-pressed={favoritesOnly ? 'true' : 'false'}
+              className="mr-4 my-2 px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              style={{
+                border: `1px solid ${favoritesOnly ? theme.accent : theme.border}`,
+                color: favoritesOnly ? theme.accent : theme.muted,
+                background: 'transparent', cursor: 'pointer',
+              }}>
+              <Heart size={12} fill={favoritesOnly ? 'currentColor' : 'none'} />
+              My favorites{favorites.size ? ` (${favorites.size})` : ''}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Favorites view with nothing hearted yet. */}
+      {favoritesOnly && activeImages.length === 0 && (
+        <div className="px-6 py-16 text-center" data-testid="gallery-favorites-empty">
+          <Heart size={22} style={{ color: theme.muted, margin: '0 auto 10px' }} />
+          <p className="text-sm font-medium" style={{ color: theme.text }}>No favorites yet</p>
+          <p className="text-xs mt-1" style={{ color: theme.muted }}>Tap the heart on a photo to add it here.</p>
         </div>
       )}
 
       <div className={`${gridPad} grid ${gridCols} ${gridGap}`}>
         {activeImages.map((image, i) => (
-          <div key={image.id} className="relative overflow-hidden rounded-lg group" style={{ cursor: 'pointer' }} onClick={() => setLightboxIndex(i)}>
+          <div key={image.id} data-testid="client-image" className="relative overflow-hidden rounded-lg group" style={{ cursor: 'pointer' }} onClick={() => { setLightboxImages(activeImages); setLightboxIndex(i) }}>
             <img src={getPreviewUrl(image.preview_r2_key, token, image.updated_at)} alt="" loading="lazy" draggable={false} onContextMenu={noContext}
               className="w-full block aspect-square" style={{ objectFit: 'cover', userSelect: 'none', pointerEvents: 'none' }} />
             <div className="absolute inset-0 flex items-end justify-between p-2 opacity-0 group-hover:opacity-100 transition-opacity"
@@ -821,8 +901,8 @@ export default function ClientGalleryView() {
                   </button>
                 )}
               </div>
-              {gallery.allow_downloads && (
-                <div onClick={e => e.stopPropagation()}>
+              {gallery.allow_downloads && image.allow_downloads !== false && (
+                <div onClick={e => e.stopPropagation()} data-testid="client-image-download">
                   <GridDownloadButton allowWebSize={gallery.download_watermarked} allowHires={gallery.allow_hires_download} onDownload={hires => handleDownloadSingle(image, hires)} />
                 </div>
               )}
@@ -832,10 +912,10 @@ export default function ClientGalleryView() {
       </div>
 
       {lightboxIndex !== null && (
-        <Lightbox images={activeImages} index={lightboxIndex}
+        <Lightbox images={lightboxImages} index={lightboxIndex}
           onClose={() => setLightboxIndex(null)}
           onPrev={() => setLightboxIndex(i => Math.max(0, i - 1))}
-          onNext={() => setLightboxIndex(i => Math.min(activeImages.length - 1, i + 1))}
+          onNext={() => setLightboxIndex(i => Math.min(lightboxImages.length - 1, i + 1))}
           favorites={favorites} onToggleFavorite={handleToggleFavorite}
           allowDownloads={gallery.allow_downloads} allowWebSize={gallery.download_watermarked} allowHires={gallery.allow_hires_download}
           onDownload={handleDownloadSingle} allowComments={gallery.allow_comments} onComment={setActiveCommentImageId} token={token}
@@ -869,6 +949,71 @@ export default function ClientGalleryView() {
           notifyEmail={zipProgress.notifyEmail}
         />
       )}
+
+      {showNav && (
+        <MobileBottomNav items={navItems} activeColor={theme.text} inactiveColor={theme.muted}
+          navStyle={{ background: theme.bg, borderTop: `1px solid ${theme.border}` }} />
+      )}
+
+      {/* Sheets are portaled out of this page, so they get its theme too. */}
+      <BottomSheet open={showNav && sheet === 'sets'} onClose={() => setSheet(null)} zIndex={50}
+        sheetStyle={{ ...themeStyle, background: theme.bg, borderColor: theme.border }}>
+        <div className="px-5 pb-6" data-testid="gallery-sets-sheet">
+          <p className="text-sm font-semibold py-2" style={{ color: theme.text }}>Sets</p>
+          {sets.map(set => {
+            const count = images.filter(i => i.set_id === set.id).length
+            const current = set.id === activeSetId && !favoritesOnly
+            return (
+              <button key={set.id} onClick={() => { chooseSet(set.id); setSheet(null) }}
+                className="w-full flex items-center justify-between py-3.5 text-sm text-left"
+                style={{ color: theme.text, fontWeight: current ? 600 : 400, background: 'none', border: 'none', borderBottom: `1px solid ${theme.border}`, cursor: 'pointer' }}>
+                <span className="truncate">{set.name}</span>
+                <span className="flex items-center gap-2 shrink-0 text-xs" style={{ color: theme.muted }}>
+                  {gallery.allow_downloads && set.allow_downloads === false && <Lock size={12} aria-label="View only" />}
+                  {count}
+                  {current && <Check size={14} style={{ color: theme.accent }} />}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </BottomSheet>
+
+      <BottomSheet open={showNav && sheet === 'download'} onClose={() => setSheet(null)} zIndex={50}
+        sheetStyle={{ ...themeStyle, background: theme.bg, borderColor: theme.border }}>
+        <div className="px-5 pb-6" data-testid="gallery-download-sheet">
+          <p className="text-sm font-semibold py-2" style={{ color: theme.text }}>Download</p>
+          {[
+            { key: 'all', label: 'All photos', count: downloadableImages.length },
+            ...(gallery.allow_favorites ? [{ key: 'favorites', label: 'My favorites', count: downloadableFavorites.length }] : []),
+          ].map(row => (
+            <div key={row.key} data-testid={`gallery-download-${row.key}`} className="flex items-center justify-between gap-3 py-3"
+              style={{ borderBottom: `1px solid ${theme.border}` }}>
+              <span className="text-sm min-w-0" style={{ color: theme.text }}>
+                {row.label} <span className="text-xs" style={{ color: theme.muted }}>· {row.count}</span>
+              </span>
+              <span className="flex gap-2 shrink-0">
+                {[
+                  ...(gallery.download_watermarked ? [{ hires: false, label: gallery.allow_hires_download ? 'Web size' : 'Download' }] : []),
+                  ...(gallery.allow_hires_download ? [{ hires: true, label: gallery.download_watermarked ? 'Hi-res' : 'Download' }] : []),
+                ].map(opt => (
+                  <button key={opt.label} disabled={!row.count || downloadingZip}
+                    onClick={() => { setSheet(null); handleDownloadZip(opt.hires, row.key) }}
+                    className="px-3 py-1.5 rounded-lg text-xs font-medium"
+                    style={{ border: `1px solid ${theme.border}`, color: theme.text, background: 'transparent', opacity: !row.count ? 0.4 : 1, cursor: !row.count ? 'not-allowed' : 'pointer' }}>
+                    {opt.label}
+                  </button>
+                ))}
+              </span>
+            </div>
+          ))}
+          {images.length > downloadableImages.length && (
+            <p className="text-xs pt-3" style={{ color: theme.muted }}>
+              {images.length - downloadableImages.length} view-only photo{images.length - downloadableImages.length !== 1 ? 's are' : ' is'} left out.
+            </p>
+          )}
+        </div>
+      </BottomSheet>
 
       {gallery && gallery.show_guide && (
         <GalleryGuide gallery={gallery} />

@@ -17,6 +17,7 @@ import FolderCard from '../components/galleries/FolderCard.jsx'
 import Button from '../components/ui/Button.jsx'
 import Toast from '../components/ui/Toast.jsx'
 import { getPublicBaseUrl } from '../utils/publicBaseUrl.js'
+import { useAuthToken } from '../hooks/useAuthToken.js'
 
 const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December']
@@ -569,7 +570,8 @@ export default function Dashboard() {
   const [checklistDismissed, setChecklistDismissed] = useState(
     () => localStorage.getItem('fv-onboarding-dismissed') === 'true'
   )
-  const [authToken, setAuthToken] = useState(null)
+  // Kept current: the image links below carry it, and it expires hourly.
+  const authToken = useAuthToken()
 
   // Folder navigation state
   const [currentFolderId, setCurrentFolderId] = useState(null)   // null = root
@@ -642,14 +644,13 @@ export default function Dashboard() {
   async function loadData() {
     try {
       setLoading(true)
-      const [galleriesData, foldersData, bIds, tagsData, { data: photog }, { data: watermarks }, { data: { session } }] = await Promise.all([
+      const [galleriesData, foldersData, bIds, tagsData, { data: photog }, { data: watermarks }] = await Promise.all([
         getGalleries(),
         getFolders(),
         getBookmarkedGalleryIds(),
         getTags(),
         supabase.auth.getUser().then(({ data: { user } }) => { setPhotographerId(user.id); return supabase.from('photographers').select('first_shared_at, default_gallery_sort').eq('id', user.id).single() }),
         supabase.from('watermarks').select('id').limit(1),
-        supabase.auth.getSession(),
       ])
       setGalleries(galleriesData)
       setAllTags(tagsData)
@@ -658,7 +659,6 @@ export default function Dashboard() {
       setFirstSharedAt(photog?.first_shared_at || null)
       setDefaultGallerySort(photog?.default_gallery_sort || 'created_desc')
       setHasWatermark((watermarks?.length ?? 0) > 0)
-      setAuthToken(session?.access_token || null)
     } catch (err) {
       setError(err.message)
     } finally {

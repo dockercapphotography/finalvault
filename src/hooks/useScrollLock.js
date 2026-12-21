@@ -12,11 +12,46 @@ import { useEffect } from 'react'
 // everything behind it is truly locked. Centralized here so every
 // consumer (BottomSheet, PickerModal, MovePickerModal, etc.) gets real
 // scroll-lock automatically instead of each needing its own workaround.
+//
+// The page scrolls on <html>, not <body>: index.css gives html
+// `overflow-x: hidden`, which makes html the element whose overflow
+// controls the window's scrolling. So <html> has to be locked too, or a
+// mouse wheel / trackpad keeps scrolling the page behind an overlay.
+//
+// Locks are COUNTED, not saved-and-restored per caller. Overlays nest (a
+// page that locks while any modal is open, plus the modal's own lock; the
+// shot list's larger view plus its comments sheet), and React does not undo
+// effects in the reverse order it ran them: a parent's lock and a child's
+// lock that start in the same render start child-first, and when a whole
+// overlay closes the parent is undone first. With each caller restoring
+// "whatever it saw before", the last one to finish could put back
+// `overflow: hidden` after everything had closed, and the page stayed
+// frozen (found Dec 14: open a pose from the Comments tab, close its sheet,
+// close the pose). Now the first lock saves the page's own values and the
+// last unlock puts them back, whatever the order.
+let lockCount = 0
+let saved = null
+
+function lockPage() {
+  if (lockCount++ > 0) return
+  const root = document.documentElement
+  saved = { body: document.body.style.overflow, root: root.style.overflow }
+  document.body.style.overflow = 'hidden'
+  root.style.overflow = 'hidden'
+}
+
+function unlockPage() {
+  lockCount = Math.max(0, lockCount - 1)
+  if (lockCount > 0 || !saved) return
+  document.body.style.overflow = saved.body
+  document.documentElement.style.overflow = saved.root
+  saved = null
+}
+
 export function useScrollLock(active) {
   useEffect(() => {
     if (!active) return
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    lockPage()
 
     function isWithinScrollable(target) {
       let el = target
@@ -43,7 +78,7 @@ export function useScrollLock(active) {
     document.addEventListener('touchmove', blockTouch, { passive: false })
 
     return () => {
-      document.body.style.overflow = prevOverflow
+      unlockPage()
       document.removeEventListener('touchmove', blockTouch)
     }
   }, [active])
