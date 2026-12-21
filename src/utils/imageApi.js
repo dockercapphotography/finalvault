@@ -78,10 +78,12 @@ export async function updateImageName(imageId, fileName) {
   return data
 }
 
-export async function updateImageKeys(imageId, originalR2Key, previewR2Key) {
+// v1.7.1: a replaced photo keeps its row (name, order, set, favorites) and
+// gets new files.
+export async function replaceImageFiles(imageId, fields) {
   const { data, error } = await supabase
     .from('gallery_images')
-    .update({ original_r2_key: originalR2Key, preview_r2_key: previewR2Key })
+    .update({ ...fields, updated_at: new Date().toISOString() })
     .eq('id', imageId)
     .select()
     .single()

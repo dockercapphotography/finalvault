@@ -7,9 +7,9 @@ import {ArrowLeft, BarChart2, Check, ChevronLeft, ChevronRight, Copy, Download, 
 import PortalMenu from '../components/ui/PortalMenu.jsx'
 import RenameModal from '../components/ui/RenameModal.jsx'
 import { getGallery, updateGallery, getFolderAncestors, buildGalleryCrumbs, queueZipAsPhotographer, shouldQueueZip } from '../utils/galleryApi.js'
-import { getImages, deleteImage, saveImageOrder, updateImageName, updateImageKeys, setImagesAllowDownloads } from '../utils/imageApi.js'
+import { getImages, deleteImage, saveImageOrder, updateImageName, replaceImageFiles, setImagesAllowDownloads } from '../utils/imageApi.js'
 import { getBookmarkedImageIds } from '../utils/bookmarkApi.js'
-import { deleteFromR2, uploadToR2, buildOriginalKey, buildPreviewKey } from '../utils/r2.js'
+import { deleteFromR2, uploadToR2, buildOriginalKey, buildPreviewKey, buildWebKey } from '../utils/r2.js'
 import { supabase } from '../supabaseClient.js'
 import { useImageUpload } from '../hooks/useImageUpload.js'
 import { usePreviewUrls } from '../hooks/usePreviewUrls.js'
@@ -492,44 +492,65 @@ export default function GalleryDetail() {
     }
   }
 
+  // v1.7.1: the new photo gets all three files (original, preview, web-size)
+  // under a new name. The old ones are only removed once the photo's row
+  // points at the new ones, so a failed replace leaves the photo as it was.
   async function handleReplace(image, file) {
+    let token = null
+    let newKeys = []
     try {
       const { data: { session } } = await supabase.auth.getSession()
-      const token = session.access_token
+      token = session.access_token
       const ext = file.name.split('.').pop().toLowerCase()
-
-      // Upload new original (same key path, new uuid image id to bust cache)
       const newImageId = crypto.randomUUID()
-      const newOriginalKey = buildOriginalKey(photographerId, id, newImageId, ext)
-      const newPreviewKey = buildPreviewKey(photographerId, id, newImageId)
+      const originalKey = buildOriginalKey(photographerId, id, newImageId, ext)
+      const previewKey = buildPreviewKey(photographerId, id, newImageId)
+      const webKey = buildWebKey(photographerId, id, newImageId)
 
       setToast({ message: 'Uploading replacement…', type: 'success' })
 
-      // Generate preview with current active watermark
-      const { generatePreview } = await import('../utils/imageProcessor.js')
-      const previewBlob = await generatePreview(file, activeWatermark)
-
-      await Promise.all([
-        uploadToR2({ file, key: newOriginalKey, token }),
-        uploadToR2({
-          file: new File([previewBlob], `${newImageId}.webp`, { type: 'image/webp' }),
-          key: newPreviewKey,
-          token,
-        }),
+      // Preview and web-size copy with the gallery's current watermark
+      const { generatePreview, generateWebJpeg, getImageDimensions } = await import('../utils/imageProcessor.js')
+      const [previewBlob, webBlob, { width, height }] = await Promise.all([
+        generatePreview(file, activeWatermark),
+        generateWebJpeg(file, activeWatermark),
+        getImageDimensions(file),
       ])
 
-      // Delete old R2 files
+      newKeys = [originalKey, previewKey, webKey]
       await Promise.all([
-        deleteFromR2({ key: image.original_r2_key, token }),
-        deleteFromR2({ key: image.preview_r2_key, token }),
-      ]).catch(() => {})
+        uploadToR2({ file, key: originalKey, token }),
+        uploadToR2({ file: new File([previewBlob], `${newImageId}.webp`, { type: 'image/webp' }), key: previewKey, token }),
+        uploadToR2({ file: new File([webBlob], `${newImageId}.jpg`, { type: 'image/jpeg' }), key: webKey, token }),
+      ])
 
-      // Update DB with new keys
-      const updated = await updateImageKeys(image.id, newOriginalKey, newPreviewKey)
+      // The photo keeps its name; only the extension follows the new file.
+      const oldExt = (image.file_name.split('.').pop() || '').toLowerCase()
+      const fileName = oldExt === ext ? image.file_name : image.file_name.replace(/\.[^.]+$/, '') + '.' + ext
+
+      const updated = await replaceImageFiles(image.id, {
+        file_name: fileName,
+        original_r2_key: originalKey,
+        preview_r2_key: previewKey,
+        web_r2_key: webKey,
+        file_size: file.size,
+        preview_size: previewBlob.size,
+        web_size: webBlob.size,
+        file_type: file.type || 'application/octet-stream',
+        width,
+        height,
+        watermark_id: activeWatermark ? activeWatermark.id : null,
+      })
+      newKeys = []
       setImages(prev => prev.map(i => i.id === image.id ? { ...i, ...updated } : i))
       setCacheBusts(prev => ({ ...prev, [image.id]: Date.now() }))
       setToast({ message: 'Photo replaced', type: 'success' })
+
+      const oldKeys = [image.original_r2_key, image.preview_r2_key, image.web_r2_key].filter(Boolean)
+      await Promise.allSettled(oldKeys.map(key => deleteFromR2({ key, token })))
     } catch (err) {
+      // Remove whatever was uploaded for a replacement that didn't finish.
+      await Promise.allSettled(newKeys.map(key => deleteFromR2({ key, token })))
       setToast({ message: 'Replace failed: ' + err.message, type: 'error' })
     }
   }
