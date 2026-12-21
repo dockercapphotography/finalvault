@@ -8,14 +8,30 @@
 export const POSE_TAG_MODEL = '@cf/google/gemma-4-26b-a4b-it'
 
 // groups: [{ name, single_choice, tags: [{ tag, definition }] }] -- manual-only
-// tags already removed by the caller.
-export function buildPosePrompt(groups) {
+// tags already removed by the caller. existingTags: the tags the image
+// already has, so new-tag ideas don't repeat them.
+//
+// v1.7.0 follow-up (Dec 20): new tags used to be "ALWAYS suggest 1 to 3",
+// so nearly every pose came back with new tags, often rewordings of tags
+// the photographer already has. Now they're asked for only where the
+// vocabulary doesn't cover something, with a checklist of what to look at
+// (kind of shoot, clothing and accessories, props and setting, body
+// emphasis) and an empty list when it's all covered. A first version that
+// called new tags "usually not needed" stopped suggesting even obvious
+// gaps (bridal poses with no bride/veil tags got none), so it doesn't
+// discourage them any more than that.
+//
+// Names: many pose reference cards print the pose's name on the image (a
+// caption under the illustration). The model uses that text as the name
+// when there is one, and ignores watermarks, logos and signatures.
+export function buildPosePrompt(groups, existingTags = []) {
   const list = groups
     .filter(g => g.tags.length)
     .map(g => `- ${g.name}${g.single_choice ? ' (pick at most ONE)' : ''}: ${g.tags.map(t => t.tag).join(', ')}`)
     .join('\n')
   const defs = groups.flatMap(g => g.tags).filter(t => t.definition)
     .map(t => `- "${t.tag}": ${t.definition}`).join('\n')
+  const already = existingTags.map(t => String(t).trim()).filter(Boolean)
   return `You tag pose reference images (photos or illustrations) for a portrait and cosplay photographer.
 Look at the image and choose every tag that clearly applies, using ONLY tags from this vocabulary (copy them exactly).
 The words before each colon are group names, not tags: never include them. Skip any group where nothing applies (do not write "none").
@@ -23,11 +39,17 @@ ${list}
 ${defs ? `\nWhat some tags mean:\n${defs}\n` : ''}
 Only tag what is clearly visible. If the description you write contradicts a tag, drop the tag.
 List each tag once.
-Then ALWAYS suggest 1 to 3 new tags that are NOT in the vocabulary but would help a photographer find this exact pose later (pose details, body emphasis, props, setting, mood). Use plain, professional terms, including anatomical ones where relevant for boudoir work (e.g. "buttocks focus", "breast focus", "legs focus"); avoid slang. Return an empty list only if the vocabulary truly covers everything.
+${already.length ? `This image already has these tags: ${already.join(', ')}.\n` : ''}Then suggest up to 3 new tags for anything important a photographer would search for that the vocabulary does not cover. Check especially:
+- the kind of shoot or occasion (for example bridal, maternity, graduation, boudoir, cosplay)
+- notable clothing, costume or accessories (for example wedding dress, veil, bouquet, armor, wig)
+- props and the setting (for example chair, staircase, window light, forest)
+- body emphasis (plain, professional terms, including anatomical ones where relevant for boudoir work, e.g. "buttocks focus", "breast focus", "legs focus"; avoid slang)
+Do not suggest a synonym, plural or rewording of a vocabulary tag or of a tag the image already has. If the vocabulary already covers everything important, return an empty list.
 Also give the pose a short name of 2 to 5 words that a photographer would know it by (for example "Over the Shoulder Glance"), in Title Case.
+If the image itself shows a caption or title naming the pose (printed text such as a label under an illustration, for example "Veil Blowing Behind"), use that text as the name, exactly as written, in Title Case. Ignore watermarks, logos, signatures, website addresses and studio names: they are not pose names.
 The description must be ONE sentence of at most 25 words.
 Reply with JSON only, no other text:
-{"tags": [<tags from the vocabulary>], "new_tags": [<1 to 3 new tags>], "description": "<one sentence, max 25 words, describing the pose>", "name": "<2 to 5 word name>"}
+{"tags": [<tags from the vocabulary>], "new_tags": [<0 to 3 new tags>], "description": "<one sentence, max 25 words, describing the pose>", "name": "<2 to 5 word name>"}
 Your whole reply must be that JSON object.`
 }
 
@@ -51,12 +73,31 @@ export function extractReply(result) {
 
 const norm = (t) => String(t).toLowerCase().trim().replace(/^[^:]+:\s*/, '').replace(/\s+/g, ' ')
 
+// For spotting near-duplicates of tags you already have: the same words in
+// any order, ignoring plurals, punctuation and a few small linking words.
+// Deliberately conservative (no "sounds similar" matching), so a tag that
+// really is different is never dropped: "legs focus", "leg focus" and
+// "focus on legs" match; "leg focus" and "thigh focus" don't.
+const LINKING_WORDS = new Set(['a', 'an', 'the', 'on', 'of', 'in', 'with', 'and'])
+function singular(w) {
+  if (w.length > 4 && w.endsWith('ies')) return w.slice(0, -3) + 'y'
+  if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') && !w.endsWith('us') && !w.endsWith('is')) return w.slice(0, -1)
+  return w
+}
+export function tagKey(t) {
+  const words = norm(t).replace(/[^a-z0-9\s-]/g, ' ').split(/[\s-]+/)
+    .filter(w => w && !LINKING_WORDS.has(w)).map(singular)
+  return words.sort().join(' ')
+}
+
 // Keep only vocabulary tags (once each, at most one per single-choice group),
 // drop tags the image already has, and tidy the new-tag suggestions.
 export function cleanSuggestions(reply, groups, existingTags = []) {
   const groupOf = new Map()
   for (const g of groups) for (const t of g.tags) groupOf.set(t.tag, g)
   const have = new Set(existingTags.map(norm))
+  // Near-duplicate check for new tags: your vocabulary and the image's tags.
+  const knownKeys = new Set([...groupOf.keys(), ...existingTags].map(tagKey))
 
   const tags = []
   const usedSingle = new Set()
@@ -72,10 +113,13 @@ export function cleanSuggestions(reply, groups, existingTags = []) {
   }
 
   const newTags = []
+  const newKeys = new Set()
   for (const raw of reply?.new_tags ?? []) {
     const t = norm(raw)
-    if (!t || t.length > 60 || groupOf.has(t) || have.has(t) || newTags.includes(t)) continue
+    const key = tagKey(t)
+    if (!t || !key || t.length > 60 || knownKeys.has(key) || newKeys.has(key)) continue
     newTags.push(t)
+    newKeys.add(key)
     if (newTags.length === 3) break
   }
 

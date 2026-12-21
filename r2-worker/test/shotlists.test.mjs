@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { handleShotListUpload, sniffImage } from '../src/handlers/shotListUpload.js'
 import { verifyShotListAccess } from '../src/middleware/shotListAccess.js'
 import { handleSuggestPoseTags } from '../src/handlers/poseTags.js'
-import { buildPosePrompt, extractReply, cleanSuggestions } from '../src/utils/poseTagging.js'
+import { buildPosePrompt, extractReply, cleanSuggestions, tagKey } from '../src/utils/poseTagging.js'
 import { _resetAuthCaches } from '../src/middleware/auth.js'
 
 const CORS = { 'Access-Control-Allow-Origin': '*' }
@@ -294,11 +294,48 @@ test('buildPosePrompt leaves out empty groups and marks single choice', () => {
   assert.match(p, /"full body": head to feet/)
 })
 
+test('buildPosePrompt: new tags only for gaps, with a checklist; existing tags listed', () => {
+  const groups = [{ name: 'framing', single_choice: true, tags: [{ tag: 'full body' }] }]
+  const p = buildPosePrompt(groups, ['legs focus', 'window light'])
+  assert.doesNotMatch(p, /ALWAYS/)
+  assert.doesNotMatch(p, /usually not needed/)
+  assert.match(p, /the kind of shoot or occasion \(for example bridal/)
+  assert.match(p, /wedding dress, veil/)
+  assert.match(p, /If the vocabulary already covers everything important, return an empty list/)
+  assert.match(p, /choose every tag that clearly applies/)
+  assert.match(p, /"new_tags": \[<0 to 3 new tags>\]/)
+  assert.match(p, /already has these tags: legs focus, window light\./)
+  assert.doesNotMatch(buildPosePrompt(groups), /already has these tags/)
+  // A name printed on the image is used as the name; watermarks aren't.
+  assert.match(p, /If the image itself shows a caption or title naming the pose/)
+  assert.match(p, /use that text as the name, exactly as written/)
+  assert.match(p, /Ignore watermarks, logos, signatures/)
+})
+
+test('tagKey matches plurals, word order and linking words, nothing looser', () => {
+  assert.equal(tagKey('legs focus'), tagKey('leg focus'))
+  assert.equal(tagKey('Focus on Legs'), tagKey('leg focus'))
+  assert.equal(tagKey('over-the-shoulder glance'), tagKey('glance over shoulder'))
+  assert.equal(tagKey('accessories'), tagKey('accessory'))
+  assert.notEqual(tagKey('leg focus'), tagKey('thigh focus'))
+  assert.notEqual(tagKey('dress'), tagKey('dres'))
+  assert.equal(tagKey('chiaroscuro lighting'), 'chiaroscuro lighting')
+})
+
+test('cleanSuggestions drops new tags that reword a vocabulary tag, an existing tag or each other', () => {
+  const groups = [{ name: 'emphasis', single_choice: false, tags: [{ tag: 'leg focus' }, { tag: 'prop' }] }]
+  const r = cleanSuggestions({ tags: [], new_tags: ['legs focus', 'props', 'Window Light', 'window lights', 'fur rug', 'over the shoulder'] },
+    groups, ['looking over shoulder'])
+  assert.deepEqual(r.newTags, ['window light', 'fur rug', 'over the shoulder'])
+  const r2 = cleanSuggestions({ tags: [], new_tags: ['shoulder over'] }, groups, ['over the shoulder'])
+  assert.deepEqual(r2.newTags, [])
+})
+
 test('cleanSuggestions caps new tags at 3 and drops vocabulary words from them', () => {
   const groups = [{ name: 'people', single_choice: false, tags: [{ tag: 'solo' }] }]
-  const r = cleanSuggestions({ tags: ['SOLO', 'solo'], new_tags: ['Solo', 'a', 'b', 'c', 'd'], description: 3 }, groups)
+  const r = cleanSuggestions({ tags: ['SOLO', 'solo'], new_tags: ['Solo', 'x', 'y', 'z', 'w'], description: 3 }, groups)
   assert.deepEqual(r.tags, ['solo'])
-  assert.deepEqual(r.newTags, ['a', 'b', 'c'])
+  assert.deepEqual(r.newTags, ['x', 'y', 'z'])
   assert.equal(r.description, '')
 })
 

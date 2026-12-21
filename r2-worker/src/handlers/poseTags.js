@@ -58,7 +58,7 @@ export async function handleSuggestPoseTags(request, env, corsHeaders) {
     result = await env.AI.run(POSE_TAG_MODEL, {
       messages: [{ role: 'user', content: [
         { type: 'image_url', image_url: { url: dataUri } }, // Gemma: image before text
-        { type: 'text', text: buildPosePrompt(groups) },
+        { type: 'text', text: buildPosePrompt(groups, image.tags || []) },
       ] }],
       // Gemma 4 thinks before answering by default and can spend the whole
       // budget doing it; this turns that off (tested Nov 15).
