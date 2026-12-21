@@ -4,6 +4,74 @@ All notable changes to FinalVault are documented here.
 
 ---
 
+## v1.7.0 — December 20, 2026
+
+### New Features
+
+**Pose Library**
+- A new Pose Library page (sidebar, and under More on phones) for your pose reference photos: upload, name and describe each pose, tag it, and archive poses you no longer use
+- Folders: put poses in as many folders as you like, filter by folder or "Not in a folder", and add a selection to a folder in one go; deleting a folder keeps its poses
+- Tag list: your tags in groups with definitions, a "manual only" option, and counts that open the poses using a tag; renaming a tag onto another merges them on every pose, and deleting a tag takes it off its poses
+- AI suggestions (premium accounts): Suggest tags, a name and a description for one pose or a whole selection; nothing is applied until you accept it, one at a time or with Add all suggestions
+- Rotate a pose image a quarter turn at a time; the old file is replaced
+- Select poses with a long press on phones
+
+**Shot Lists**
+- Every session can have a Shot List: add poses from the library (or a whole folder), arrange them in sections by dragging, and add a note to each one. Shot lists are for every account, not just premium
+- The New Session wizard ends with an optional Shot List step
+- Share the list with a link. Clients join with their name and email, favorite poses, comment on a pose or on the whole list, and add photos of their own ideas (compressed in the browser, with a per-person limit); you approve or reject each one before it joins the list under "From clients"
+- Comments read like a chat on both sides, and new messages arrive live
+- Per-list settings: link on or off, lock the list (view only), favorites, comments and uploads on or off, approval for client photos, and an optional access code
+- Email the list to clients from the card's Share menu, with your own Shot List Email templates (Account -> Templates) and a default
+- Reply emails: after you reply in a conversation and go quiet for 10 minutes, everyone who commented there gets one email, unless they've had the list open since; each email links straight to the conversation and has an unsubscribe link
+- Shot list activity (favorites, comments, client photos) in the bell, updated in place per person, and as push notifications, each with its own setting
+- Client Portal: a new Shot lists page lists the client's shot lists, marks ones they haven't joined yet, shows any access code, and opens the list with their name and email already filled in
+- Download PDF: a shoot-day list with a box to tick off each pose, its photo, your note and who favorited it, grouped by section with client photos last, or only the favorited poses
+
+**Galleries**
+- Gallery Settings has a Watermark picker: a named watermark, your account default, or No watermark. New uploads use it straight away, and you choose whether to redo the photos already in the gallery, which runs right in Settings with a progress bar. The Watermark dialog on the gallery page can also remove a watermark
+- View-only sets and photos: turn downloads off for a set (set menu) or for single photos (photo menu or the selection bar). Clients can still view, favorite and comment, but get no download button and Download all leaves them out; a photo downloads only if both it and its set allow it. Gallery templates and New Gallery can start a set as view only
+- Client galleries on phones have a bottom bar: Photos, Sets (a sheet in place of the sideways tabs), Favorites and Download (all photos or just favorites). Each item shows only when the gallery offers it
+- Clients can view just their favorites: from the bar on phones, or a My favorites toggle by the set tabs on computers
+
+**New UI (preview)**
+- A "New UI" switch in the header shows a redesigned Session page: a title card, sections that fold to one line on phones, and a shot list card with tabs for Poses, From clients and Comments, a settings side panel and a larger pose view. It's optional for now while we collect feedback from photographers
+
+### Improvements
+
+- Admin: an AI usage page with the bill worked out per UTC day, and a per-account AI tagging switch
+- Closing a dialog never leaves the page stuck without scrolling
+- Menus that open near the edge stay on screen, and pickers (clients, templates, galleries) slide up from the bottom on phones; the invoice editor's More menu uses the shared menu
+
+### Fixes
+
+- Photos (and pose and folder thumbnails) load again after FinalVault has been in the background or offline, without a refresh: image links renew with your login and failed loads retry
+- Deleting a photo clears it from client favorites, gallery and folder covers and the activity feed, instead of leaving broken images; existing broken ones were cleaned up
+- Removing a folder cover no longer deletes the photo it came from
+- Re-watermarking replaces the web-size download as well as the preview (before, downloads kept the old watermark)
+- The confirm for deleting a favorites list no longer runs off the screen
+
+### Security & reliability
+
+- Another security review closed direct table access for signed-out visitors: shot lists, galleries and viewer data are only reachable through token-checked database functions, and new database functions start closed
+- The admin flag on accounts can only be changed by an admin
+- The image server checks a signed-in photographer's token itself
+- The image server refuses downloads of view-only photos, for single downloads, instant ZIPs and background ZIPs, even from a direct link
+- Dependencies updated with security fixes
+
+### Notes
+
+- Database migrations 122-146 (all live before release except 136): 122 (pose library), 123 (shot lists), 124 (shot list viewer functions), 125 (admin flag protection, already live since November), 126 (pose folders), 127 (Pose Library on the phone menu), 128 (AI tagging for premium), 129 (tag list), 130-131 (suggested names and descriptions), 132 (Admin AI usage), 133 (shot list branding), 134 (profile photos), 135 and 137 (security lockdown), 138 (access code), 139 (live updates), 140 (shot list emails), 141 (notifications), 142 (reply emails), 143 (shot lists in the Client Portal), 144 (deleted photos cleared from favorites and covers), 145 (view-only sets and photos), 146 (No watermark)
+- **Run `sql/136_close_session_submission_insert.sql` right after this release is live**; before that it would break the live walk-up submission form
+- New Edge Functions `send-shot-list-email` and `send-shot-list-replies` (`--no-verify-jwt`); `send-activity-push` gains a `shot_list` mode (`--no-verify-jwt`). Reply emails and shot list pushes run from pg_cron every minute and use the `activity_push_secret` Vault secret
+- `r2-worker`: `/shot-list-upload`, `?shot_list=` previews for shot list viewers, `/poses/suggest-tags` (Workers AI, `@cf/google/gemma-4-26b-a4b-it`), JWT verification, the view-only download check (`fv_download_blocked_keys`), and `/upload` counting only the size difference when a web-size copy is replaced
+- New dependency: `jspdf` (loaded only when a PDF is made)
+- New Playwright coverage: `pose-library`, `pose-ai-suggest`, `pose-names`, `pose-rotate`, `pose-tag-list`, `shot-list-editor`, `shot-list-wizard`, `shot-list-page`, `shot-list-notifications`, `shot-list-pdf`, `client-portal-shot-lists`, `session-new-ui`, `scroll-lock`, `download-blocking`, `gallery-bottom-nav`; worker tests `downloads` and `upload`. Test viewers use example.com addresses, which reply emails never mail
+- Database behaviour tests 275 and 280-312 in `test/sql/`
+- Test-only fix: the Gallery Templates tests match the New button exactly (the header's New UI switch came first)
+
+---
+
 ## v1.6.1 — November 13, 2026
 
 ### Fixes

@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom'
 import Header from './Header.jsx'
 import Sidebar from './Sidebar.jsx'
 
-const VERSION = '1.6.1'
+const VERSION = '1.7.0'
 // __BUILD_DATE__ is injected by Vite's `define` at build time (see
 // vite.config.js) -- NOT computed here. Computing it here with `new
 // Date()` would run in the browser at page-load time, so it would show
@@ -115,6 +115,42 @@ export default function PageWrapper({ session, children }) {
               </div>
               {/* Scrollable content */}
               <div className="overflow-y-auto px-6 py-4 space-y-5 text-sm" style={{ color: 'var(--text)' }}>
+                <Section title="v1.7.0 — December 20, 2026">
+                  <Group label="Pose Library">
+                    <Item>A new Pose Library for your reference photos, with folders, tags, names and descriptions</Item>
+                    <Item>Suggest tags, a name and a description for a pose with AI (premium), and keep only what you accept</Item>
+                    <Item>Organize your tag list into groups, and rename, merge or delete tags across every pose</Item>
+                    <Item>Rotate a pose image that came in sideways</Item>
+                  </Group>
+                  <Group label="Shot Lists">
+                    <Item>Plan a session's poses on its own Shot List, in sections, with a note on each pose</Item>
+                    <Item>Add a shot list right from the New Session wizard</Item>
+                    <Item>Share a link: clients favorite poses, comment, and send photos of ideas for you to approve</Item>
+                    <Item>Chat with clients about a pose or the whole list, live</Item>
+                    <Item>Optional access code, and turn favorites, comments or uploads on and off per list</Item>
+                    <Item>Email the list to clients with your own templates; they get an email when you reply</Item>
+                    <Item>Shot list activity in the bell and push notifications</Item>
+                    <Item>Clients find their shot lists in the Client Portal</Item>
+                    <Item>Download a shoot-day PDF with a box to tick off each pose, or just the favorites</Item>
+                  </Group>
+                  <Group label="Galleries">
+                    <Item>Change a gallery's watermark in Gallery Settings, or choose No watermark, and redo the photos already in it right there</Item>
+                    <Item>Make a set or a single photo view only: clients can still view, favorite and comment, but not download it</Item>
+                    <Item>On phones, client galleries have a bottom bar for sets, favorites and downloads</Item>
+                    <Item>Clients can view just their favorites, and download them, on phones and computers</Item>
+                  </Group>
+                  <Group label="Improvements">
+                    <Item>Try the redesigned Session page with the New UI switch in the header, and tell us what you think</Item>
+                    <Item>Menus stay on screen, and pickers slide up from the bottom on phones</Item>
+                    <Item>Security and reliability improvements throughout</Item>
+                  </Group>
+                  <Group label="Fixes">
+                    <Item>Photos load again after coming back to FinalVault, without a refresh</Item>
+                    <Item>Deleting a photo also clears it from favorites and covers</Item>
+                    <Item>Re-watermarking a photo now updates the web-size download too</Item>
+                    <Item>Deleting a favorites list asks first without running off the screen</Item>
+                  </Group>
+                </Section>
                 <Section title="v1.6.1 — November 13, 2026">
                   <Group label="Fixes">
                     <Item>Contracts now show their formatting (headings, bold, italic, lists) when you review them before sending, on the contract page, on your client's signing page, and in the signed PDF</Item>

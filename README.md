@@ -31,10 +31,10 @@ Clients get a beautiful, branded gallery experience with no account required. Th
 - **Gallery management** — create galleries with client name, event details, internal notes, and named photo sets
 - **Folder organization** — organize galleries into nested folders with drag-and-drop, breadcrumb navigation, full path tracking, custom folder cover photos, and the ability to move a folder (with its entire contents) into another folder
 - **8 color themes** — Light, Dark, Slate, Dusk, Ember, Sage, Blush, Noir — applied per gallery
-- **Watermarking** — upload watermark images, configure opacity/position/scale, apply per image, set, or in bulk
+- **Watermarking** — upload watermark images, configure opacity/position/scale, apply per image, set, or in bulk; change a gallery's watermark (or turn it off) in Gallery Settings and redo existing photos in place
 - **Gallery templates** — save your preferred settings as a reusable template for faster gallery creation
 - **Flexible downloads** — three independent download types: gallery display (WebP preview), web-size JPEG (generated at upload time, served directly), and full-resolution original; both web-size and full-resolution ZIP downloads of large galleries (over 25 images or 250MB) process in the background with an email link when ready, from either the client-facing gallery or your own dashboard; a repeated request for the exact same set of photos reuses an already-prepared ZIP instead of rebuilding it
-- **Access controls** — gallery password, download PIN, expiry date, active/inactive toggle
+- **Access controls** — gallery password, download PIN, expiry date, active/inactive toggle; view-only sets and photos that clients can see but not download (enforced by the image server)
 - **Expiry reminders** — automatically email clients before their gallery expires (1, 3, 7, 14, or 30 days warning)
 - **Activity feed** — see who viewed, favorited, downloaded, and commented across all galleries
 - **Client Favorites** — see exactly which images each client favorited, with timestamps and a lightbox viewer
@@ -57,6 +57,8 @@ Clients get a beautiful, branded gallery experience with no account required. Th
 - **Invoicing** — itemized invoices from your own catalog with tax, discount and notes; payment schedules (retainer + balance or any split) and a payment log; reusable invoice templates; email invoices and reminders with a PDF attached and a Pay button to your Venmo/PayPal/Cash App/Ko-fi (or Zelle details); PDF download with a light-background logo option; bookings create a draft invoice automatically; contract variables for invoice totals and due dates
 - **Financials** — collected this year, outstanding, overdue and drafts at a glance, every invoice in one filterable list, and a CSV export of payments for any date range
 - **Customizable phone menu** — pick the 4 pages on the bottom bar; everything else is under More
+- **Pose Library** — keep your pose reference photos in one place with folders, grouped tags, names and descriptions; optional AI suggestions for tags, names and descriptions (premium) that are only applied when you accept them; rotate images; long-press selection on phones
+- **Shot Lists** — plan each session's poses in sections with notes, from the library or the New Session wizard; share a link where clients favorite poses, chat about them, and suggest their own photos for your approval; optional access code and per-list settings; email the list with your own templates, reply emails to clients, bell and push notifications, and a shoot-day PDF with tick boxes
 - **Client reviews** — request a review from any private session by email or a shareable link; clients write it on a branded page and can pick a photo from their session's galleries; approve, edit, or reject from the session or the Website editor, and approved reviews join your website's Testimonials; reusable Review Request Templates with variables and a default (three included); bell, push, and email alerts, with the email switchable off
 
 ### For Clients
@@ -65,13 +67,15 @@ Clients get a beautiful, branded gallery experience with no account required. Th
 - **Gallery Guide** — first-time visitors see a short onboarding modal explaining how to download, favorite, and comment; steps adjust dynamically based on what's enabled
 - **Set tabs** — galleries organized into named sections (Previews, Finals, etc.)
 - **Full-screen lightbox** — pinch-to-zoom, double-tap, swipe navigation, body scroll lock
-- **Favorites** — heart individual images; your photographer can see your picks
+- **Favorites** — heart individual images, view just your favorites and download them; your photographer can see your picks
+- **Phone-friendly** — on phones, a bottom bar for sets, favorites and downloads
 - **Comments** — leave notes on specific images, including from inside the lightbox; the photographer can reply, and each client only sees their own comments and the photographer's replies
 - **Downloads** — web-size JPEG or full-resolution original, individual or full-gallery ZIP; large web-size or full-resolution ZIPs are prepared in the background with an email link when ready
 - **Client Portal** — a single link showing all of your galleries (grouped by session, with search/sort/filter once you have several), contracts awaiting or already signed with downloadable PDFs, and any outstanding questionnaires; password- or PIN-protected galleries show their access code directly in the portal with one-click copy, and open in a new tab so the code stays visible while you browse
 - **iOS native downloads** — save directly to Photos via the system share sheet
 - **Right-click and drag protection** on preview images
 - **Invoices in the portal** — see what's due and what's paid, pay through your photographer's payment link, and download a PDF of any invoice
+- **Shot lists** — open your session's shot list from a link or your Client Portal, favorite the poses you love, chat with your photographer about any of them, and send photos of your own ideas
 - **Leave a review** — from your photographer's link, write a few words on a simple branded page, optionally pick a favorite photo from your session, and choose whether it can appear on their website
 - **Mobile PWA** — installable as a home screen app on iOS and Android
 
@@ -199,7 +203,7 @@ npx playwright install
 npx playwright test
 ```
 
-530 end-to-end tests covering auth, client gallery access, photographer workflows, gallery guide, category tags, dashboard sort/filter, uploads, the microsite editor and public preview, and admin.
+About 700 end-to-end tests covering auth, client gallery access, photographer workflows, gallery guide, category tags, dashboard sort/filter, uploads, the microsite editor and public preview, invoicing, the Pose Library, shot lists, and admin.
 
 ---
 
@@ -234,6 +238,18 @@ npx playwright test
 | `invoice_templates` | Reusable invoice templates (+ `invoice_template_items`, `invoice_template_schedule`) |
 | `invoice_email_templates` | Invoice and payment reminder email templates |
 | `invoice_email_log` | Every invoice email sent |
+| `pose_library_images` | Pose reference photos: name, description, tags, suggested tags |
+| `pose_folders` | Pose folders (+ `pose_folder_items`) |
+| `pose_tag_groups` | Tag groups for the pose tag list (+ `pose_tag_vocabulary`) |
+| `session_shot_lists` | One shot list per session, with its link and settings |
+| `shot_list_sections` | Sections within a shot list |
+| `shot_list_items` | Poses on a shot list (from the library or client photos) |
+| `shot_list_viewers` | Clients who joined a shot list |
+| `shot_list_favorites` | Client favorites on shot list poses |
+| `shot_list_comments` | Comments on a pose or the whole list |
+| `shot_list_activity` | Shot list activity batched for notifications |
+| `shot_list_email_templates` | Shot list email templates (+ `shot_list_email_log`) |
+| `ai_usage_log` | AI suggestion usage, for the Admin bill |
 
 All tables use Row Level Security (RLS). Photographers access only their own data. Clients access galleries via share token through anon RLS policies.
 
