@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Upload, FolderPlus, ListPlus, Sparkles, FolderInput, FolderMinus, Tag, Archive, ArchiveRestore, Folder, MoreVertical, Pencil, Trash2 } from 'lucide-react'
+import { Upload, FolderPlus, ListPlus, Sparkles, Wand2, FolderInput, FolderMinus, Tag, Archive, ArchiveRestore, Folder, MoreVertical, Pencil, Trash2 } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import Button from '../components/ui/Button.jsx'
 import Modal from '../components/ui/Modal.jsx'
@@ -15,6 +15,7 @@ import PoseDetail from '../components/poses/PoseDetail.jsx'
 import PoseUploadModal from '../components/poses/PoseUploadModal.jsx'
 import FolderPickerDialog from '../components/poses/FolderPickerDialog.jsx'
 import PoseTagList from '../components/poses/PoseTagList.jsx'
+import PoseTagTidy from '../components/poses/PoseTagTidy.jsx'
 import PortalMenu from '../components/ui/PortalMenu.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
@@ -124,6 +125,7 @@ export default function PoseLibrary() {
   const [bulkTags, setBulkTags] = useState([])
   const [confirmDeletePose, setConfirmDeletePose] = useState(null)
   const [newGroupOpen, setNewGroupOpen] = useState(false)
+  const [tidyOpen, setTidyOpen] = useState(false)
   const [tagSearch, setTagSearch] = useState('')
   const [tagShow, setTagShow] = useState(null)
   const [aiAllowed, setAiAllowed] = useState(false)
@@ -306,6 +308,16 @@ export default function PoseLibrary() {
     patchPose(pose.id, { tags, suggested_tags, suggested_new_tags, suggested_new_tag_groups })
     try { await updatePose(pose.id, { tags, suggested_tags, suggested_new_tags, suggested_new_tag_groups, tagged_at: new Date().toISOString() }) }
     catch (err) { patchPose(pose.id, before); showError(err) }
+  }
+
+  // "Use bridal instead": the pose gets the tag you already have, and the
+  // suggested new one is dropped.
+  async function handleUseExistingTag(pose, newTag, existing) {
+    const tags = pose.tags.includes(existing) ? pose.tags : [...pose.tags, existing]
+    const suggested_tags = (pose.suggested_tags || []).filter(t => t !== existing)
+    const suggested_new_tags = (pose.suggested_new_tags || []).filter(t => t !== newTag && t !== existing)
+    const suggested_new_tag_groups = dropGroups(pose.suggested_new_tag_groups, [newTag, existing])
+    await savePoseFields(pose, { tags, suggested_tags, suggested_new_tags, suggested_new_tag_groups, tagged_at: new Date().toISOString() })
   }
 
   // Everything in the Suggestions box at once: tags, name and description.
@@ -545,6 +557,7 @@ export default function PoseLibrary() {
       onCreateFolder={handleCreateFolder}
       onAcceptSuggested={tags => handleAcceptSuggested(openPose, tags)}
       onDismissSuggested={tag => handleDismissSuggested(openPose, tag)}
+      onUseExistingTag={(newTag, existing) => handleUseExistingTag(openPose, newTag, existing)}
       onArchive={() => handleArchive([openPose.id], true)}
       onUnarchive={() => handleArchive([openPose.id], false)}
       onDelete={() => setConfirmDeletePose(openPose)}
@@ -615,7 +628,10 @@ export default function PoseLibrary() {
         onClearAllFilters={tab === 'tags' ? () => { setTagShow(null); setTagSearch('') } : clearFilters}
         primaryAction={{ label: 'Upload poses', icon: Upload, onClick: () => setUploadOpen(true) }}
         secondaryActions={tab === 'tags'
-          ? [{ label: 'New Group', icon: ListPlus, onClick: () => setNewGroupOpen(true), iconOnly: true }]
+          ? [
+            { label: 'Tidy up', icon: Wand2, onClick: () => setTidyOpen(true) },
+            { label: 'New Group', icon: ListPlus, onClick: () => setNewGroupOpen(true), iconOnly: true },
+          ]
           : [{ label: 'New Folder', icon: FolderPlus, onClick: () => setFolderNameDialog({ mode: 'new' }), iconOnly: true }]}
       />
 
@@ -675,6 +691,17 @@ export default function PoseLibrary() {
           onNewGroupClose={() => setNewGroupOpen(false)}
           onPosesChanged={load}
           onShowPoses={showPosesTagged}
+          onToast={setToast}
+        />
+      )}
+
+      {tidyOpen && (
+        <PoseTagTidy
+          vocabulary={vocabulary}
+          tagCounts={tagCounts}
+          aiAllowed={aiAllowed}
+          onChanged={load}
+          onClose={() => setTidyOpen(false)}
           onToast={setToast}
         />
       )}
@@ -825,7 +852,7 @@ export default function PoseLibrary() {
       {bulkTagsOpen && (
         <Modal title={`Add tags to ${selectedIds.size} pose${selectedIds.size === 1 ? '' : 's'}`} onClose={() => { setBulkTagsOpen(false); setBulkTags([]) }} size="sm">
           <div className="space-y-4">
-            <TagInput value={bulkTags} onChange={setBulkTags} allTags={allTags} placeholder="Add a tag…" floating />
+            <TagInput value={bulkTags} onChange={setBulkTags} allTags={allTags} placeholder="Add a tag…" floating suggestSimilar />
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => { setBulkTagsOpen(false); setBulkTags([]) }}>Cancel</Button>
               <Button onClick={handleBulkAddTags} disabled={!bulkTags.length}>Add tags</Button>

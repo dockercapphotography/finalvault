@@ -11,7 +11,7 @@ import { handlePdfUpload } from './handlers/upload-pdf.js'
 import { handleContractPdf } from './handlers/contract-pdf.js'
 import { handleZipJobs, handleZipJobStatus, handleZipJobDownload, handleZipJobExpire } from './handlers/zip-jobs.js'
 import { handleShotListUpload } from './handlers/shotListUpload.js'
-import { handleSuggestPoseTags } from './handlers/poseTags.js'
+import { handleSuggestPoseTags, handleTidyPoseTags } from './handlers/poseTags.js'
 
 // Re-exported so the Workflows binding (see wrangler.jsonc) can find the
 // class -- Cloudflare's Workflows runtime looks for the named export in
@@ -73,6 +73,9 @@ export default {
       // ── AI pose-tag suggestions (JWT + account flag + daily cap) ───────
       if (request.method === 'POST' && pathname === '/poses/suggest-tags') {
         return await handleSuggestPoseTags(request, env, CORS_HEADERS)
+      }
+      if (request.method === 'POST' && pathname === '/poses/tidy-tags') {
+        return await handleTidyPoseTags(request, env, CORS_HEADERS)
       }
 
       // ── Watermark upload (no rate limit — JWT auth is the protection) ──

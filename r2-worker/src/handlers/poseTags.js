@@ -1,6 +1,9 @@
 import { verifyJWT } from '../middleware/auth.js'
 import { rpc, rest, json, UUID_RE } from '../utils/supabase.js'
-import { POSE_TAG_MODEL, buildPosePrompt, extractReply, cleanSuggestions } from '../utils/poseTagging.js'
+import {
+  POSE_TAG_MODEL, buildPosePrompt, extractReply, cleanSuggestions,
+  TIDY_MAX_TAGS, buildTidyPrompt, extractTidyReply, cleanTidyReply,
+} from '../utils/poseTagging.js'
 
 /**
  * POST /poses/suggest-tags   { "image_id": "<pose_library_images id>" }
@@ -138,4 +141,71 @@ function toBase64(bytes) {
   let s = ''
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
   return btoa(s)
+}
+
+/**
+ * POST /poses/tidy-tags   (no body)
+ * Photographer (JWT). Sends the tag NAMES (never photos) to Workers AI and
+ * returns groups of tags that look like duplicates plus, for tags in "Other",
+ * a suggested group. Nothing is changed; the app shows the answer and the
+ * photographer decides. Same switch, premium check and daily cap as
+ * suggest-tags, and it counts as one use. Only names already on the
+ * photographer's list come back.
+ */
+export async function handleTidyPoseTags(request, env, corsHeaders) {
+  const auth = await verifyJWT(request, env)
+  if (!auth.valid) return json({ ok: false, error: auth.error }, 401, corsHeaders)
+
+  const dailyCap = Number.parseInt(env.AI_TAG_DAILY_CAP || '300', 10)
+  const allowed = await rpc(env, 'ai_request_allowed', {
+    p_photographer_id: auth.userId, p_feature: FEATURE, p_daily_cap: dailyCap,
+  })
+  if (!allowed.ok) return json({ ok: false, error: 'Could not check AI access' }, 502, corsHeaders)
+  if (allowed.data !== true) {
+    return json({ ok: false, error: 'AI suggestions are not available for this account right now' }, 403, corsHeaders)
+  }
+
+  const [g, v] = await Promise.all([
+    rest(env, `pose_tag_groups?photographer_id=eq.${auth.userId}&select=id,name,single_choice,sort_order&order=sort_order`),
+    rest(env, `pose_tag_vocabulary?photographer_id=eq.${auth.userId}&select=tag,group_id&order=tag`),
+  ])
+  if (!g.ok || !v.ok) return json({ ok: false, error: 'Could not load your tag list' }, 502, corsHeaders)
+  const groupName = new Map(g.data.map(x => [x.id, x.name]))
+  const tags = v.data.map(t => ({ tag: t.tag, group: groupName.get(t.group_id) || '' }))
+  if (tags.length < 2) return json({ ok: false, error: 'Your tag list is too short to tidy' }, 409, corsHeaders)
+  if (tags.length > TIDY_MAX_TAGS) {
+    return json({ ok: false, error: `Your tag list has more than ${TIDY_MAX_TAGS} tags. Clean it up by hand first, then try again.` }, 413, corsHeaders)
+  }
+  const targetNames = g.data
+    .filter(x => !x.single_choice && x.name && x.name.toLowerCase().trim() !== 'other').map(x => x.name)
+
+  let result, ok = true
+  try {
+    result = await env.AI.run(POSE_TAG_MODEL, {
+      messages: [{ role: 'user', content: buildTidyPrompt(tags, targetNames) }],
+      chat_template_kwargs: { enable_thinking: false },
+      max_tokens: 2048,
+      temperature: 0.1,
+    })
+  } catch (err) {
+    console.error('Workers AI error:', err)
+    ok = false
+  }
+
+  const usage = result?.usage || {}
+  await rest(env, 'ai_usage_log', {
+    method: 'POST',
+    prefer: 'return=minimal',
+    body: {
+      photographer_id: auth.userId, feature: FEATURE, image_id: null, model: POSE_TAG_MODEL,
+      tokens_in: usage.prompt_tokens ?? null, tokens_out: usage.completion_tokens ?? null,
+      neurons: usage.neurons ?? null, ok,
+    },
+  })
+  if (!ok) return json({ ok: false, error: 'The AI service did not answer. Try again in a moment.' }, 502, corsHeaders)
+
+  const reply = extractTidyReply(result)
+  if (!reply) return json({ ok: false, error: 'The AI reply could not be read. Try again.' }, 502, corsHeaders)
+  const { duplicates, groups } = cleanTidyReply(reply, tags, g.data)
+  return json({ ok: true, duplicates, groups }, 200, corsHeaders)
 }

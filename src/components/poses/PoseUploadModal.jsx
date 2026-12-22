@@ -99,7 +99,7 @@ export default function PoseUploadModal({ folders, initialFolderIds = [], allTag
           </div>
           <div className="space-y-1.5">
             <p className="text-xs font-medium" style={{ color: 'var(--text)', margin: 0 }}>Add tags to all of these (optional)</p>
-            <TagInput value={tags} onChange={setTags} allTags={allTags} placeholder="e.g. couple, outdoor" floating />
+            <TagInput value={tags} onChange={setTags} allTags={allTags} placeholder="e.g. couple, outdoor" floating suggestSimilar />
           </div>
         </div>
 

@@ -2,15 +2,17 @@ import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useMediaQuery } from '../../hooks/useMediaQuery.js'
 import PickerSheet from './PickerSheet.jsx'
-import { X, Tag, Plus } from 'lucide-react'
+import { X, Tag, Plus, Check } from 'lucide-react'
+import { similarExisting } from '../../utils/poseTagTidy.js'
 
 // floating: the suggestion list floats over the page (opening upward when
 // there is no room below) instead of sitting inside the box around the field.
 // Use it where the field is inside a dialog or panel that scrolls, so the
 // list can't run off the bottom of it. On a phone a floating field opens the
 // slide-up sheet every other picker uses instead (TagPickerSheet below).
-function TagPickerSheet({ value, onChange, allTags, onClose }) {
+function TagPickerSheet({ value, onChange, allTags, onClose, suggestSimilar }) {
   const [query, setQuery] = useState('')
+  const [similar, setSimilar] = useState(null) // { tag, options }
   const normalized = query.trim().toLowerCase()
   const suggestions = allTags.filter(t => t.toLowerCase().includes(normalized) && !value.includes(t)).slice(0, 60)
   const showCreate = normalized && !allTags.some(t => t.toLowerCase() === normalized) && !value.includes(normalized)
@@ -19,21 +21,37 @@ function TagPickerSheet({ value, onChange, allTags, onClose }) {
     if (!clean || value.includes(clean)) return
     onChange([...value, clean])
     setQuery('')
+    setSimilar(null)
   }
-  const rows = [
+  // A new tag that looks like one you already have: ask first.
+  function addChecked(tag) {
+    const clean = tag.trim().toLowerCase()
+    if (!clean || value.includes(clean)) return
+    if (suggestSimilar && !allTags.some(t => t.toLowerCase() === clean)) {
+      const options = similarExisting(clean, allTags.filter(t => !value.includes(t)))
+      if (options.length) { setSimilar({ tag: clean, options }); return }
+    }
+    add(clean)
+  }
+  const rows = similar ? [
+    ...similar.options.map(o => ({ key: `use-${o}`, label: `Use "${o}" instead`, icon: Check, accent: true, onClick: () => add(o) })),
+    { key: '__keep', label: `Keep "${similar.tag}" as a new tag`, icon: Plus, onClick: () => add(similar.tag) },
+  ] : [
     ...suggestions.map(t => ({ key: t, label: t, icon: Tag, onClick: () => add(t) })),
-    ...(showCreate ? [{ key: '__create', label: `Create "${normalized}"`, icon: Plus, accent: true, onClick: () => add(normalized) }] : []),
+    ...(showCreate ? [{ key: '__create', label: `Create "${normalized}"`, icon: Plus, accent: true, onClick: () => addChecked(normalized) }] : []),
   ]
   return (
-    <PickerSheet title="Add tags" query={query} onQuery={setQuery} onEnter={() => add(query)}
+    <PickerSheet title={similar ? `"${similar.tag}" looks like a tag you have` : 'Add tags'} query={query}
+      onQuery={q => { setQuery(q); setSimilar(null) }} onEnter={() => addChecked(query)}
       searchPlaceholder="Search, or type a new tag…" rows={rows}
       emptyText={normalized ? 'Nothing matches.' : 'No other tags.'} onClose={onClose}
       chips={value.map(t => ({ key: t, label: t, icon: Tag, variant: 'tag', onRemove: () => onChange(value.filter(x => x !== t)) }))} />
   )
 }
 
-export default function TagInput({ value = [], onChange, allTags = [], placeholder = 'Add tag...', tagColors = {}, floating = false }) {
+export default function TagInput({ value = [], onChange, allTags = [], placeholder = 'Add tag...', tagColors = {}, floating = false, suggestSimilar = false }) {
   const [input, setInput] = useState('')
+  const [similar, setSimilar] = useState(null) // { tag, options }: a new tag that looks like one you have
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
   const inputRef = useRef(null)
@@ -65,10 +83,23 @@ export default function TagInput({ value = [], onChange, allTags = [], placehold
   const showCreate = normalized && !allTags.some(t => t.toLowerCase() === normalized) && !value.includes(normalized)
   const dropdownItems = showCreate ? [...suggestions, { create: true, label: normalized }] : suggestions
 
+  // suggestSimilar (the pose screens): a tag that isn't on your list yet but
+  // looks like one that is gets a "use this one?" question before it is added.
+  function tryAddTag(tag) {
+    const clean = tag.trim().toLowerCase()
+    if (!clean || value.includes(clean)) return
+    if (suggestSimilar && !allTags.some(t => t.toLowerCase() === clean)) {
+      const options = similarExisting(clean, allTags.filter(t => !value.includes(t)))
+      if (options.length) { setSimilar({ tag: clean, options }); setOpen(false); return }
+    }
+    addTag(clean)
+  }
+
   function addTag(tag) {
     const clean = tag.trim().toLowerCase()
     if (!clean || value.includes(clean)) return
     onChange([...value, clean])
+    setSimilar(null)
     setInput('')
     setActiveIndex(-1)
     // Deliberately NOT closing the dropdown here -- matches
@@ -91,9 +122,9 @@ export default function TagInput({ value = [], onChange, allTags = [], placehold
       e.preventDefault()
       if (activeIndex >= 0 && dropdownItems[activeIndex]) {
         const item = dropdownItems[activeIndex]
-        addTag(item.create ? item.label : item)
+        if (item.create) tryAddTag(item.label); else addTag(item)
       } else if (input.trim()) {
-        addTag(input.trim())
+        tryAddTag(input.trim())
       }
     } else if (e.key === 'Backspace' && !input && value.length > 0) {
       removeTag(value[value.length - 1])
@@ -176,7 +207,7 @@ export default function TagInput({ value = [], onChange, allTags = [], placehold
         <input
           ref={inputRef}
           value={input}
-          onChange={e => { setInput(e.target.value); setOpen(true); setActiveIndex(-1); place() }}
+          onChange={e => { setInput(e.target.value); setSimilar(null); setOpen(true); setActiveIndex(-1); place() }}
           onFocus={() => { setOpen(true); place() }}
           onKeyDown={handleKeyDown}
           placeholder={value.length === 0 ? placeholder : ''}
@@ -189,7 +220,7 @@ export default function TagInput({ value = [], onChange, allTags = [], placehold
       </div>
 
       {phoneSheet && sheetOpen && (
-        <TagPickerSheet value={value} onChange={onChange} allTags={allTags} onClose={() => setSheetOpen(false)} />
+        <TagPickerSheet value={value} onChange={onChange} allTags={allTags} suggestSimilar={suggestSimilar} onClose={() => setSheetOpen(false)} />
       )}
 
       {!phoneSheet && open && dropdownItems.length > 0 && (!floating || pos) && wrapList(
@@ -211,7 +242,7 @@ export default function TagInput({ value = [], onChange, allTags = [], placehold
             return (
               <button
                 key={isCreate ? '__create__' : item}
-                onMouseDown={e => { e.preventDefault(); addTag(label) }}
+                onMouseDown={e => { e.preventDefault(); if (isCreate) tryAddTag(label); else addTag(label) }}
                 style={{
                   width: '100%', display: 'flex', alignItems: 'center', gap: 8,
                   padding: '8px 12px', background: i === activeIndex ? 'var(--surface-raised)' : 'transparent',
@@ -230,7 +261,27 @@ export default function TagInput({ value = [], onChange, allTags = [], placehold
           })}
         </div>
       )}
-      {!phoneSheet && (
+      {!phoneSheet && similar && (
+        <div data-testid="tag-similar" style={{
+          marginTop: 6, padding: '8px 10px', borderRadius: 8, border: '1px solid #c7d2fe',
+          background: 'rgba(99,102,241,0.08)', fontSize: 13, color: 'var(--text)',
+        }}>
+          <p style={{ margin: '0 0 6px' }}>“{similar.tag}” looks like {similar.options.length === 1 ? 'a tag you already have' : 'tags you already have'}. Use {similar.options.length === 1 ? 'that one' : 'one of them'} instead?</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {similar.options.map(o => (
+              <button key={o} type="button" data-testid="tag-similar-use" onClick={() => { addTag(o); inputRef.current?.focus() }}
+                style={{ minHeight: 34, padding: '4px 12px', borderRadius: 8, border: '1px solid #6366f1', background: '#6366f1', color: '#fff', fontSize: 13, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <Check size={12} />Use “{o}”
+              </button>
+            ))}
+            <button type="button" data-testid="tag-similar-keep" onClick={() => { addTag(similar.tag); inputRef.current?.focus() }}
+              style={{ minHeight: 34, padding: '4px 12px', borderRadius: 8, border: '1px solid var(--border-strong)', background: 'var(--surface)', color: 'var(--text)', fontSize: 13, cursor: 'pointer' }}>
+              Keep “{similar.tag}” as new
+            </button>
+          </div>
+        </div>
+      )}
+      {!phoneSheet && !similar && (
         <p style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
           Type to search or create · Enter or comma to add · Backspace to remove
         </p>

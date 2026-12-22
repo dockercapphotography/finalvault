@@ -150,3 +150,77 @@ export function cleanSuggestions(reply, groups, existingTags = []) {
 
   return { tags, newTags, newTagGroups, description, name }
 }
+
+// ── Tag tidy-up (v1.7.1) ─────────────────────────────────────────────────
+// Names only: no photos are sent. The model looks for tags that mean the
+// same thing and, for tags sitting in "Other", picks one of the
+// photographer's own groups.
+export const TIDY_MAX_TAGS = 400
+export const TIDY_MAX_CLUSTERS = 40
+
+// tags: [{ tag, group }] (group = the group's name); groupNames: the groups a
+// tag in "Other" may move to (pick-one groups and Other itself left out).
+export function buildTidyPrompt(tags, groupNames = []) {
+  const list = tags.map(t => `- ${t.tag}`).join('\n')
+  const inOther = tags.filter(t => String(t.group || '').toLowerCase().trim() === 'other').map(t => t.tag)
+  return `You help a portrait and cosplay photographer tidy the tag list for their pose reference library.
+Here is every tag:
+${list}
+
+1. Find groups of tags that mean the same thing or are near enough that one tag would do (for example "bridal" and "bridal portrait", "hands on hips" and "hand on hip"). Only list tags that really overlap in meaning. A tag that is more specific and useful on its own (for example "veil" next to "bridal") is NOT a duplicate. Use the tags exactly as written above, two or more per group, and each tag in at most one group. If nothing overlaps, return an empty list.
+${inOther.length && groupNames.length ? `2. These tags are in a catch-all group called "Other": ${inOther.join(', ')}.
+For each one that clearly belongs in one of these groups, name the group: ${groupNames.join(', ')}. Leave a tag out if none fits.
+` : ''}Reply with JSON only, no other text:
+{"duplicates": [["<tag>", "<tag>"]], "groups": {"<tag in Other>": "<group name>"}}
+Your whole reply must be that JSON object.`
+}
+
+export function extractTidyReply(result) {
+  if (result == null) return null
+  const candidate = result.response ?? result.choices?.[0]?.message?.content ?? result
+  if (candidate && typeof candidate === 'object') {
+    return Array.isArray(candidate.duplicates) || candidate.groups ? candidate : null
+  }
+  const m = String(candidate).match(/\{[\s\S]*\}/)
+  if (!m) return null
+  try {
+    const o = JSON.parse(m[0])
+    return Array.isArray(o.duplicates) || o.groups ? o : null
+  } catch {
+    return null
+  }
+}
+
+// Keep only names that are really on the list: each tag in at most one
+// cluster of two or more, and a group for a tag in "Other" only when it is a
+// group the photographer has (not Other, not pick-one).
+export function cleanTidyReply(reply, tags, groups) {
+  const known = new Set(tags.map(t => t.tag))
+  const used = new Set()
+  const duplicates = []
+  for (const raw of Array.isArray(reply?.duplicates) ? reply.duplicates : []) {
+    if (!Array.isArray(raw)) continue
+    const names = []
+    for (const n of raw) {
+      const t = norm(n)
+      if (known.has(t) && !used.has(t) && !names.includes(t)) names.push(t)
+    }
+    if (names.length < 2) continue
+    names.forEach(n => used.add(n))
+    duplicates.push(names)
+    if (duplicates.length >= TIDY_MAX_CLUSTERS) break
+  }
+
+  const inOther = new Set(tags.filter(t => String(t.group || '').toLowerCase().trim() === 'other').map(t => t.tag))
+  const groupByName = new Map(groups
+    .filter(g => !g.single_choice && g.name && g.name.toLowerCase().trim() !== 'other')
+    .map(g => [g.name.toLowerCase().trim(), g.name]))
+  const asked = reply?.groups && typeof reply.groups === 'object' && !Array.isArray(reply.groups) ? reply.groups : {}
+  const groupFor = {}
+  for (const [rawTag, rawGroup] of Object.entries(asked)) {
+    const t = norm(rawTag)
+    const g = groupByName.get(String(rawGroup ?? '').toLowerCase().trim())
+    if (inOther.has(t) && g) groupFor[t] = g
+  }
+  return { duplicates, groups: groupFor }
+}

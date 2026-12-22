@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { X, Check, Archive, ArchiveRestore, Trash2, ChevronLeft, ChevronRight, Sparkles, ImageOff, Pencil, RotateCcw, RotateCw } from 'lucide-react'
 import TagInput from '../ui/TagInput.jsx'
 import FolderCombobox from './FolderCombobox.jsx'
+import { similarExisting } from '../../utils/poseTagTidy.js'
 
 // Everything about one pose: its folders, its tags, any suggested tags
 // waiting for a decision, and archive/delete. Used in the panel beside the
@@ -19,14 +21,21 @@ export default function PoseDetail({
   pose, previewUrl, previewFailed, folders, allTags, busy,
   onClose, onPrev, onNext, positionLabel,
   onChangeTags, onAddToFolder, onRemoveFromFolder, onCreateFolder,
-  onAcceptSuggested, onDismissSuggested,
+  onAcceptSuggested, onDismissSuggested, onUseExistingTag,
   onArchive, onUnarchive, onDelete,
   aiAllowed = false, suggesting = false, onSuggestTags,
   onRename, onEditDescription, onAcceptTitle, onDismissTitle,
   onAcceptDescription, onDismissDescription, onAcceptAll,
   rotationTurns = 0, rotationSaving = false, onRotate, onSaveRotation, onCancelRotation,
 }) {
+  // A suggested new tag that looks like one already on the list: ask first.
+  const [similar, setSimilar] = useState(null) // { tag, options }
   if (!pose) return null
+  function acceptNewTag(t) {
+    const options = similarExisting(t, allTags.filter(x => !pose.tags.includes(x)))
+    if (options.length && !allTags.includes(t)) setSimilar({ tag: t, options })
+    else onAcceptSuggested([t])
+  }
   const inFolders = folders.filter(f => pose.folderIds.includes(f.id))
   const suggested = (pose.suggested_tags || []).filter(t => !pose.tags.includes(t))
   const suggestedNew = (pose.suggested_new_tags || []).filter(t => !pose.tags.includes(t))
@@ -158,7 +167,7 @@ export default function PoseDetail({
               </button>
             )}
           </div>
-          <TagInput value={pose.tags} onChange={onChangeTags} allTags={allTags} placeholder="Add a tag…" floating />
+          <TagInput value={pose.tags} onChange={onChangeTags} allTags={allTags} placeholder="Add a tag…" floating suggestSimilar />
         </div>
 
         {/* Suggested tags (from the AI; applied only when accepted) */}
@@ -242,7 +251,7 @@ export default function PoseDetail({
                       <span data-testid="suggested-tag-group" style={{ color: 'var(--text-muted)', marginLeft: 4 }}>
                         in {pose.suggested_new_tag_groups?.[t] || 'Other'}
                       </span>
-                      <button type="button" onClick={() => onAcceptSuggested([t])} aria-label={`Add ${t}`}
+                      <button type="button" onClick={() => acceptNewTag(t)} aria-label={`Add ${t}`}
                         style={{ width: 24, height: 24, background: 'none', border: 'none', cursor: 'pointer', color: '#4338ca', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                         <Check size={12} />
                       </button>
@@ -253,6 +262,32 @@ export default function PoseDetail({
                     </span>
                   ))}
                 </div>
+                {similar && suggestedNew.includes(similar.tag) && (
+                  <div data-testid="suggested-tag-similar" className="rounded-lg space-y-2"
+                    style={{ padding: '8px 10px', border: '1px solid #c7d2fe', background: 'rgba(99,102,241,0.08)' }}>
+                    <p className="text-xs" style={{ color: 'var(--text)', margin: 0 }}>
+                      “{similar.tag}” looks like {similar.options.length === 1 ? 'a tag you already have' : 'tags you already have'}. Use {similar.options.length === 1 ? 'that one' : 'one of them'} instead?
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {similar.options.map(o => (
+                        <button key={o} type="button" data-testid="suggested-tag-use"
+                          onClick={() => { onUseExistingTag(similar.tag, o); setSimilar(null) }}
+                          style={{ minHeight: 34, padding: '4px 12px', borderRadius: 8, border: '1px solid #6366f1', background: '#6366f1', color: '#fff', fontSize: 13, cursor: 'pointer' }}>
+                          Use “{o}”
+                        </button>
+                      ))}
+                      <button type="button" data-testid="suggested-tag-keep"
+                        onClick={() => { onAcceptSuggested([similar.tag]); setSimilar(null) }}
+                        style={{ minHeight: 34, padding: '4px 12px', borderRadius: 8, border: '1px solid var(--border-strong)', background: 'var(--surface)', color: 'var(--text)', fontSize: 13, cursor: 'pointer' }}>
+                        Keep “{similar.tag}” as new
+                      </button>
+                      <button type="button" onClick={() => setSimilar(null)}
+                        style={{ minHeight: 34, padding: '4px 10px', background: 'none', border: 'none', color: 'var(--text-secondary)', fontSize: 13, cursor: 'pointer' }}>
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>

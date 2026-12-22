@@ -376,3 +376,47 @@ export async function deletePoseTag(tag) {
   const { error } = await supabase.rpc('delete_pose_tag', { p_tag: tag })
   if (error) throw error
 }
+
+// ── Tag tidy-up (v1.7.1) ─────────────────────────────────────────────────
+// "Not duplicates" answers are kept on the account (sql/149), so they follow
+// the photographer to every device.
+
+export async function getPoseTagDismissals() {
+  const { data, error } = await supabase.from('pose_tag_dismissals').select('signature')
+  if (error) throw error
+  return new Set((data || []).map(r => r.signature))
+}
+
+export async function addPoseTagDismissal(signature) {
+  const session = await currentSession()
+  const { error } = await supabase
+    .from('pose_tag_dismissals')
+    .upsert({ photographer_id: session.user.id, signature }, { onConflict: 'photographer_id,signature' })
+  if (error) throw error
+}
+
+// Moves a tag to another group, last in that group.
+export async function movePoseTagToGroup(tagRow, group) {
+  const sortOrder = Math.max(0, ...(group.tags || []).map(t => t.sort_order)) + 1
+  await updatePoseTag(tagRow.id, { group_id: group.id, sort_order: sortOrder })
+}
+
+// Asks the worker's AI for tags that mean the same thing and a group for
+// each tag in "Other". Only tag names are sent. Returns
+// { duplicates: [[tag, tag], ...], groups: { tag: group name } }. Errors
+// carry the HTTP status: 403 = not allowed or daily limit reached.
+export async function tidyPoseTagsWithAi() {
+  const session = await currentSession()
+  const resp = await fetch(`${import.meta.env.VITE_R2_WORKER_URL}/poses/tidy-tags`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${session.access_token}` },
+  })
+  const data = await resp.json().catch(() => null)
+  if (!resp.ok || !data?.ok) {
+    const err = new Error(data?.error || 'Could not get suggestions. Try again.')
+    err.status = resp.status
+    throw err
+  }
+  return { duplicates: data.duplicates || [], groups: data.groups || {} }
+}
+
