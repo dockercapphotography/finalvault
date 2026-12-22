@@ -157,6 +157,7 @@ export function cleanSuggestions(reply, groups, existingTags = []) {
 // photographer's own groups.
 export const TIDY_MAX_TAGS = 400
 export const TIDY_MAX_CLUSTERS = 40
+export const TIDY_MAX_GROUP = 4
 
 // tags: [{ tag, group }] (group = the group's name); groupNames: the groups a
 // tag in "Other" may move to (pick-one groups and Other itself left out).
@@ -167,7 +168,11 @@ export function buildTidyPrompt(tags, groupNames = []) {
 Here is every tag:
 ${list}
 
-1. Find groups of tags that mean the same thing or are near enough that one tag would do (for example "bridal" and "bridal portrait", "hands on hips" and "hand on hip"). Only list tags that really overlap in meaning. A tag that is more specific and useful on its own (for example "veil" next to "bridal") is NOT a duplicate. Use the tags exactly as written above, two or more per group, and each tag in at most one group. If nothing overlaps, return an empty list.
+1. Find groups of tags that mean the same thing or are near enough that one tag would do (for example "bridal" and "bridal portrait", "hands on hips" and "hand on hip"). Rules:
+- Only tags that are really the same idea. A general tag and its specific kinds are NOT duplicates (for example "sitting" and "sitting on steps", or "bridal" and "veil").
+- Each group has 2 to 4 tags, written exactly as above.
+- A tag may appear in only ONE group in your whole answer. Never repeat a tag.
+- At most 15 groups. If you are unsure about a pair, leave it out. If nothing overlaps, return an empty list.
 ${inOther.length && groupNames.length ? `2. These tags are in a catch-all group called "Other": ${inOther.join(', ')}.
 For each one that clearly belongs in one of these groups, name the group: ${groupNames.join(', ')}. Leave a tag out if none fits.
 ` : ''}Reply with JSON only, no other text:
@@ -178,17 +183,39 @@ Your whole reply must be that JSON object.`
 export function extractTidyReply(result) {
   if (result == null) return null
   const candidate = result.response ?? result.choices?.[0]?.message?.content ?? result
-  if (candidate && typeof candidate === 'object') {
-    return Array.isArray(candidate.duplicates) || candidate.groups ? candidate : null
+  const isMap = o => o && typeof o === 'object' && !Array.isArray(o)
+  if (isMap(candidate)) return candidate
+  // Workers AI may hand the JSON back as text, sometimes inside code fences
+  // or after a few words. Any JSON object counts: cleanTidyReply copes with
+  // missing parts, and an empty answer simply means nothing was found.
+  const text = String(candidate)
+  const m = text.match(/\{[\s\S]*\}/)
+  if (m) {
+    try {
+      const o = JSON.parse(m[0])
+      if (isMap(o)) return o
+    } catch { /* fall through to the rescue below */ }
   }
-  const m = String(candidate).match(/\{[\s\S]*\}/)
-  if (!m) return null
-  try {
-    const o = JSON.parse(m[0])
-    return Array.isArray(o.duplicates) || o.groups ? o : null
-  } catch {
-    return null
+  return salvageTidyReply(text)
+}
+
+// An answer that ran out of room part-way (the model sometimes loops) can't
+// be parsed whole, but the finished pairs before the cut are fine to use.
+export function salvageTidyReply(text) {
+  const start = text.indexOf('"duplicates"')
+  if (start < 0) return null
+  const groupsAt = text.indexOf('"groups"', start)
+  const dupText = groupsAt > 0 ? text.slice(start, groupsAt) : text.slice(start)
+  const duplicates = []
+  for (const hit of dupText.matchAll(/\[\s*"[^"\]]*"(?:\s*,\s*"[^"\]]*")+\s*\]/g)) {
+    try { duplicates.push(JSON.parse(hit[0])) } catch { /* skip */ }
   }
+  const groups = {}
+  if (groupsAt > 0) {
+    for (const hit of text.slice(groupsAt).matchAll(/"([^"]+)"\s*:\s*"([^"]+)"/g)) groups[hit[1]] = hit[2]
+    delete groups.groups
+  }
+  return duplicates.length || Object.keys(groups).length ? { duplicates, groups } : null
 }
 
 // Keep only names that are really on the list: each tag in at most one
@@ -205,7 +232,8 @@ export function cleanTidyReply(reply, tags, groups) {
       const t = norm(n)
       if (known.has(t) && !used.has(t) && !names.includes(t)) names.push(t)
     }
-    if (names.length < 2) continue
+    // 2 to 4 tags. A bigger group is almost always the model looping.
+    if (names.length < 2 || names.length > TIDY_MAX_GROUP) continue
     names.forEach(n => used.add(n))
     duplicates.push(names)
     if (duplicates.length >= TIDY_MAX_CLUSTERS) break

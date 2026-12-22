@@ -184,7 +184,7 @@ export async function handleTidyPoseTags(request, env, corsHeaders) {
     result = await env.AI.run(POSE_TAG_MODEL, {
       messages: [{ role: 'user', content: buildTidyPrompt(tags, targetNames) }],
       chat_template_kwargs: { enable_thinking: false },
-      max_tokens: 2048,
+      max_tokens: 1500,
       temperature: 0.1,
     })
   } catch (err) {
@@ -205,6 +205,8 @@ export async function handleTidyPoseTags(request, env, corsHeaders) {
   if (!ok) return json({ ok: false, error: 'The AI service did not answer. Try again in a moment.' }, 502, corsHeaders)
 
   const reply = extractTidyReply(result)
+  // Tag names only in here, so it is safe to log what the model sent.
+  if (!reply) console.error('tidy-tags: unreadable AI reply', JSON.stringify(result ?? null).slice(0, 1500))
   if (!reply) return json({ ok: false, error: 'The AI reply could not be read. Try again.' }, 502, corsHeaders)
   const { duplicates, groups } = cleanTidyReply(reply, tags, g.data)
   return json({ ok: true, duplicates, groups }, 200, corsHeaders)
