@@ -3,6 +3,7 @@ import { Upload, Check, AlertCircle } from 'lucide-react'
 import Modal from '../ui/Modal.jsx'
 import Button from '../ui/Button.jsx'
 import TagInput from '../ui/TagInput.jsx'
+import FolderCombobox from './FolderCombobox.jsx'
 import { uploadPose } from '../../utils/poseApi.js'
 
 // Upload poses: pick files, optionally choose folders and tags for the whole
@@ -12,7 +13,7 @@ import { uploadPose } from '../../utils/poseApi.js'
 const RAW_EXT = /\.(cr2|cr3|nef|nrw|arw|sr2|dng|raf|orf|rw2|pef|srw)$/i
 const CONCURRENCY = 3
 
-export default function PoseUploadModal({ folders, initialFolderIds = [], allTags, onUploaded, onClose }) {
+export default function PoseUploadModal({ folders, initialFolderIds = [], allTags, onCreateFolder, onUploaded, onClose }) {
   const [files, setFiles] = useState([])            // { file, status: 'ready'|'uploading'|'done'|'error', error }
   const [folderIds, setFolderIds] = useState(initialFolderIds)
   const [tags, setTags] = useState([])
@@ -89,24 +90,16 @@ export default function PoseUploadModal({ folders, initialFolderIds = [], allTag
         )}
 
         <div className="space-y-3 rounded-xl p-3" style={{ background: 'var(--bg-subtle)' }}>
-          {folders.length > 0 && (
-            <div className="space-y-1.5">
-              <p className="text-xs font-medium" style={{ color: 'var(--text)', margin: 0 }}>Add to folders</p>
-              <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-                {folders.map(folder => (
-                  <label key={folder.id} className="flex items-center gap-1.5 text-sm" style={{ color: 'var(--text)', cursor: 'pointer' }}>
-                    <input type="checkbox" checked={folderIds.includes(folder.id)} disabled={running}
-                      onChange={e => setFolderIds(prev => e.target.checked ? [...prev, folder.id] : prev.filter(id => id !== folder.id))}
-                      style={{ width: 16, height: 16, accentColor: '#6366f1' }} />
-                    {folder.name}
-                  </label>
-                ))}
-              </div>
-            </div>
-          )}
+          <div className="space-y-1.5" data-testid="pose-upload-folders">
+            <p className="text-xs font-medium" style={{ color: 'var(--text)', margin: 0 }}>Add to folders (optional)</p>
+            <FolderCombobox folders={folders} selected={folderIds.map(id => folders.find(f => f.id === id)).filter(Boolean)}
+              onRemove={id => setFolderIds(prev => prev.filter(x => x !== id))} disabled={running} onCreate={onCreateFolder}
+              placeholder="e.g. Bridal, Engagement"
+              onPick={folder => setFolderIds(prev => prev.includes(folder.id) ? prev : [...prev, folder.id])} />
+          </div>
           <div className="space-y-1.5">
             <p className="text-xs font-medium" style={{ color: 'var(--text)', margin: 0 }}>Add tags to all of these (optional)</p>
-            <TagInput value={tags} onChange={setTags} allTags={allTags} placeholder="e.g. couple, outdoor" />
+            <TagInput value={tags} onChange={setTags} allTags={allTags} placeholder="e.g. couple, outdoor" floating />
           </div>
         </div>
 

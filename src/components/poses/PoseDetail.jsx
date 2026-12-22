@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
-import { X, Check, Folder, FolderPlus, Archive, ArchiveRestore, Trash2, ChevronLeft, ChevronRight, Sparkles, ImageOff, Pencil, RotateCcw, RotateCw } from 'lucide-react'
+import { X, Check, Archive, ArchiveRestore, Trash2, ChevronLeft, ChevronRight, Sparkles, ImageOff, Pencil, RotateCcw, RotateCw } from 'lucide-react'
 import TagInput from '../ui/TagInput.jsx'
+import FolderCombobox from './FolderCombobox.jsx'
 
 // Everything about one pose: its folders, its tags, any suggested tags
 // waiting for a decision, and archive/delete. Used in the panel beside the
@@ -15,53 +15,10 @@ function formatBytes(n) {
   return n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`
 }
 
-function AddToFolderButton({ folders, onPick, onNewFolder }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef(null)
-  useEffect(() => {
-    if (!open) return
-    const h = e => { if (!ref.current?.contains(e.target)) setOpen(false) }
-    document.addEventListener('mousedown', h)
-    return () => document.removeEventListener('mousedown', h)
-  }, [open])
-
-  return (
-    <div ref={ref} className="relative">
-      <button type="button" onClick={() => setOpen(o => !o)}
-        className="text-xs px-2.5 rounded-lg"
-        style={{ minHeight: 28, border: '1px dashed var(--border-strong)', background: 'var(--surface)', color: '#4f46e5', cursor: 'pointer' }}>
-        Add to folder
-      </button>
-      {open && (
-        <div className="absolute left-0 top-full mt-1 rounded-xl shadow-lg z-30 overflow-hidden"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)', minWidth: 200, maxHeight: 260, overflowY: 'auto' }}>
-          {folders.length === 0 && (
-            <p className="text-xs px-3 py-2" style={{ color: 'var(--text-muted)', margin: 0 }}>No other folders yet</p>
-          )}
-          {folders.map(f => (
-            <button key={f.id} type="button" onClick={() => { setOpen(false); onPick(f.id) }}
-              className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left"
-              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text)' }}
-              onMouseEnter={e => e.currentTarget.style.background = 'var(--surface-raised)'}
-              onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
-              <Folder size={14} style={{ color: 'var(--text-muted)' }} />{f.name}
-            </button>
-          ))}
-          <button type="button" onClick={() => { setOpen(false); onNewFolder() }}
-            className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left"
-            style={{ background: 'var(--bg-subtle)', border: 'none', borderTop: '1px solid var(--border)', cursor: 'pointer', color: '#4f46e5' }}>
-            <FolderPlus size={14} />New folder…
-          </button>
-        </div>
-      )}
-    </div>
-  )
-}
-
 export default function PoseDetail({
   pose, previewUrl, previewFailed, folders, allTags, busy,
   onClose, onPrev, onNext, positionLabel,
-  onChangeTags, onAddToFolder, onRemoveFromFolder, onNewFolder,
+  onChangeTags, onAddToFolder, onRemoveFromFolder, onCreateFolder,
   onAcceptSuggested, onDismissSuggested,
   onArchive, onUnarchive, onDelete,
   aiAllowed = false, suggesting = false, onSuggestTags,
@@ -71,7 +28,6 @@ export default function PoseDetail({
 }) {
   if (!pose) return null
   const inFolders = folders.filter(f => pose.folderIds.includes(f.id))
-  const otherFolders = folders.filter(f => !pose.folderIds.includes(f.id))
   const suggested = (pose.suggested_tags || []).filter(t => !pose.tags.includes(t))
   const suggestedNew = (pose.suggested_new_tags || []).filter(t => !pose.tags.includes(t))
   const titleIdea = pose.suggested_title && pose.suggested_title !== pose.title ? pose.suggested_title : null
@@ -175,26 +131,11 @@ export default function PoseDetail({
           </button>
         </div>
 
-        {/* Folders */}
+        {/* Folders: built like Tags. The ones it's in are chips in the box. */}
         <div className="space-y-2">
-          <SectionLabel>In folders</SectionLabel>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {inFolders.map(f => (
-              <span key={f.id} className="inline-flex items-center gap-0.5 text-xs rounded-lg"
-                style={{ padding: '3px 3px 3px 9px', background: 'rgba(99,102,241,0.08)', border: '1px solid #c7d2fe', color: '#3730a3' }}>
-                {f.name}
-                <button type="button" onClick={() => onRemoveFromFolder(f.id)} aria-label={`Remove from ${f.name}`}
-                  className="flex items-center justify-center"
-                  style={{ width: 22, height: 22, background: 'none', border: 'none', cursor: 'pointer', color: '#4338ca' }}>
-                  <X size={11} />
-                </button>
-              </span>
-            ))}
-            {inFolders.length === 0 && (
-              <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Not in a folder</span>
-            )}
-            <AddToFolderButton folders={otherFolders} onPick={onAddToFolder} onNewFolder={onNewFolder} />
-          </div>
+          <SectionLabel>Folders</SectionLabel>
+          <FolderCombobox folders={folders} selected={inFolders} onRemove={onRemoveFromFolder}
+            onCreate={onCreateFolder} onPick={folder => onAddToFolder(folder.id)} />
         </div>
 
         {/* Tags */}
@@ -217,7 +158,7 @@ export default function PoseDetail({
               </button>
             )}
           </div>
-          <TagInput value={pose.tags} onChange={onChangeTags} allTags={allTags} placeholder="Add a tag…" />
+          <TagInput value={pose.tags} onChange={onChangeTags} allTags={allTags} placeholder="Add a tag…" floating />
         </div>
 
         {/* Suggested tags (from the AI; applied only when accepted) */}

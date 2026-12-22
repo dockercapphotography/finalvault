@@ -13,6 +13,7 @@ import BulkActionBar from '../components/images/BulkActionBar.jsx'
 import PoseCard from '../components/poses/PoseCard.jsx'
 import PoseDetail from '../components/poses/PoseDetail.jsx'
 import PoseUploadModal from '../components/poses/PoseUploadModal.jsx'
+import FolderPickerDialog from '../components/poses/FolderPickerDialog.jsx'
 import PoseTagList from '../components/poses/PoseTagList.jsx'
 import PortalMenu from '../components/ui/PortalMenu.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
@@ -118,6 +119,7 @@ export default function PoseLibrary() {
   const [uploadOpen, setUploadOpen] = useState(false)
   const [folderNameDialog, setFolderNameDialog] = useState(null) // { mode: 'new' | 'rename', folder?, then? }
   const [deleteFolderTarget, setDeleteFolderTarget] = useState(null)
+  const [bulkFolderOpen, setBulkFolderOpen] = useState(false)
   const [bulkTagsOpen, setBulkTagsOpen] = useState(false)
   const [bulkTags, setBulkTags] = useState([])
   const [confirmDeletePose, setConfirmDeletePose] = useState(null)
@@ -461,6 +463,14 @@ export default function PoseLibrary() {
     } catch (err) { showError(err) }
   }
 
+  // Makes a folder from a name typed into a folder picker. A name that is
+  // already taken throws a readable error, which the picker shows.
+  async function handleCreateFolder(name) {
+    const folder = await createPoseFolder(name)
+    setFolders(prev => [...prev, folder].sort((a, b) => a.name.localeCompare(b.name)))
+    return folder
+  }
+
   async function handleDeleteFolder(folder) {
     try {
       await deletePoseFolder(folder.id)
@@ -500,11 +510,7 @@ export default function PoseLibrary() {
   if (tab === 'library') {
     bulkActions.push({
       key: 'add-folder', label: 'Add to folder', icon: FolderInput,
-      menu: [
-        ...folders.map(f => ({ key: f.id, label: f.name, onClick: () => handleAddToFolder([...selectedIds], f.id) })),
-        { key: '__new', label: 'New folder…', accent: true, divider: folders.length > 0,
-          onClick: () => setFolderNameDialog({ mode: 'new', then: folder => handleAddToFolder([...selectedIds], folder.id) }) },
-      ],
+      onClick: () => setBulkFolderOpen(true),
     })
     if (currentFolder) {
       bulkActions.push({ key: 'remove-folder', label: `Remove from ${currentFolder.name}`, icon: FolderMinus,
@@ -536,7 +542,7 @@ export default function PoseLibrary() {
       onChangeTags={tags => handleChangeTags(openPose, tags)}
       onAddToFolder={folderId => handleAddToFolder([openPose.id], folderId)}
       onRemoveFromFolder={folderId => handleRemoveFromFolder([openPose.id], folderId)}
-      onNewFolder={() => { const id = openPose.id; setFolderNameDialog({ mode: 'new', then: folder => handleAddToFolder([id], folder.id) }) }}
+      onCreateFolder={handleCreateFolder}
       onAcceptSuggested={tags => handleAcceptSuggested(openPose, tags)}
       onDismissSuggested={tag => handleDismissSuggested(openPose, tag)}
       onArchive={() => handleArchive([openPose.id], true)}
@@ -735,8 +741,19 @@ export default function PoseLibrary() {
           folders={folders}
           initialFolderIds={currentFolder ? [currentFolder.id] : []}
           allTags={allTags}
+          onCreateFolder={handleCreateFolder}
           onUploaded={pose => setPoses(prev => prev.some(p => p.id === pose.id) ? prev : [pose, ...prev])}
           onClose={() => setUploadOpen(false)}
+        />
+      )}
+
+      {bulkFolderOpen && (
+        <FolderPickerDialog
+          title={`Add ${selectedIds.size} pose${selectedIds.size === 1 ? '' : 's'} to a folder`}
+          folders={folders}
+          onPick={folder => handleAddToFolder([...selectedIds], folder.id)}
+          onCreate={handleCreateFolder}
+          onClose={() => setBulkFolderOpen(false)}
         />
       )}
 
@@ -808,7 +825,7 @@ export default function PoseLibrary() {
       {bulkTagsOpen && (
         <Modal title={`Add tags to ${selectedIds.size} pose${selectedIds.size === 1 ? '' : 's'}`} onClose={() => { setBulkTagsOpen(false); setBulkTags([]) }} size="sm">
           <div className="space-y-4">
-            <TagInput value={bulkTags} onChange={setBulkTags} allTags={allTags} placeholder="Add a tag…" />
+            <TagInput value={bulkTags} onChange={setBulkTags} allTags={allTags} placeholder="Add a tag…" floating />
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => { setBulkTagsOpen(false); setBulkTags([]) }}>Cancel</Button>
               <Button onClick={handleBulkAddTags} disabled={!bulkTags.length}>Add tags</Button>

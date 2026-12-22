@@ -1,12 +1,62 @@
 import { useState, useRef, useEffect } from 'react'
-import { X, Tag } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { useMediaQuery } from '../../hooks/useMediaQuery.js'
+import PickerSheet from './PickerSheet.jsx'
+import { X, Tag, Plus } from 'lucide-react'
 
-export default function TagInput({ value = [], onChange, allTags = [], placeholder = 'Add tag...', tagColors = {} }) {
+// floating: the suggestion list floats over the page (opening upward when
+// there is no room below) instead of sitting inside the box around the field.
+// Use it where the field is inside a dialog or panel that scrolls, so the
+// list can't run off the bottom of it. On a phone a floating field opens the
+// slide-up sheet every other picker uses instead (TagPickerSheet below).
+function TagPickerSheet({ value, onChange, allTags, onClose }) {
+  const [query, setQuery] = useState('')
+  const normalized = query.trim().toLowerCase()
+  const suggestions = allTags.filter(t => t.toLowerCase().includes(normalized) && !value.includes(t)).slice(0, 60)
+  const showCreate = normalized && !allTags.some(t => t.toLowerCase() === normalized) && !value.includes(normalized)
+  function add(tag) {
+    const clean = tag.trim().toLowerCase()
+    if (!clean || value.includes(clean)) return
+    onChange([...value, clean])
+    setQuery('')
+  }
+  const rows = [
+    ...suggestions.map(t => ({ key: t, label: t, icon: Tag, onClick: () => add(t) })),
+    ...(showCreate ? [{ key: '__create', label: `Create "${normalized}"`, icon: Plus, accent: true, onClick: () => add(normalized) }] : []),
+  ]
+  return (
+    <PickerSheet title="Add tags" query={query} onQuery={setQuery} onEnter={() => add(query)}
+      searchPlaceholder="Search, or type a new tag…" rows={rows}
+      emptyText={normalized ? 'Nothing matches.' : 'No other tags.'} onClose={onClose}
+      chips={value.map(t => ({ key: t, label: t, icon: Tag, variant: 'tag', onRemove: () => onChange(value.filter(x => x !== t)) }))} />
+  )
+}
+
+export default function TagInput({ value = [], onChange, allTags = [], placeholder = 'Add tag...', tagColors = {}, floating = false }) {
   const [input, setInput] = useState('')
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
   const inputRef = useRef(null)
   const containerRef = useRef(null)
+  const listRef = useRef(null)
+  const [pos, setPos] = useState(null)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  // With `floating` (the pose screens) the text is 16px on phones, the same
+  // as the folder field beside it, which also stops iPhone zooming in.
+  const isPhone = useMediaQuery('(max-width: 767px)')
+  const phoneSheet = floating && isPhone
+
+  function place() {
+    if (!floating || !containerRef.current) return
+    const rect = containerRef.current.getBoundingClientRect()
+    const below = window.innerHeight - rect.bottom
+    const up = below < 200 && rect.top > below
+    setPos({
+      left: rect.left, width: rect.width,
+      maxH: Math.max(120, Math.min(220, (up ? rect.top : below) - 16)),
+      ...(up ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
+    })
+  }
 
   const normalized = input.trim().toLowerCase()
   const suggestions = allTags
@@ -66,16 +116,31 @@ export default function TagInput({ value = [], onChange, allTags = [], placehold
       // re-render that the click itself triggered (e.g. a tag being
       // added and disappearing from the suggestion list).
       const path = e.composedPath ? e.composedPath() : [e.target]
-      if (containerRef.current && !path.includes(containerRef.current)) setOpen(false)
+      if (containerRef.current && !path.includes(containerRef.current) && !(listRef.current && path.includes(listRef.current))) setOpen(false)
     }
     document.addEventListener('mousedown', handleOutside)
     return () => document.removeEventListener('mousedown', handleOutside)
   }, [])
 
+  useEffect(() => {
+    if (!floating || !open) return
+    const move = () => place()
+    window.addEventListener('scroll', move, true)
+    window.addEventListener('resize', move)
+    return () => {
+      window.removeEventListener('scroll', move, true)
+      window.removeEventListener('resize', move)
+    }
+  // place only reads the field's position
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [floating, open])
+
+  const wrapList = node => (floating ? createPortal(node, document.body) : node)
+
   return (
     <div ref={containerRef} style={{ position: 'relative' }}>
       <div
-        onClick={() => inputRef.current?.focus()}
+        onClick={() => (phoneSheet ? setSheetOpen(true) : inputRef.current?.focus())}
         style={{
           display: 'flex', flexWrap: 'wrap', gap: 5, alignItems: 'center',
           border: '1px solid var(--border)', borderRadius: 8, padding: '6px 10px',
@@ -94,29 +159,45 @@ export default function TagInput({ value = [], onChange, allTags = [], placehold
               {tag}
               <button
                 onClick={e => { e.stopPropagation(); removeTag(tag) }}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0,
+                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: phoneSheet ? 8 : 0, margin: phoneSheet ? -8 : 0,
                   display: 'flex', alignItems: 'center', color: 'inherit', opacity: 0.7 }}>
                 <X size={10} />
               </button>
             </span>
           )
         })}
+        {phoneSheet ? (
+          <span role="button" tabIndex={0} data-testid="tag-input-open"
+            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSheetOpen(true) } }}
+            style={{ flex: 1, minWidth: 80, fontSize: 16, color: 'var(--text-muted)' }}>
+            {value.length === 0 ? placeholder : 'Add another…'}
+          </span>
+        ) : (
         <input
           ref={inputRef}
           value={input}
-          onChange={e => { setInput(e.target.value); setOpen(true); setActiveIndex(-1) }}
-          onFocus={() => setOpen(true)}
+          onChange={e => { setInput(e.target.value); setOpen(true); setActiveIndex(-1); place() }}
+          onFocus={() => { setOpen(true); place() }}
           onKeyDown={handleKeyDown}
           placeholder={value.length === 0 ? placeholder : ''}
           style={{
             border: 'none', background: 'transparent', outline: 'none',
-            fontSize: 13, color: 'var(--text)', minWidth: 80, flex: 1,
+            fontSize: floating && isPhone ? 16 : 13, color: 'var(--text)', minWidth: 80, flex: 1,
           }}
         />
+        )}
       </div>
 
-      {open && dropdownItems.length > 0 && (
-        <div style={{
+      {phoneSheet && sheetOpen && (
+        <TagPickerSheet value={value} onChange={onChange} allTags={allTags} onClose={() => setSheetOpen(false)} />
+      )}
+
+      {!phoneSheet && open && dropdownItems.length > 0 && (!floating || pos) && wrapList(
+        <div ref={listRef} style={floating ? {
+          position: 'fixed', zIndex: 9999, ...pos, maxHeight: pos.maxH,
+          background: 'var(--surface)', border: '1px solid var(--border)',
+          borderRadius: 8, overflowY: 'auto', boxShadow: '0 8px 32px rgba(0,0,0,0.18)',
+        } : {
           position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 50,
           background: 'var(--surface)', border: '1px solid var(--border)',
           borderRadius: 8, marginTop: 3, overflow: 'hidden',
@@ -149,9 +230,11 @@ export default function TagInput({ value = [], onChange, allTags = [], placehold
           })}
         </div>
       )}
-      <p style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
-        Type to search or create · Enter or comma to add · Backspace to remove
-      </p>
+      {!phoneSheet && (
+        <p style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
+          Type to search or create · Enter or comma to add · Backspace to remove
+        </p>
+      )}
     </div>
   )
 }
