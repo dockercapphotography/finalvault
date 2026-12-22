@@ -6,7 +6,8 @@ import { POSE_TAG_MODEL, buildPosePrompt, extractReply, cleanSuggestions } from 
  * POST /poses/suggest-tags   { "image_id": "<pose_library_images id>" }
  * Photographer (JWT). Asks Gemma 4 on Workers AI for tag suggestions for
  * one Pose Library image and stores them on the image as suggestions
- * (suggested_tags, suggested_new_tags, suggested_title,
+ * (suggested_tags, suggested_new_tags, suggested_new_tag_groups,
+ * suggested_title,
  * suggested_description). Nothing is applied to the image's real tags,
  * name or description -- the photographer accepts suggestions in the app.
  *
@@ -85,10 +86,10 @@ export async function handleSuggestPoseTags(request, env, corsHeaders) {
 
   const reply = extractReply(result)
   if (!reply) return json({ ok: false, error: 'The AI reply could not be read. Try again.' }, 502, corsHeaders)
-  const { tags, newTags, description, name } = cleanSuggestions(reply, groups, image.tags || [])
+  const { tags, newTags, newTagGroups, description, name } = cleanSuggestions(reply, groups, image.tags || [])
 
   const update = {
-    suggested_tags: tags, suggested_new_tags: newTags,
+    suggested_tags: tags, suggested_new_tags: newTags, suggested_new_tag_groups: newTagGroups,
     suggested_title: name || null, suggested_description: description || null,
   }
   const saved = await rest(env, `pose_library_images?id=eq.${image.id}&photographer_id=eq.${auth.userId}`, {
@@ -99,7 +100,8 @@ export async function handleSuggestPoseTags(request, env, corsHeaders) {
   if (!saved.ok) return json({ ok: false, error: 'Could not save the suggestions' }, 502, corsHeaders)
 
   return json({
-    ok: true, image_id: image.id, suggested_tags: tags, suggested_new_tags: newTags, description,
+    ok: true, image_id: image.id, suggested_tags: tags, suggested_new_tags: newTags,
+    suggested_new_tag_groups: newTagGroups, description,
     suggested_title: name || null, suggested_description: description || null,
   }, 200, corsHeaders)
 }

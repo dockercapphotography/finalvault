@@ -208,7 +208,7 @@ test('suggest-tags: asks Gemma with thinking off, cleans and saves suggestions, 
   let sent
   const AI = { run: async (model, input) => {
     sent = { model, input }
-    return { response: { tags: ['people:Solo', 'couple', 'full body', 'half body', 'made up', 'buttocks focus'], new_tags: ['fur rug', 'couple', 'window light', 'x', 'y'], description: ' A couple poses. ', name: ' "Couple Close-Up." ' },
+    return { response: { tags: ['people:Solo', 'couple', 'full body', 'half body', 'made up', 'buttocks focus'], new_tags: ['fur rug', 'couple', 'window light', 'x', 'y'], new_tag_groups: { 'Fur Rug': ' EMPHASIS', 'window light': 'framing', couple: 'people' }, description: ' A couple poses. ', name: ' "Couple Close-Up." ' },
              usage: { prompt_tokens: 1161, completion_tokens: 114, neurons: 13.7 } }
   } }
   const res = await handleSuggestPoseTags(tagRequest(), env({ AI, AI_TAG_DAILY_CAP: '50' }), CORS)
@@ -222,10 +222,14 @@ test('suggest-tags: asks Gemma with thinking off, cleans and saves suggestions, 
   // solo already applied, half body dropped (single choice), "made up" off-list
   assert.deepEqual(body.suggested_tags, ['couple', 'full body', 'buttocks focus'])
   assert.deepEqual(body.suggested_new_tags, ['fur rug', 'window light', 'x'])
+  // v1.7.1: the group for a new tag is kept only if it's one of your groups and not pick-one
+  assert.deepEqual(body.suggested_new_tag_groups, { 'fur rug': 'emphasis' })
+  assert.match(sent.input.messages[0].content[1].text, /which ONE of these groups it belongs in: people, emphasis\./)
   assert.equal(body.description, 'A couple poses.')
   const patch = calls.find(c => c.method === 'PATCH')
   assert.match(patch.url, new RegExp(`photographer_id=eq.${PID}`))
   assert.deepEqual(patch.body.suggested_tags, body.suggested_tags)
+  assert.deepEqual(patch.body.suggested_new_tag_groups, { 'fur rug': 'emphasis' })
   assert.equal(body.suggested_title, 'Couple Close-Up')
   assert.equal(patch.body.suggested_title, 'Couple Close-Up')
   assert.equal('title' in patch.body, false)

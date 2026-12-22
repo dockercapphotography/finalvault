@@ -292,12 +292,15 @@ export default function PoseDetail({
             )}
             {suggestedNew.length > 0 && (
               <div className="space-y-1.5">
-                <p className="text-xs" style={{ color: 'var(--text-secondary)', margin: 0 }}>Not on your tag list yet:</p>
+                <p className="text-xs" style={{ color: 'var(--text-secondary)', margin: 0 }}>Not on your tag list yet. Each joins the group shown:</p>
                 <div className="flex flex-wrap gap-1.5">
                   {suggestedNew.map(t => (
                     <span key={t} className="inline-flex items-center gap-0.5 text-xs rounded-full"
                       style={{ padding: '2px 2px 2px 9px', border: '1px dashed var(--border-strong)', background: 'var(--surface)', color: 'var(--text)' }}>
                       {t}
+                      <span data-testid="suggested-tag-group" style={{ color: 'var(--text-muted)', marginLeft: 4 }}>
+                        in {pose.suggested_new_tag_groups?.[t] || 'Other'}
+                      </span>
                       <button type="button" onClick={() => onAcceptSuggested([t])} aria-label={`Add ${t}`}
                         style={{ width: 24, height: 24, background: 'none', border: 'none', cursor: 'pointer', color: '#4338ca', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                         <Check size={12} />

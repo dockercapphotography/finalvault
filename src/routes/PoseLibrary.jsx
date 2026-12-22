@@ -278,6 +278,15 @@ export default function PoseLibrary() {
     setPoses(prev => prev.map(p => set.has(p.id) ? fn(p) : p))
   }
 
+  // v1.7.1: a suggested new tag's group is remembered while the tag is
+  // suggested. The database reads it from the pose as it was before the
+  // save, so accepting a tag clears it in the same save that adds the tag.
+  function dropGroups(groups, tags) {
+    const next = { ...(groups || {}) }
+    for (const t of tags) delete next[t]
+    return next
+  }
+
   // ── Single pose actions ────────────────────────────────────────────────
   async function handleChangeTags(pose, tags) {
     const before = pose.tags
@@ -290,9 +299,10 @@ export default function PoseLibrary() {
     const tags = [...pose.tags, ...toAdd.filter(t => !pose.tags.includes(t))]
     const suggested_tags = (pose.suggested_tags || []).filter(t => !toAdd.includes(t))
     const suggested_new_tags = (pose.suggested_new_tags || []).filter(t => !toAdd.includes(t))
-    const before = { tags: pose.tags, suggested_tags: pose.suggested_tags, suggested_new_tags: pose.suggested_new_tags }
-    patchPose(pose.id, { tags, suggested_tags, suggested_new_tags })
-    try { await updatePose(pose.id, { tags, suggested_tags, suggested_new_tags, tagged_at: new Date().toISOString() }) }
+    const suggested_new_tag_groups = dropGroups(pose.suggested_new_tag_groups, toAdd)
+    const before = { tags: pose.tags, suggested_tags: pose.suggested_tags, suggested_new_tags: pose.suggested_new_tags, suggested_new_tag_groups: pose.suggested_new_tag_groups }
+    patchPose(pose.id, { tags, suggested_tags, suggested_new_tags, suggested_new_tag_groups })
+    try { await updatePose(pose.id, { tags, suggested_tags, suggested_new_tags, suggested_new_tag_groups, tagged_at: new Date().toISOString() }) }
     catch (err) { patchPose(pose.id, before); showError(err) }
   }
 
@@ -303,6 +313,7 @@ export default function PoseLibrary() {
       tags: [...pose.tags, ...toAdd.filter(t => !pose.tags.includes(t))],
       suggested_tags: [],
       suggested_new_tags: [],
+      suggested_new_tag_groups: {},
       ...(toAdd.length ? { tagged_at: new Date().toISOString() } : {}),
       ...(pose.suggested_title ? { title: pose.suggested_title, suggested_title: null } : {}),
       ...(pose.suggested_description ? { ai_description: pose.suggested_description, suggested_description: null } : {}),
@@ -315,6 +326,7 @@ export default function PoseLibrary() {
     const fields = {
       suggested_tags: tag ? (pose.suggested_tags || []).filter(t => t !== tag) : [],
       suggested_new_tags: tag ? (pose.suggested_new_tags || []).filter(t => t !== tag) : [],
+      suggested_new_tag_groups: tag ? dropGroups(pose.suggested_new_tag_groups, [tag]) : {},
       ...(tag ? {} : { suggested_title: null, suggested_description: null }),
     }
     await savePoseFields(pose, fields)

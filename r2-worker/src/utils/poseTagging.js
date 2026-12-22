@@ -32,6 +32,9 @@ export function buildPosePrompt(groups, existingTags = []) {
   const defs = groups.flatMap(g => g.tags).filter(t => t.definition)
     .map(t => `- "${t.tag}": ${t.definition}`).join('\n')
   const already = existingTags.map(t => String(t).trim()).filter(Boolean)
+  // v1.7.1: where a new tag would go. Pick-one groups are left out: a new tag
+  // there would count as one of the choices.
+  const groupNames = groups.filter(g => !g.single_choice).map(g => g.name).filter(Boolean)
   return `You tag pose reference images (photos or illustrations) for a portrait and cosplay photographer.
 Look at the image and choose every tag that clearly applies, using ONLY tags from this vocabulary (copy them exactly).
 The words before each colon are group names, not tags: never include them. Skip any group where nothing applies (do not write "none").
@@ -45,11 +48,11 @@ ${already.length ? `This image already has these tags: ${already.join(', ')}.\n`
 - props and the setting (for example chair, staircase, window light, forest)
 - body emphasis (plain, professional terms, including anatomical ones where relevant for boudoir work, e.g. "buttocks focus", "breast focus", "legs focus"; avoid slang)
 Do not suggest a synonym, plural or rewording of a vocabulary tag or of a tag the image already has. If the vocabulary already covers everything important, return an empty list.
-Also give the pose a short name of 2 to 5 words that a photographer would know it by (for example "Over the Shoulder Glance"), in Title Case.
+${groupNames.length ? `For each new tag, also say which ONE of these groups it belongs in: ${groupNames.join(', ')}. If none of them fits a tag, leave that tag out of "new_tag_groups".\n` : ''}Also give the pose a short name of 2 to 5 words that a photographer would know it by (for example "Over the Shoulder Glance"), in Title Case.
 If the image itself shows a caption or title naming the pose (printed text such as a label under an illustration, for example "Veil Blowing Behind"), use that text as the name, exactly as written, in Title Case. Ignore watermarks, logos, signatures, website addresses and studio names: they are not pose names.
 The description must be ONE sentence of at most 25 words.
 Reply with JSON only, no other text:
-{"tags": [<tags from the vocabulary>], "new_tags": [<0 to 3 new tags>], "description": "<one sentence, max 25 words, describing the pose>", "name": "<2 to 5 word name>"}
+{"tags": [<tags from the vocabulary>], "new_tags": [<0 to 3 new tags>], "new_tag_groups": {"<new tag>": "<group name>"}, "description": "<one sentence, max 25 words, describing the pose>", "name": "<2 to 5 word name>"}
 Your whole reply must be that JSON object.`
 }
 
@@ -132,5 +135,18 @@ export function cleanSuggestions(reply, groups, existingTags = []) {
     ? reply.name.trim().replace(/^["'\u201c\u201d]+|["'\u201c\u201d.]+$/g, '').replace(/\s+/g, ' ').trim().slice(0, 80)
     : ''
 
-  return { tags, newTags, description, name }
+  // v1.7.1: the group each new tag should go in, by the name of a group the
+  // photographer really has (any capitalisation) that isn't pick-one. Anything
+  // else is left out, and that tag joins "Other" when accepted.
+  const groupByName = new Map(groups.filter(g => !g.single_choice && g.name).map(g => [g.name.toLowerCase().trim(), g.name]))
+  const asked = reply?.new_tag_groups && typeof reply.new_tag_groups === 'object' && !Array.isArray(reply.new_tag_groups)
+    ? reply.new_tag_groups : {}
+  const askedFor = new Map(Object.entries(asked).map(([tag, group]) => [norm(tag), group]))
+  const newTagGroups = {}
+  for (const tag of newTags) {
+    const group = groupByName.get(String(askedFor.get(tag) ?? '').toLowerCase().trim())
+    if (group) newTagGroups[tag] = group
+  }
+
+  return { tags, newTags, newTagGroups, description, name }
 }
