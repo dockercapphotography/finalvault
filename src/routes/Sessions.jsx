@@ -6,7 +6,7 @@ import { SlotActionsModal, SlotActionsSheet } from './SignupLiveStatus.jsx'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { useNavigate, Link as RouterLink } from 'react-router-dom'
 import { Plus, CalendarDays, X, LayoutList, Columns, Link2, Copy, Check, Trash2, MapPin, Ticket as TicketIcon, Camera,
-  Users, Briefcase, Ticket, Home, GraduationCap, ScanFace, Baby, User, Trophy, Heart, BookHeart, SquareUser, CalendarClock, Search, Crosshair, MoreVertical, Eye, EyeOff, Pencil } from 'lucide-react'
+  Users, Briefcase, Ticket, Home, GraduationCap, ScanFace, Baby, User, Trophy, Heart, BookHeart, SquareUser, CalendarClock, Search, Crosshair, MoreVertical, Eye, EyeOff, Pencil, ChevronDown, ChevronRight, AlertCircle, Archive } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import Toast from '../components/ui/Toast.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
@@ -18,6 +18,7 @@ import {
   getStatusConfig, getPaymentConfig, PAYMENT_STATUSES, formatSessionDate, SESSION_TYPE_ICON,
 } from '../utils/sessionApi.js'
 import { getClients } from '../utils/crmApi.js'
+import { cutoffDate, splitSessions, needsAttention, groupByYear, isPastSession, daysSince, PAST_AFTER_DAYS } from '../utils/sessionPast.js'
 import { getQuestionnaireTemplates } from '../utils/questionnaireApi.js'
 import { setSessionQuestionnaires } from '../utils/sessionApi.js'
 import { getInvoiceCatalogItems, getInvoiceTemplates, saveInvoice } from '../utils/invoiceApi.js'
@@ -444,7 +445,128 @@ function NewSessionModal({ onClose, onCreated }) {
   )
 }
 
-function SessionCard({ session, onClick }) {
+// "34 days ago": a session that is well past its date and still not delivered.
+function StaleTag({ session }) {
+  const days = daysSince(session.session_date)
+  return (
+    <span className="text-xs px-1.5 py-0.5 rounded-full font-medium shrink-0" data-testid="session-stale-tag"
+      title={`The session was ${days} days ago and isn't delivered or archived yet`}
+      style={{ background: 'rgba(245,158,11,0.16)', color: '#92400e' }}>
+      {days} days ago
+    </span>
+  )
+}
+
+// The "..." menu on a session (board card or list row): open it, or send it to Past.
+function SessionMenu({ session, navigate, onArchive }) {
+  return (
+    <div onClick={e => e.stopPropagation()} onPointerDown={e => e.stopPropagation()}>
+      <PortalMenu
+        trigger={<MoreVertical size={16} />}
+        triggerLabel="Session actions"
+        triggerTestId="session-menu"
+        triggerClassName="flex items-center justify-center rounded-md"
+        triggerStyle={{ width: 28, height: 28, color: 'var(--text-muted)', cursor: 'pointer', flexShrink: 0 }}
+        items={[
+          { label: 'Open session', icon: <Eye size={13} />, onClick: () => navigate(`/sessions/${session.id}`) },
+          { label: 'Archive', icon: <Archive size={13} />, testId: 'session-menu-archive', onClick: () => onArchive(session.id) },
+        ]}
+      />
+    </div>
+  )
+}
+
+// One session as a row (the List view, and the Past list). `onArchive` adds the
+// "..." menu; leave it out where the session is already in Past.
+function SessionRow({ session, first, onClick, onArchive, navigate }) {
+  const cfg = getStatusConfig(session.status)
+  const stale = needsAttention(session, cutoffDate())
+  return (
+    <div className="w-full flex items-center"
+      style={{ background: 'var(--surface)', borderTop: first ? 'none' : '1px solid var(--border)' }}
+      onMouseEnter={e => e.currentTarget.style.background = 'var(--surface-raised)'}
+      onMouseLeave={e => e.currentTarget.style.background = 'var(--surface)'}>
+      <button onClick={onClick}
+        className="flex-1 min-w-0 flex items-center gap-3 px-4 py-3.5 text-left"
+        style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}>
+        <div className="shrink-0 w-10 h-10 rounded-xl flex items-center justify-center"
+          style={{ background: cfg.color + '18' }}>
+          <SessionTypeIcon type={session.type} size={18} color={cfg.color} />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>{session.name}</p>
+          <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+              {[
+                session.clients ? `${session.clients.first_name} ${session.clients.last_name}` : null,
+                session.type,
+                session.session_date ? formatSessionDate(session.session_date, session.start_time, session.end_time) : null,
+                session.mode === 'walkup' ? 'Walk-up' : null,
+              ].filter(Boolean).join(' \u00b7 ')}
+            </p>
+            <div className="md:hidden"><StatusBadge status={session.status} /></div>
+            {stale && <StaleTag session={session} />}
+          </div>
+        </div>
+        <div className="hidden md:flex items-center gap-2 shrink-0">
+          <StatusBadge status={session.status} />
+          <PaymentBadge status={session.payment_status} overdue={session.payment_overdue} />
+        </div>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: 'var(--text-muted)', flexShrink: 0 }}><path d="M9 18l6-6-6-6"/></svg>
+      </button>
+      {onArchive && session.status !== 'archived' && (
+        <div className="pr-3 shrink-0"><SessionMenu session={session} navigate={navigate} onArchive={onArchive} /></div>
+      )}
+    </div>
+  )
+}
+
+// A box of rows, or the empty message.
+function SessionRows({ sessions, navigate, onArchive }) {
+  return (
+    <div className="rounded-2xl overflow-hidden" style={{ border: '1px solid var(--border)' }}>
+      {sessions.map((session, i) => (
+        <SessionRow key={session.id} session={session} first={i === 0} navigate={navigate}
+          onClick={() => navigate(`/sessions/${session.id}`)} onArchive={onArchive} />
+      ))}
+    </div>
+  )
+}
+
+// Past sessions, a year at a time. The newest year starts open; the rest
+// fold away until opened, unless `openAll` (a search is running).
+function PastSessions({ sessions, newestFirst, openAll, navigate }) {
+  const groups = groupByYear(sessions, newestFirst)
+  const [toggled, setToggled] = useState(() => new Set())
+  if (groups.length === 0) return null
+  const firstKey = groups[0].key
+  const isOpen = key => openAll || (key === firstKey) !== toggled.has(key)
+  function toggle(key) {
+    setToggled(prev => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key); else next.add(key)
+      return next
+    })
+  }
+  return (
+    <div className="space-y-4" data-testid="sessions-past">
+      {groups.map(g => (
+        <section key={g.key} className="space-y-2" data-testid="sessions-past-year">
+          <button type="button" onClick={() => toggle(g.key)} aria-expanded={isOpen(g.key)}
+            className="flex items-center gap-1.5 text-sm font-semibold"
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text)', padding: '4px 0' }}>
+            {isOpen(g.key) ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            {g.label}
+            <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>{g.items.length}</span>
+          </button>
+          {isOpen(g.key) && <SessionRows sessions={g.items} navigate={navigate} />}
+        </section>
+      ))}
+    </div>
+  )
+}
+
+function SessionCard({ session, onClick, onArchive, navigate }) {
   // v1.6.0: payment_status comes from the session's invoices (getSessions).
   const paymentCfg = session.payment_overdue
     ? { label: 'Overdue', color: '#ef4444' }
@@ -453,6 +575,7 @@ function SessionCard({ session, onClick }) {
       : null
 
   const statusCfg = getStatusConfig(session.status)
+  const stale = needsAttention(session, cutoffDate())
   return (
     <div onClick={onClick} className="rounded-xl p-3 space-y-2"
       style={{ background: 'var(--surface)', border: '1px solid var(--border)', cursor: 'pointer', userSelect: 'none' }}
@@ -463,7 +586,8 @@ function SessionCard({ session, onClick }) {
           style={{ background: statusCfg.color + '18' }}>
           <SessionTypeIcon type={session.type} size={14} color={statusCfg.color} />
         </div>
-        <p className="text-sm font-medium leading-snug" style={{ color: 'var(--text)' }}>{session.name}</p>
+        <p className="text-sm font-medium leading-snug flex-1 min-w-0" style={{ color: 'var(--text)' }}>{session.name}</p>
+        {onArchive && <SessionMenu session={session} navigate={navigate} onArchive={onArchive} />}
       </div>
       {session.clients && (
         <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{session.clients.first_name} {session.clients.last_name}</p>
@@ -478,8 +602,13 @@ function SessionCard({ session, onClick }) {
           <span className="text-xs px-1.5 py-0.5 rounded-full font-medium shrink-0" style={{ background: paymentCfg.color + '18', color: paymentCfg.color }}>{paymentCfg.label}</span>
         )}
       </div>
-      {session.mode === 'walkup' && (
-        <span className="text-xs px-1.5 py-0.5 rounded-full font-medium" style={{ background: 'rgba(16,185,129,0.1)', color: '#10b981' }}>Walk-up</span>
+      {(session.mode === 'walkup' || stale) && (
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {session.mode === 'walkup' && (
+            <span className="text-xs px-1.5 py-0.5 rounded-full font-medium" style={{ background: 'rgba(16,185,129,0.1)', color: '#10b981' }}>Walk-up</span>
+          )}
+          {stale && <StaleTag session={session} />}
+        </div>
       )}
     </div>
   )
@@ -2028,6 +2157,11 @@ export default function Sessions() {
   const [filterType, setFilterType] = useState(null)
   const [filterPayment, setFilterPayment] = useState(null)
   const [sortBy, setSortBy] = useState('date_desc')
+  // v1.7.1: Current (default) or Past. Past = archived, or delivered 30+ days
+  // after the session date. A search or a status filter looks at both.
+  const [tab, setTab] = useState('current')
+  const [onlyOld, setOnlyOld] = useState(false) // chip: only undelivered sessions 30+ days old
+  const [drag, setDrag] = useState({ dragging: false, over: null }) // a board card is being dragged
   const [showNew, setShowNew] = useState(false)
   const [view, setView] = useState(() => window.innerWidth >= 768 ? 'kanban' : 'list')
   const [signupPages, setSignupPages] = useState([])
@@ -2120,7 +2254,11 @@ export default function Sessions() {
     try {
       const result = await updateSessionStatus(sessionId, newStatus)
       if (!result.success) { console.error(result.error); return }
+      const before = sessions.find(s => s.id === sessionId)
       setSessions(prev => prev.map(s => s.id === sessionId ? { ...s, status: newStatus } : s))
+      if (before && !result.email_warning && isPastSession({ ...before, status: newStatus }, cutoffDate())) {
+        setToast({ message: 'Moved to Past', type: 'success' })
+      }
       if (result.email_warning) {
         setToast({ message: `Status updated, but the confirmation email failed to send: ${result.email_warning}`, type: 'error' })
       }
@@ -2132,7 +2270,7 @@ export default function Sessions() {
     navigate(openInvoiceId ? `/invoices/${openInvoiceId}` : `/sessions/${session.id}`)
   }
 
-  const filtered = sessions.filter(s => {
+  const matching = sessions.filter(s => {
     const q = search.toLowerCase()
     const matchesSearch = !q || s.name.toLowerCase().includes(q) || (s.clients && `${s.clients.first_name} ${s.clients.last_name}`.toLowerCase().includes(q))
     const matchesStatus = !filterStatus || s.status === filterStatus
@@ -2172,13 +2310,37 @@ export default function Sessions() {
     }
   })
 
+  // Current / Past
+  const cutoff = cutoffDate()
+  const lookingEverywhere = !!search.trim() || !!filterStatus
+  const { current: matchCurrent, past: matchPast } = splitSessions(matching, cutoff)
+  const totals = splitSessions(sessions, cutoff)
+  const oldUndelivered = totals.current.filter(s => needsAttention(s, cutoff))
+  const reviewing = onlyOld && oldUndelivered.length > 0
+  const filtered = reviewing ? matchCurrent.filter(s => needsAttention(s, cutoff)) : matchCurrent
+  const pastToShow = matchPast
+  const showingCurrent = lookingEverywhere || tab === 'current'
+  const showingPast = lookingEverywhere || tab === 'past'
+
+  // The amber chip next to the counts: sessions waiting on you for 30+ days.
+  const attentionChip = view !== 'signups' && oldUndelivered.length > 0 ? (
+    <button type="button" data-testid="sessions-attention-chip" aria-pressed={reviewing}
+      onClick={() => { if (reviewing) setOnlyOld(false); else { setTab('current'); setOnlyOld(true) } }}
+      className="inline-flex items-center gap-1 ml-2 px-2 py-0.5 rounded-full text-xs font-medium align-middle"
+      style={{ background: reviewing ? '#b45309' : 'rgba(245,158,11,0.16)', color: reviewing ? '#fff' : '#92400e', border: 'none', cursor: 'pointer' }}>
+      <AlertCircle size={12} />
+      {reviewing ? 'Show all sessions' : `${oldUndelivered.length} ${oldUndelivered.length === 1 ? 'needs' : 'need'} attention`}
+    </button>
+  ) : null
+  const countsText = totals.past.length ? `${totals.current.length} current \u00b7 ${totals.past.length} past` : `${sessions.length} ${sessions.length === 1 ? 'session' : 'sessions'}`
+
   return (
     <div className="space-y-5">
 
       {/* Header — always full width */}
       <PageHeader
         title="Sessions"
-        subtitle={`${sessions.length} ${sessions.length === 1 ? 'session' : 'sessions'}`}
+        subtitle={<>{countsText}{attentionChip}</>}
         search={(loading || sessions.length > 0) ? { value: search, onChange: setSearch, placeholder: 'Search sessions or clients...' } : undefined}
         filterSections={(loading || sessions.length > 0) ? [
           {
@@ -2221,6 +2383,35 @@ export default function Sessions() {
           ? { label: 'New signup page', icon: Plus, onClick: () => setShowNewSignup(true) }
           : { label: 'New Session', icon: Plus, onClick: () => setShowNew(true) }}
         extra={
+          <div className="flex flex-col md:flex-row md:items-end gap-3">
+          {view !== 'signups' && (
+            <div>
+              <p className="text-xs font-medium mb-1.5 md:hidden" style={{ color: 'var(--text-muted)' }}>Show</p>
+              <div className="flex items-center rounded-full p-0.5 w-full md:w-auto" style={{ background: 'var(--bg-subtle)' }} data-testid="sessions-tab">
+                {[['current', 'Current', totals.current.length], ['past', 'Past', totals.past.length]].map(([key, label, n]) => (
+                  <div key={key} className="flex-1 md:flex-none relative flex">
+                    <button onClick={() => setTab(key)} data-testid={`sessions-tab-${key}`}
+                      {...(key === 'past' ? { 'data-drop-target': 'archived' } : {})}
+                      className="flex-1 md:flex-none flex items-center justify-center gap-1 py-1.5 px-0 md:px-3 rounded-full text-xs font-medium whitespace-nowrap"
+                      style={{
+                        background: key === 'past' && drag.over === 'archived' ? 'rgba(99,102,241,0.16)' : tab === key ? 'var(--surface)' : 'transparent',
+                        color: key === 'past' && drag.dragging ? '#4338ca' : tab === key ? 'var(--text)' : 'var(--text-muted)',
+                        boxShadow: key === 'past' && drag.dragging ? `0 0 0 2px ${drag.over === 'archived' ? '#6366f1' : 'rgba(99,102,241,0.45)'}` : undefined,
+                        border: 'none', cursor: 'pointer', transition: 'box-shadow 0.15s, background 0.15s',
+                      }}>
+                      {key === 'past' && <Archive size={12} />}{label}{n > 0 ? ` ${n}` : ''}
+                    </button>
+                    {key === 'past' && drag.dragging && (
+                      <span role="status" data-testid="sessions-past-hint" className="absolute text-xs font-medium whitespace-nowrap rounded-lg px-2.5 py-1.5"
+                        style={{ top: 'calc(100% + 6px)', right: 0, zIndex: 30, background: '#0f172a', color: '#fff', pointerEvents: 'none' }}>
+                        {drag.over === 'archived' ? 'Release to move to Past' : 'Drop here to move to Past'}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           <div>
             <p className="text-xs font-medium mb-1.5 md:hidden" style={{ color: 'var(--text-muted)' }}>View</p>
             <div className="flex items-center rounded-full p-0.5 w-full md:w-auto" style={{ background: 'var(--bg-subtle)' }}>
@@ -2238,6 +2429,7 @@ export default function Sessions() {
               </button>
             </div>
           </div>
+          </div>
         }
       />
 
@@ -2248,66 +2440,84 @@ export default function Sessions() {
         </div>
       )}
 
-      {/* Kanban view */}
-      {!loading && view === 'kanban' && (
-        <KanbanBoard
-          columns={SESSION_STATUSES}
-          items={filtered}
-          onStatusChange={handleStatusChange}
-          renderCard={(session) => (
-            <SessionCard session={session} onClick={() => navigate(`/sessions/${session.id}`)} />
+      {/* Sessions: Current and/or Past */}
+      {!loading && view !== 'signups' && (
+        <div className="space-y-6">
+          {reviewing && tab === 'current' && !lookingEverywhere && (
+            <p className="max-w-4xl text-sm" data-testid="sessions-review" style={{ color: 'var(--text-muted)', margin: 0 }}>
+              Showing sessions more than {PAST_AFTER_DAYS} days old that aren't delivered. Deliver or archive each one and it moves out of Current.{' '}
+              <button type="button" onClick={() => setOnlyOld(false)}
+                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: '#6366f1', fontWeight: 600, fontSize: 'inherit' }}>
+                Show all
+              </button>
+            </p>
           )}
-        />
-      )}
 
-      {/* List view — constrained width */}
-      {!loading && view === 'list' && (
-        <div className="max-w-4xl">
-          {filtered.length === 0 ? (
-            <div className="py-20 text-center rounded-2xl" style={{ border: '1px solid var(--border)', background: 'var(--surface)' }}>
-              <CalendarDays size={32} className="mx-auto mb-3" style={{ color: 'var(--text-muted)' }} />
-              <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>{sessions.length === 0 ? 'No sessions yet' : 'No sessions match your filters'}</p>
-              {sessions.length === 0 && <p className="text-xs mt-1 mb-4" style={{ color: 'var(--text-muted)' }}>Create your first session to get started</p>}
-              {sessions.length === 0 && (
-                <button onClick={() => setShowNew(true)} className="text-sm font-medium px-4 py-2 rounded-lg" style={{ background: '#6366f1', color: '#fff', border: 'none', cursor: 'pointer' }}>New Session</button>
+          {showingCurrent && view === 'kanban' && (!lookingEverywhere || filtered.length > 0) && (
+            <div className="space-y-2">
+              {lookingEverywhere && <h3 className="text-sm font-semibold" style={{ color: 'var(--text)', margin: 0 }}>Current <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>{filtered.length}</span></h3>}
+              <KanbanBoard
+                columns={SESSION_STATUSES.filter(c => c.value !== 'archived')}
+                pointerTargets={[{ value: 'archived', selector: '[data-drop-target="archived"]' }]}
+                onDragStateChange={setDrag}
+                items={filtered}
+                onStatusChange={handleStatusChange}
+                renderCard={(session) => (
+                  <SessionCard session={session} navigate={navigate} onClick={() => navigate(`/sessions/${session.id}`)}
+                    onArchive={id => handleStatusChange(id, 'archived')} />
+                )}
+              />
+            </div>
+          )}
+
+          {showingCurrent && view === 'list' && (!lookingEverywhere || filtered.length > 0) && (
+            <div className="max-w-4xl space-y-2">
+              {lookingEverywhere && <h3 className="text-sm font-semibold" style={{ color: 'var(--text)', margin: 0 }}>Current <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>{filtered.length}</span></h3>}
+              {filtered.length === 0 ? (
+                <div className="py-20 text-center rounded-2xl" style={{ border: '1px solid var(--border)', background: 'var(--surface)' }}>
+                  <CalendarDays size={32} className="mx-auto mb-3" style={{ color: 'var(--text-muted)' }} />
+                  <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>
+                    {sessions.length === 0 ? 'No sessions yet'
+                      : totals.current.length === 0 ? 'Nothing current'
+                      : 'No sessions match your filters'}
+                  </p>
+                  {sessions.length === 0 && <p className="text-xs mt-1 mb-4" style={{ color: 'var(--text-muted)' }}>Create your first session to get started</p>}
+                  {sessions.length > 0 && totals.current.length === 0 && (
+                    <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>Everything is in Past. Use the Past switch to look through it.</p>
+                  )}
+                  {sessions.length === 0 && (
+                    <button onClick={() => setShowNew(true)} className="text-sm font-medium px-4 py-2 rounded-lg" style={{ background: '#6366f1', color: '#fff', border: 'none', cursor: 'pointer' }}>New Session</button>
+                  )}
+                </div>
+              ) : (
+                <SessionRows sessions={filtered} navigate={navigate} onArchive={id => handleStatusChange(id, 'archived')} />
               )}
             </div>
-          ) : (
-            <div className="rounded-2xl overflow-hidden" style={{ border: '1px solid var(--border)' }}>
-              {filtered.map((session, i) => {
-                const cfg = getStatusConfig(session.status)
-                return (
-                  <button key={session.id} onClick={() => navigate(`/sessions/${session.id}`)}
-                    className="w-full flex items-center gap-3 px-4 py-3.5 text-left"
-                    style={{ background: 'var(--surface)', borderTop: i > 0 ? '1px solid var(--border)' : 'none', borderRight: 'none', borderBottom: 'none', borderLeft: 'none', cursor: 'pointer' }}
-                    onMouseEnter={e => e.currentTarget.style.background = 'var(--surface-raised)'}
-                    onMouseLeave={e => e.currentTarget.style.background = 'var(--surface)'}>
-                    <div className="shrink-0 w-10 h-10 rounded-xl flex items-center justify-center"
-                      style={{ background: cfg.color + '18' }}>
-                      <SessionTypeIcon type={session.type} size={18} color={cfg.color} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>{session.name}</p>
-                      <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                        <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                          {[
-                            session.clients ? `${session.clients.first_name} ${session.clients.last_name}` : null,
-                            session.type,
-                            session.session_date ? formatSessionDate(session.session_date, session.start_time, session.end_time) : null,
-                            session.mode === 'walkup' ? 'Walk-up' : null,
-                          ].filter(Boolean).join(' · ')}
-                        </p>
-                        <div className="md:hidden"><StatusBadge status={session.status} /></div>
-                      </div>
-                    </div>
-                    <div className="hidden md:flex items-center gap-2 shrink-0">
-                      <StatusBadge status={session.status} />
-                      <PaymentBadge status={session.payment_status} overdue={session.payment_overdue} />
-                    </div>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: 'var(--text-muted)', flexShrink: 0 }}><path d="M9 18l6-6-6-6"/></svg>
-                  </button>
-                )
-              })}
+          )}
+
+          {showingPast && (pastToShow.length > 0 || !lookingEverywhere) && (
+            <div className="max-w-4xl space-y-2">
+              {lookingEverywhere && <h3 className="text-sm font-semibold" style={{ color: 'var(--text)', margin: 0 }}>Past <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>{pastToShow.length}</span></h3>}
+              {pastToShow.length === 0 ? (
+                <div className="py-16 text-center rounded-2xl" style={{ border: '1px solid var(--border)', background: 'var(--surface)' }} data-testid="sessions-past-empty">
+                  <Archive size={28} className="mx-auto mb-3" style={{ color: 'var(--text-muted)' }} />
+                  <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>{totals.past.length === 0 ? 'Nothing in Past yet' : 'No past sessions match your filters'}</p>
+                  {totals.past.length === 0 && (
+                    <p className="text-xs mt-1 mx-auto" style={{ color: 'var(--text-muted)', maxWidth: 380 }}>
+                      Archived sessions, and delivered sessions more than {PAST_AFTER_DAYS} days after the session date, go here instead of cluttering the board.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <PastSessions sessions={pastToShow} newestFirst={sortBy !== 'date_asc'} openAll={lookingEverywhere} navigate={navigate} />
+              )}
+            </div>
+          )}
+
+          {lookingEverywhere && filtered.length === 0 && pastToShow.length === 0 && (
+            <div className="max-w-4xl py-20 text-center rounded-2xl" style={{ border: '1px solid var(--border)', background: 'var(--surface)' }}>
+              <CalendarDays size={32} className="mx-auto mb-3" style={{ color: 'var(--text-muted)' }} />
+              <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>No sessions match your filters</p>
             </div>
           )}
         </div>

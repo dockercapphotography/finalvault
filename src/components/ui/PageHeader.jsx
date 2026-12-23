@@ -13,7 +13,7 @@ import FilterSortControl from './FilterSortControl.jsx'
 //
 // Props:
 //   title          : string
-//   subtitle       : string | undefined
+//   subtitle       : string | node | undefined
 //   search         : { value, onChange, placeholder } | undefined
 //   filterSections : FilterSortControl sections config | undefined
 //                    (omit entirely on pages with nothing to filter/sort)

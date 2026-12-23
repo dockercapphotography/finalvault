@@ -58,7 +58,12 @@ function DraggableCard({ item, renderCard }) {
   )
 }
 
-export default function KanbanBoard({ columns, items, onStatusChange, renderCard }) {
+// pointerTargets: places outside the board a card can be dropped on, such as
+// the Past tab on the Sessions page: [{ value, selector }]. A card dropped
+// with the pointer over one of them gets that value as its new status.
+// onDragStateChange({ dragging, over }) reports when a drag starts or ends and
+// which target (if any) the pointer is over, so the page can light it up.
+export default function KanbanBoard({ columns, pointerTargets = [], onDragStateChange, items, onStatusChange, renderCard }) {
   const [localItems, setLocalItems] = useState(items)
   const [activeItem, setActiveItem] = useState(null)
   const isDraggingRef = useRef(false)
@@ -74,25 +79,68 @@ export default function KanbanBoard({ columns, items, onStatusChange, renderCard
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
   )
 
+  const overRef = useRef(null)
+
+  // Where the pointer is now: where the drag began plus how far it has moved.
+  function targetUnderPointer(event) {
+    if (!pointerTargets.length) return null
+    const start = event.activatorEvent
+    const x0 = start?.clientX ?? start?.touches?.[0]?.clientX
+    const y0 = start?.clientY ?? start?.touches?.[0]?.clientY
+    if (typeof x0 !== 'number' || typeof y0 !== 'number') return null
+    const x = x0 + event.delta.x
+    const y = y0 + event.delta.y
+    for (const t of pointerTargets) {
+      const el = document.querySelector(t.selector)
+      if (!el) continue
+      const r = el.getBoundingClientRect()
+      if (x >= r.left - 6 && x <= r.right + 6 && y >= r.top - 6 && y <= r.bottom + 6) return t.value
+    }
+    return null
+  }
+
+  function handleDragMove(event) {
+    if (!onDragStateChange) return
+    const over = targetUnderPointer(event)
+    if (over !== overRef.current) {
+      overRef.current = over
+      onDragStateChange({ dragging: true, over })
+    }
+  }
+
+  function endDragState() {
+    overRef.current = null
+    onDragStateChange?.({ dragging: false, over: null })
+  }
+
   function handleDragStart(event) {
     isDraggingRef.current = true
+    onDragStateChange?.({ dragging: true, over: null })
     const item = localItems.find(i => i.id === event.active.id)
     setActiveItem(item || null)
   }
 
+  function handleDragCancel() {
+    isDraggingRef.current = false
+    setActiveItem(null)
+    endDragState()
+  }
+
   function handleDragEnd(event) {
     const { active, over } = event
+    const outside = targetUnderPointer(event)
+    endDragState()
 
-    if (!over) {
+    if (!over && !outside) {
       isDraggingRef.current = false
       setActiveItem(null)
       return
     }
 
-    const newStatus = over.id
+    const newStatus = outside || over.id
     const item = localItems.find(i => i.id === active.id)
 
-    if (!item || item.status === newStatus || !columns.find(c => (c.id || c.value) === newStatus)) {
+    if (!item || item.status === newStatus || (!outside && !columns.find(c => (c.id || c.value) === newStatus))) {
       isDraggingRef.current = false
       setActiveItem(null)
       return
@@ -112,6 +160,8 @@ export default function KanbanBoard({ columns, items, onStatusChange, renderCard
       sensors={sensors}
       collisionDetection={rectIntersection}
       onDragStart={handleDragStart}
+      onDragMove={handleDragMove}
+      onDragCancel={handleDragCancel}
       onDragEnd={handleDragEnd}>
       <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 16, paddingTop: 4 }}>
         {columns.map(column => {
