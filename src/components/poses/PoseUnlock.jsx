@@ -97,7 +97,7 @@ export function PinEntry({ onUnlocked, submitLabel = 'Unlock', autoFocus = true 
 
 // mode 'set': choose a PIN (first lock) or change it (pass hasPin).
 // mode 'enter': unlock. onDone() runs after success, then the dialog closes.
-export default function PinDialog({ mode, title, description, onClose, onDone }) {
+export default function PinDialog({ mode, title, description, submitLabel = 'Unlock for 10 minutes', onClose, onDone }) {
   const [pin, setPin] = useState('')
   const [again, setAgain] = useState('')
   const [message, setMessage] = useState(null)
@@ -125,7 +125,7 @@ export default function PinDialog({ mode, title, description, onClose, onDone })
       <Modal title={title || 'Enter your pose PIN'} onClose={onClose} size="sm">
         <div className="space-y-4">
           {description && <p className="text-sm" style={{ color: 'var(--text-secondary)', margin: 0 }}>{description}</p>}
-          <PinEntry submitLabel="Unlock for 10 minutes" onUnlocked={() => { onDone?.(); onClose() }} />
+          <PinEntry submitLabel={submitLabel} onUnlocked={() => { onDone?.(); onClose() }} />
         </div>
       </Modal>
     )
