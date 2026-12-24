@@ -1,10 +1,11 @@
-export default function Toggle({ checked, onChange, label, description, testId }) {
+export default function Toggle({ checked, onChange, label, description, testId, disabled = false }) {
   return (
-    <label className="flex items-start gap-3 cursor-pointer">
+    <label className="flex items-start gap-3" style={{ cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.6 : 1 }}>
       <div className="relative mt-0.5 shrink-0">
         <input
           type="checkbox"
           checked={checked}
+          disabled={disabled}
           onChange={(e) => onChange(e.target.checked)}
           className="sr-only"
           data-testid={testId}

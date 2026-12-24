@@ -70,8 +70,9 @@ fresh_db fvtest_zc && run_check fvtest_zc 314_new_tag_groups_tests.sql
 fresh_db fvtest_zd && run_check fvtest_zd 315_tag_tidy_tests.sql
 fresh_db fvtest_ze && run_check fvtest_ze 316_pose_folder_covers_tests.sql
 fresh_db fvtest_zf && run_check fvtest_zf 317_pose_locked_folders_tests.sql
+fresh_db fvtest_zg && run_check fvtest_zg 318_shot_list_locked_poses_tests.sql
 
-for db in fvtest_a fvtest_b fvtest_c fvtest_d fvtest_e fvtest_f fvtest_g fvtest_h fvtest_i fvtest_j fvtest_k fvtest_l fvtest_m fvtest_n fvtest_o fvtest_p fvtest_q fvtest_r fvtest_s fvtest_t fvtest_u fvtest_v fvtest_w fvtest_x fvtest_y fvtest_z fvtest_za fvtest_zb fvtest_zc fvtest_zd fvtest_ze fvtest_zf; do dropdb --if-exists "$db" >/dev/null 2>&1; done
+for db in fvtest_a fvtest_b fvtest_c fvtest_d fvtest_e fvtest_f fvtest_g fvtest_h fvtest_i fvtest_j fvtest_k fvtest_l fvtest_m fvtest_n fvtest_o fvtest_p fvtest_q fvtest_r fvtest_s fvtest_t fvtest_u fvtest_v fvtest_w fvtest_x fvtest_y fvtest_z fvtest_za fvtest_zb fvtest_zc fvtest_zd fvtest_ze fvtest_zf fvtest_zg; do dropdb --if-exists "$db" >/dev/null 2>&1; done
 
 if [ "$failures" -gt 0 ]; then echo "$failures test file(s) failed"; exit 1; fi
 echo "All database checks passed"

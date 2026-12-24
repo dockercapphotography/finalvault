@@ -151,8 +151,9 @@ select t_fail($$set role authenticated; select pose_key_access('aaaaaaaa-0000-00
 reset role;
 
 \echo '── clients on a shot list still see a locked pose'
-select t_eq('shot list shows the locked pose to a client', (select json_array_length((get_shot_list_by_token('tok-open', null, null) ->> 'items')::json)), 1);
-select t_eq('and its file is allowed through the list', shot_list_key_visible('tok-open', 'photographers/aaaaaaaa-0000-0000-0000-000000000001/poses/library/secret.webp', null), true);
+select t_eq('shot list shows the locked pose to a client', (select json_array_length((get_shot_list_by_token('tok-open', null, (select access_code from session_shot_lists where share_token = 'tok-open')) ->> 'items')::json)), 1);
+insert into shot_list_viewers (id, shot_list_id, session_id) select '77000000-0000-0000-0000-000000000001', id, 'sess-317' from session_shot_lists where share_token = 'tok-open';
+select t_eq('and its file is allowed through the list', shot_list_key_visible('tok-open', 'photographers/aaaaaaaa-0000-0000-0000-000000000001/poses/library/secret.webp', '77000000-0000-0000-0000-000000000001'), true);
 
 \echo '── lock now, and take a folder''s lock off'
 set role authenticated;

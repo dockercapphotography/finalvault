@@ -1,5 +1,6 @@
 import { supabase } from '../supabaseClient.js'
 import { resolveTemplateVariables } from './crmApi.js'
+import { poseUnlockHeaders } from './poseUnlockStore.js'
 
 // Emailing a shot list (v1.7.0 step 8). Schema: sql/140. Sending:
 // supabase/functions/send-shot-list-email.
@@ -131,6 +132,7 @@ export async function sendShotListEmail({ shotListId, to, subject, message, incl
       'Content-Type': 'application/json',
       Authorization: `Bearer ${session.access_token}`,
       apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+      ...poseUnlockHeaders(),
     },
     body: JSON.stringify({ shotListId, to, subject, message, includeCode }),
   })

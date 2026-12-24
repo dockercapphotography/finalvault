@@ -13,6 +13,9 @@
 // includeCode isn't false (the dialog's "Include in email" box), the access
 // code under it.
 //
+// A list that holds locked poses (v1.7.1 item 6) can only be emailed with a
+// valid pose unlock: the app sends it in the x-pose-unlock header.
+//
 // Each address gets its own email (so a group doesn't see each other's
 // addresses), up to 20 per send. Replies go to the photographer's business
 // email (or their login email). Each email that goes out is recorded in
@@ -27,7 +30,7 @@ import { renderMessage } from '../_shared/invoiceEmail.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-pose-unlock',
 }
 
 function json(body: unknown, status = 200) {
@@ -80,6 +83,14 @@ Deno.serve(async (req) => {
       .maybeSingle()
     if (!list) return json({ error: 'Shot list not found' }, 404)
     if (!list.is_active) return json({ error: 'Turn the shot list link on before emailing it.' }, 409)
+
+    const { data: hasLocked } = await supabase.rpc('fv_list_has_locked_poses', { p_list: list.id })
+    if (hasLocked) {
+      const { data: unlocked } = await supabase.rpc('fv_unlock_ok', {
+        p_photographer: user.id, p_token: req.headers.get('x-pose-unlock') || '',
+      })
+      if (!unlocked) return json({ error: 'This shot list uses locked poses. Enter your pose PIN to email it.', locked: true }, 403)
+    }
 
     const { data: ph } = await supabase
       .from('photographers')

@@ -27,6 +27,8 @@ import { fetchPreviewObjectUrl } from '../../utils/r2.js'
 import { useNewUi } from '../../hooks/useNewUi.js'
 import { useMediaQuery } from '../../hooks/useMediaQuery.js'
 import { usePosePreviews } from '../../hooks/usePosePreviews.js'
+import { usePoseUnlock } from '../../hooks/usePoseUnlock.js'
+import PinDialog from '../poses/PoseUnlock.jsx'
 import { getPublicBaseUrl } from '../../utils/publicBaseUrl.js'
 import { supabase } from '../../supabaseClient.js'
 import {
@@ -59,7 +61,13 @@ function SectionCard(props) {
 
 const menuTriggerStyle = { width: 32, height: 32, color: 'var(--text-secondary)', cursor: 'pointer' }
 
+// v1.7.1 item 6: a locked pose comes back from the database without its
+// picture while the pose is locked (pose is null, library_image_id is set).
+// Once the photographer unlocks, the pose arrives and is_locked is true.
+const isLockedItem = item => item.source !== 'client' && !!item.library_image_id && (!item.pose || !!item.pose.is_locked)
+
 function poseName(item) {
+  if (item.source !== 'client' && item.library_image_id && !item.pose) return 'Locked pose'
   if (item.source === 'client') return `${item.uploader?.display_name?.trim() || 'A client'}'s idea`
   return item.pose?.title?.trim() || 'Untitled pose'
 }
@@ -69,6 +77,7 @@ function poseName(item) {
 const previewId = item => item.pose?.id || item.id
 
 function ShotListItem({ item, previewUrl, previewFailed, menuItems, commentCount, favoriteCount, selected, onOpen }) {
+  const hidden = item.source !== 'client' && !!item.library_image_id && !item.pose
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id })
   const name = poseName(item)
   return (
@@ -78,7 +87,12 @@ function ShotListItem({ item, previewUrl, previewFailed, menuItems, commentCount
         style={{ aspectRatio: '4 / 5', background: 'var(--surface-raised)', boxShadow: selected ? '0 0 0 3px var(--accent)' : 'none' }}>
         <button type="button" onClick={() => onOpen(item)} aria-label={`Open ${name}`} aria-pressed={selected}
           className="absolute inset-0 w-full h-full" style={{ padding: 0, border: 'none', background: 'none', cursor: 'pointer' }}>
-          {previewUrl ? (
+          {hidden ? (
+            <span className="w-full h-full flex flex-col items-center justify-center gap-1.5" data-testid="shot-list-locked-item"
+              style={{ color: 'var(--text-muted)', background: 'repeating-linear-gradient(45deg, var(--surface-raised), var(--surface-raised) 8px, var(--surface) 8px, var(--surface) 16px)' }}>
+              <Lock size={20} /><span className="text-xs font-medium">Locked</span>
+            </span>
+          ) : previewUrl ? (
             <img src={previewUrl} alt="" className="w-full h-full" draggable={false} style={{ objectFit: 'cover' }} />
           ) : previewFailed ? (
             <span className="w-full h-full flex items-center justify-center" style={{ color: 'var(--text-muted)' }}><ImageOff size={18} /></span>
@@ -185,6 +199,17 @@ export default function SessionShotListCard({ session, onToast }) {
   const [openId, setOpenId] = useState(null)          // pose open in the detail panel
   const [baseUrl, setBaseUrl] = useState(window.location.origin)
   const [copied, setCopied] = useState(false)
+  // Locked poses (v1.7.1 item 6): the client link, the access code and the
+  // email button stay behind the pose PIN while the list holds a locked
+  // pose. The clients themselves still see these poses behind the code.
+  const { unlocked } = usePoseUnlock()
+  const [pinAsk, setPinAsk] = useState(null) // { then }
+  const listHasLocked = !!list && list.items.some(isLockedItem)
+  const gated = listHasLocked && !unlocked
+  const askPin = then => (gated ? setPinAsk({ then }) : then())
+  const openSettings = () => askPin(() => setShowSettings(true))
+  const openSend = () => askPin(() => setShowSend(true))
+  const codeText = gated ? '••••••' : list?.access_code
   const newUi = useNewUi()
   const phone = useMediaQuery('(max-width: 767px)')
   const [tab, setTab] = useState('poses')            // New UI: poses | clients | comments
@@ -237,6 +262,16 @@ export default function SessionShotListCard({ session, onToast }) {
     }
   }, [listId, session.id])
 
+  // Unlocking (or the unlock running out) changes which poses come back, so
+  // the list is loaded again when it flips.
+  const prevUnlocked = useRef(unlocked)
+  useEffect(() => {
+    if (prevUnlocked.current === unlocked) return
+    prevUnlocked.current = unlocked
+    if (!listId) return
+    getShotList(session.id).then(l => { if (l) setListState(l) }).catch(() => {})
+  }, [unlocked, listId, session.id])
+
   // /sessions/:id#shot-list (bell and push, sql/141) scrolls here once the
   // list has loaded.
   const scrolledToCard = useRef(false)
@@ -255,6 +290,7 @@ export default function SessionShotListCard({ session, onToast }) {
   const shareUrl = list ? `${baseUrl}/poses/${list.share_token}` : null
 
   async function handleCopyLink() {
+    if (gated) { askPin(handleCopyLink); return }
     try {
       await navigator.clipboard.writeText(shareUrl)
       setCopied(true)
@@ -266,6 +302,7 @@ export default function SessionShotListCard({ session, onToast }) {
 
   const [codeCopied, setCodeCopied] = useState(false)
   async function handleCopyCode() {
+    if (gated) { askPin(handleCopyCode); return }
     try {
       await navigator.clipboard.writeText(list.access_code)
       setCodeCopied(true)
@@ -636,7 +673,7 @@ export default function SessionShotListCard({ session, onToast }) {
               <ShotListGroup group={group} sensors={sensors}
                 previewUrls={previewUrls} previewFailed={previewFailed}
                 itemMenu={itemMenu} onReorder={handleReorder} commentCounts={commentCounts}
-                favoritesByItem={favoritesByItem} openId={openId} onOpen={it => setOpenId(it.id)} />
+                favoritesByItem={favoritesByItem} openId={openId} onOpen={it => (it.source !== 'client' && it.library_image_id && !it.pose ? setPinAsk({ then: () => {} }) : setOpenId(it.id))} />
             )}
           </div>
         )
@@ -668,6 +705,12 @@ export default function SessionShotListCard({ session, onToast }) {
         />
       )}
 
+      {pinAsk && (
+        <PinDialog mode="enter" title="Enter your pose PIN"
+          description="This shot list uses locked poses. The PIN unlocks them, and the client link and access code."
+          onClose={() => setPinAsk(null)} onDone={() => { const t = pinAsk.then; setPinAsk(null); t?.() }} />
+      )}
+
       {showPdf && (
         <ShotListPdfModal session={session} groups={pdfGroups} onClose={() => setShowPdf(false)} onToast={onToast} />
       )}
@@ -681,7 +724,7 @@ export default function SessionShotListCard({ session, onToast }) {
 
       {showSettings && (
         <ShotListSettingsModal list={list} onSave={handleSaveSettings} onClose={() => setShowSettings(false)}
-          shareUrl={shareUrl} onDelete={() => { setShowSettings(false); setConfirm({ kind: 'list' }) }} />
+          shareUrl={shareUrl} codeRequired={listHasLocked} onDelete={() => { setShowSettings(false); setConfirm({ kind: 'list' }) }} />
       )}
 
       <RenameModal
@@ -761,7 +804,7 @@ export default function SessionShotListCard({ session, onToast }) {
             )}
             {hasCode && (
               <span className="inline-flex items-center gap-1" style={{ color: 'var(--text-secondary)' }}>
-                <Lock size={11} /><b style={{ color: 'var(--text)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', letterSpacing: '0.06em' }}>{codeCopied ? 'Copied' : list.access_code}</b>
+                <Lock size={11} /><b style={{ color: 'var(--text)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', letterSpacing: '0.06em' }}>{codeCopied ? 'Copied' : codeText}</b>
               </span>
             )}
             {wide
@@ -770,12 +813,12 @@ export default function SessionShotListCard({ session, onToast }) {
           </span>
         )}
         items={list.is_active ? [
-          { label: 'Email to clients', icon: <Mail size={13} />, onClick: () => setShowSend(true) },
+          { label: 'Email to clients', icon: <Mail size={13} />, onClick: openSend },
           { label: 'Copy client link', icon: <LinkIcon size={13} />, onClick: handleCopyLink },
           ...(hasCode ? [{ label: 'Copy access code', icon: <Lock size={13} />, onClick: handleCopyCode }] : []),
-          { label: 'Open client page', icon: <ExternalLink size={13} />, onClick: () => window.open(shareUrl, '_blank', 'noopener') },
+          { label: 'Open client page', icon: <ExternalLink size={13} />, onClick: () => askPin(() => window.open(shareUrl, '_blank', 'noopener')) },
         ] : [
-          { label: 'Turn the link on', icon: <Settings size={13} />, onClick: () => setShowSettings(true) },
+          { label: 'Turn the link on', icon: <Settings size={13} />, onClick: openSettings },
         ]}
       />
     )
@@ -797,7 +840,7 @@ export default function SessionShotListCard({ session, onToast }) {
     const phoneBar = (
       <div className="flex items-center gap-2" data-testid="shot-list-phone-bar">
         {shareMenu(true)}
-        <button type="button" onClick={() => setShowSettings(true)} data-testid="shot-list-settings-button" aria-label="Settings"
+        <button type="button" onClick={openSettings} data-testid="shot-list-settings-button" aria-label="Settings"
           style={{ ...iconButton, background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)' }}>
           <Settings size={17} />
         </button>
@@ -811,7 +854,7 @@ export default function SessionShotListCard({ session, onToast }) {
     const actions = (
       <>
         {shareMenu(false)}
-        <button type="button" onClick={() => setShowSettings(true)} data-testid="shot-list-settings-button"
+        <button type="button" onClick={openSettings} data-testid="shot-list-settings-button"
           className="inline-flex items-center gap-1.5 text-xs font-medium rounded-lg px-2.5"
           style={{ height: 34, background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)', cursor: 'pointer' }}>
           <Settings size={13} />Settings
@@ -904,9 +947,9 @@ export default function SessionShotListCard({ session, onToast }) {
             triggerStyle={menuTriggerStyle}
             items={[
               { label: 'Add section', icon: <ListPlus size={13} />, onClick: () => setSectionDialog({ mode: 'new' }) },
-              { label: 'Email to clients', icon: <Mail size={13} />, onClick: () => setShowSend(true) },
+              { label: 'Email to clients', icon: <Mail size={13} />, onClick: openSend },
               { label: 'Download PDF', icon: <FileDown size={13} />, onClick: () => setShowPdf(true) },
-              { label: 'Settings', icon: <Settings size={13} />, onClick: () => setShowSettings(true) },
+              { label: 'Settings', icon: <Settings size={13} />, onClick: openSettings },
               { type: 'divider' },
               { label: 'Delete shot list', icon: <Trash2 size={13} />, onClick: () => setConfirm({ kind: 'list' }), danger: true },
             ]}
@@ -940,6 +983,7 @@ export default function SessionShotListCard({ session, onToast }) {
               {copied ? '✓ Copied' : 'Copy link'}
             </button>
             <a href={shareUrl} target="_blank" rel="noopener noreferrer" data-testid="shot-list-open-link"
+              onClick={e => { if (gated) { e.preventDefault(); askPin(() => window.open(shareUrl, '_blank', 'noopener')) } }}
               className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg"
               style={{ background: 'var(--surface-raised)', color: 'var(--text-muted)', textDecoration: 'none' }}>
               <ExternalLink size={11} />Open
@@ -950,7 +994,7 @@ export default function SessionShotListCard({ session, onToast }) {
                 <button type="button" onClick={handleCopyCode} data-testid="shot-list-copy-code" title="Copy the access code"
                   className="text-xs px-2.5 py-1.5 rounded-lg"
                   style={{ background: codeCopied ? 'rgba(16,185,129,0.1)' : 'var(--surface-raised)', border: 'none', cursor: 'pointer', color: codeCopied ? '#10b981' : 'var(--text)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', letterSpacing: '0.06em', transition: 'all 0.15s' }}>
-                  {codeCopied ? '✓ Copied' : list.access_code}
+                  {codeCopied ? '✓ Copied' : codeText}
                 </button>
               </>
             )}

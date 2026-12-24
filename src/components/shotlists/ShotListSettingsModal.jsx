@@ -30,7 +30,7 @@ function makeAccessCode(length = 6) {
   const bytes = crypto.getRandomValues(new Uint8Array(length))
   return Array.from(bytes, b => CODE_LETTERS[b % CODE_LETTERS.length]).join('')
 }
-export default function ShotListSettingsModal({ list, onSave, onClose, shareUrl, onDelete }) {
+export default function ShotListSettingsModal({ list, onSave, onClose, shareUrl, onDelete, codeRequired = false }) {
   const newUi = useNewUi()
   const [linkCopied, setLinkCopied] = useState(false)
   const [form, setForm] = useState(() => ({
@@ -129,8 +129,8 @@ export default function ShotListSettingsModal({ list, onSave, onClose, shareUrl,
   )
   const codeToggle = (
     <>
-      <Toggle checked={form.require_access_code} onChange={setRequireCode} label="Require an access code"
-        description="People need the code as well as the link. Anyone who already joined stays in." testId="shot-list-require-code" />
+      <Toggle checked={form.require_access_code} onChange={setRequireCode} label="Require an access code" disabled={codeRequired}
+        description={codeRequired ? 'This list uses locked poses, so it always needs a code.' : 'People need the code as well as the link. Anyone who already joined stays in.'} testId="shot-list-require-code" />
       {form.require_access_code && (
         <div className="pl-11 space-y-1.5" style={{ maxWidth: 360 }}>
           <label className="text-sm font-medium" style={{ color: 'var(--text)' }}>Access code</label>

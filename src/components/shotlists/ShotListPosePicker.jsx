@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Search } from 'lucide-react'
+import { Lock, Search } from 'lucide-react'
 import Modal from '../ui/Modal.jsx'
 import Button from '../ui/Button.jsx'
 import PoseCard from '../poses/PoseCard.jsx'
 import { getPoses, getPoseFolders } from '../../utils/poseApi.js'
 import { usePosePreviews } from '../../hooks/usePosePreviews.js'
+import { usePoseUnlock } from '../../hooks/usePoseUnlock.js'
+import PinDialog from '../poses/PoseUnlock.jsx'
 
 // "Add poses" for a shot list: pick from the Pose Library (archived poses
 // left out), narrowed by folder and a search over names and tags. Every
@@ -35,6 +37,9 @@ export default function ShotListPosePicker({ excludeIds = [], sections = [], def
   const [selected, setSelected] = useState(() => new Set())
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  // Locked poses are left out until the PIN is entered; unlocking reloads the list.
+  const { unlocked } = usePoseUnlock()
+  const [pinDialog, setPinDialog] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -42,7 +47,9 @@ export default function ShotListPosePicker({ excludeIds = [], sections = [], def
       .then(([p, f]) => { if (!cancelled) { setPoses(p.filter(x => !x.archived_at)); setFolders(f) } })
       .catch(err => { if (!cancelled) setLoadError(err.message || 'Couldn’t load your poses.') })
     return () => { cancelled = true }
-  }, [])
+  }, [unlocked])
+  const hasLockedFolders = folders.some(f => f.is_locked)
+  const visibleFolders = unlocked ? folders : folders.filter(f => !f.is_locked)
 
   const excluded = useMemo(() => new Set(excludeIds), [excludeIds])
   const available = useMemo(() => (poses || []).filter(p => !excluded.has(p.id)), [poses, excluded])
@@ -127,9 +134,18 @@ export default function ShotListPosePicker({ excludeIds = [], sections = [], def
               </div>
               <select value={folderId} onChange={e => setFolderId(e.target.value)} aria-label="Folder" style={selectStyle}>
                 <option value="">All poses</option>
-                {folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
+                {visibleFolders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
               </select>
             </div>
+
+            {hasLockedFolders && !unlocked && (
+              <div className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 mb-3 text-xs" data-testid="shot-list-picker-locked"
+                style={{ background: 'var(--surface-raised)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}>
+                <span className="flex items-center gap-1.5"><Lock size={12} />Poses in locked folders are left out.</span>
+                <button type="button" onClick={() => setPinDialog(true)} className="font-semibold shrink-0"
+                  style={{ color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>Enter PIN to include them</button>
+              </div>
+            )}
 
             <div className="flex items-center justify-between gap-3 mb-3">
               <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
@@ -190,6 +206,10 @@ export default function ShotListPosePicker({ excludeIds = [], sections = [], def
           </div>
         </div>
       </div>
+      {pinDialog && (
+        <PinDialog mode="enter" title="Enter your pose PIN" description="To include poses from locked folders."
+          onClose={() => setPinDialog(false)} onDone={() => setPinDialog(false)} />
+      )}
     </Modal>,
     document.body,
   )
