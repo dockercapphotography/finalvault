@@ -340,6 +340,7 @@ export default function PoseLibrary() {
 
   const { previewUrls, previewFailed } = usePosePreviews(tab === 'folders' ? coverPoses : tab === 'tags' ? null : listWithHeld)
 
+
   const untaggedCount = activePoses.filter(p => p.tags.length === 0).length
   const tagFilterCount = hasTags.length + hideTags.length
   const filtersActive = tagFilterCount > 0 || !!show || !!search.trim()
@@ -491,7 +492,7 @@ export default function PoseLibrary() {
   }
   function handleRemoveLock(f) {
     if (unlocked) doRemoveLock(f)
-    else setPinDialog({ mode: 'enter', title: `Remove lock from “${f.name}”`, description: 'Enter your PIN to take the lock off this folder.', then: () => doRemoveLock(f) })
+    else setPinDialog({ mode: 'enter', title: `Remove lock from “${f.name}”`, description: 'Enter your PIN to take the lock off this folder. Your other locked folders stay shut.', submitLabel: 'Remove lock', then: async () => { await doRemoveLock(f); await lockNow() } })
   }
 
   async function handleAddToFolder(poseIds, folderId) {
@@ -1239,7 +1240,7 @@ export default function PoseLibrary() {
       )}
 
       {pinDialog && (
-        <PinDialog mode={pinDialog.mode} title={pinDialog.title} description={pinDialog.description}
+        <PinDialog mode={pinDialog.mode} title={pinDialog.title} description={pinDialog.description} submitLabel={pinDialog.submitLabel}
           onClose={() => setPinDialog(null)} onDone={pinDialog.then} />
       )}
 
