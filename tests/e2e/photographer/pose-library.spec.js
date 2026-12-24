@@ -55,9 +55,9 @@ async function seedFolder(name, poseIds = []) {
   return data
 }
 
-async function openLibrary(page, query = '') {
+async function openLibrary(page, query = '?tab=library') {
   await page.goto(`/pose-library${query}`)
-  await expect(page.getByRole('heading', { name: 'Pose Library' })).toBeVisible({ timeout: 15000 })
+  await expect(page.getByTestId('pose-library')).toBeVisible({ timeout: 15000 })
   await expect(page.locator('[data-testid="pose-library"] .animate-spin').first()).not.toBeAttached({ timeout: 15000 })
 }
 
@@ -70,6 +70,9 @@ test('Pose Library is in the sidebar and lists poses, flagging untagged ones', a
   await page.goto('/sessions')
   await page.getByRole('link', { name: 'Pose Library' }).first().click()
   await expect(page).toHaveURL(/\/pose-library/)
+  // The page opens on Folders; All poses is the grid.
+  await expect(page.getByTestId('pose-tab-folders')).toHaveAttribute('aria-selected', 'true', { timeout: 15000 })
+  await page.getByTestId('pose-tab-library').click()
   await expect(page.getByRole('button', { name: 'Pose: pw-couple, pw-hug' })).toBeVisible({ timeout: 15000 })
   await expect(page.getByRole('button', { name: 'Untagged pose' })).toBeVisible()
   await expect(page.getByText('Untagged', { exact: true })).toBeVisible()
@@ -110,11 +113,40 @@ test('the folder filter shows only that folder, and "Not in a folder" the rest',
   await expect(page.getByRole('button', { name: 'Pose: pw-a' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Pose: pw-b' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Pose: pw-c' })).toHaveCount(0)
-  await expect(page.getByText(/^PW Engagement · /)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'PW Engagement' })).toBeVisible()
 
   await openLibrary(page, '?folder=__none')
   await expect(page.getByRole('button', { name: 'Pose: pw-c' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Pose: pw-a' })).toHaveCount(0)
+  expect(c.id).toBeTruthy()
+})
+
+test('the home page shows folder cards, and a folder page filters by its own tags', async ({ page }) => {
+  const [a, b, c] = await seedPoses([{ tags: ['pw-veil', 'pw-stand'] }, { tags: ['pw-stand'] }, { tags: ['pw-loose'] }])
+  const folder = await seedFolder('PW Bridal', [a.id, b.id])
+  await openLibrary(page, '')
+  await expect(page.getByTestId('pose-tab-folders')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByTestId('pose-folder-card').filter({ hasText: 'PW Bridal' })).toContainText('2')
+  await expect(page.getByTestId('pose-folder-card-all')).toBeVisible()
+  await expect(page.getByTestId('pose-folder-card-none')).toBeVisible()
+  await page.getByTestId('pose-folder-card').filter({ hasText: 'PW Bridal' }).click()
+  await expect(page).toHaveURL(new RegExp(`folder=${folder.id}`))
+  await expect(page.getByRole('heading', { name: 'PW Bridal' })).toBeVisible()
+  await expect(page.getByTestId('pose-card')).toHaveCount(2)
+  // The folder's tags (with counts) are in Filters & sort, under Has tags
+  await page.getByRole('button', { name: 'Filters & sort' }).click()
+  await page.getByRole('button', { name: 'Has tags' }).click()
+  await expect(page.getByRole('button', { name: /^pw-stand \(2\)$/ })).toBeVisible()
+  await page.getByRole('button', { name: /^pw-veil \(1\)$/ }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('pose-card')).toHaveCount(1)
+  await page.getByTestId('pose-folder-header').getByRole('button', { name: 'Cover Image' }).click()
+  await expect(page.getByTestId('pose-cover-modal')).toBeVisible()
+  await expect(page.getByTestId('pose-cover-option')).toHaveCount(2)
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('pose-cover-modal')).toHaveCount(0)
+  await page.getByRole('navigation').getByText('Pose Library').click()
+  await expect(page.getByTestId('pose-folders-home')).toBeVisible()
   expect(c.id).toBeTruthy()
 })
 
@@ -162,14 +194,15 @@ test('a new folder can be created from the header, and deleting it keeps its pos
   const { data: [folder] } = await sb().from('pose_folders').select('id').eq('photographer_id', pid).eq('name', 'PW Cosplay')
   await sb().from('pose_folder_items').insert({ folder_id: folder.id, image_id: pose.id, photographer_id: pid })
 
-  await openLibrary(page, '?tab=folders')
-  const row = page.getByTestId('pose-folder-row').filter({ hasText: 'PW Cosplay' })
-  await expect(row).toContainText('1 pose')
-  await row.getByRole('button', { name: 'More actions for PW Cosplay' }).click()
-  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await openLibrary(page, '')
+  const card = page.getByTestId('pose-folder-card').filter({ hasText: 'PW Cosplay' })
+  await expect(card).toContainText('1')
+  await card.click()
+  await page.getByTestId('pose-folder-header').getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(page.getByText('stay in your library')).toBeVisible()
   await page.getByRole('button', { name: 'Delete folder' }).click()
-  await expect(row).toHaveCount(0)
+  await expect(page).toHaveURL(/\/pose-library$/)
+  await expect(card).toHaveCount(0)
   const { data: still } = await sb().from('pose_library_images').select('id').eq('id', pose.id)
   expect(still).toHaveLength(1)
 })

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Upload, FolderPlus, ListPlus, Sparkles, Wand2, FolderInput, FolderMinus, Tag, Archive, ArchiveRestore, Folder, MoreVertical, Pencil, Trash2 } from 'lucide-react'
+import { Upload, FolderPlus, ListPlus, Sparkles, Wand2, FolderInput, FolderMinus, Tag, Archive, ArchiveRestore, MoreVertical, Pencil, Trash2, Image as ImageIcon, ArrowLeft } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
+import PageBreadcrumb from '../components/ui/PageBreadcrumb.jsx'
 import Button from '../components/ui/Button.jsx'
 import Modal from '../components/ui/Modal.jsx'
 import RenameModal from '../components/ui/RenameModal.jsx'
@@ -13,8 +14,11 @@ import BulkActionBar from '../components/images/BulkActionBar.jsx'
 import PoseCard from '../components/poses/PoseCard.jsx'
 import PoseDetail from '../components/poses/PoseDetail.jsx'
 import PoseUploadModal from '../components/poses/PoseUploadModal.jsx'
+import { filesFromDrop, hasFiles } from '../utils/dropFiles.js'
 import FolderPickerDialog from '../components/poses/FolderPickerDialog.jsx'
 import PoseTagList from '../components/poses/PoseTagList.jsx'
+import PoseFolderCard from '../components/poses/PoseFolderCard.jsx'
+import PoseFolderCoverModal from '../components/poses/PoseFolderCoverModal.jsx'
 import PoseTagTidy from '../components/poses/PoseTagTidy.jsx'
 import PortalMenu from '../components/ui/PortalMenu.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
@@ -24,7 +28,7 @@ import {
   getPoses, getPoseFolders, getPoseVocabulary,
   setPoseTags, updatePose, setPoseArchived, deletePose,
   addTagsToPoses, setPosesArchived,
-  createPoseFolder, renamePoseFolder, deletePoseFolder,
+  createPoseFolder, renamePoseFolder, deletePoseFolder, setPoseFolderCover, removePoseFolderCover,
   getAiTaggingAccess, suggestPoseTags, rotatePose,
   addPosesToFolder, removePosesFromFolder,
 } from '../utils/poseApi.js'
@@ -36,6 +40,14 @@ import {
 // Gallery Detail. A pose opens beside the grid on desktop and in a bottom
 // sheet on phones. Folders are private; tags are what clients will see on a
 // shot list.
+//
+// v1.7.1: the page opens on the Folders tab, a grid of folder cards with a
+// cover of up to four poses, plus "All poses" and "Not in a folder" cards.
+// A folder (?folder=<id>, or ?folder=__none) is its own page, laid out like a
+// gallery: breadcrumb, title with a rename pencil, Upload / Cover Image /
+// Delete buttons, then search and tag chips for the tags used in it. Folder
+// cards look like the Gallery's folder cards and can have a cover (sql/150).
+// Tabs: Folders (default), All poses (?tab=library), Tags, Archived.
 
 const NO_FOLDER = '__none'
 
@@ -67,37 +79,20 @@ function TabButton({ active, label, count, onClick, testId }) {
   )
 }
 
-function FolderRow({ folder, count, onOpen, onRename, onDelete }) {
-  return (
-    <div className="flex items-center gap-3 pl-4 pr-2" data-testid="pose-folder-row"
-      style={{ minHeight: 52, borderBottom: '1px solid var(--border)' }}>
-      <Folder size={16} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-      <button type="button" onClick={onOpen} className="flex-1 min-w-0 text-left text-sm font-medium truncate"
-        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text)', padding: '14px 0' }}>
-        {folder.name}
-      </button>
-      <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>{count} {count === 1 ? 'pose' : 'poses'}</span>
-      <PortalMenu
-        trigger={<MoreVertical size={16} />}
-        triggerLabel={`More actions for ${folder.name}`}
-        triggerClassName="flex items-center justify-center rounded-lg shrink-0"
-        triggerStyle={{ width: 40, height: 40, color: 'var(--text-secondary)', cursor: 'pointer' }}
-        items={[
-          { label: 'Rename', icon: <Pencil size={13} />, onClick: onRename },
-          { label: 'Delete', icon: <Trash2 size={13} />, onClick: onDelete, danger: true },
-        ]}
-      />
-    </div>
-  )
-}
-
 export default function PoseLibrary() {
   useDocumentTitle('Pose Library')
   const [searchParams, setSearchParams] = useSearchParams()
   const isMobile = useMediaQuery('(max-width: 767px)')
 
-  const tab = ['archived', 'folders', 'tags'].includes(searchParams.get('tab')) ? searchParams.get('tab') : 'library'
-  const folderFilter = searchParams.get('folder') || null
+  // Folders is the home tab. ?tab=library is "All poses". A folder is a page
+  // of its own (?folder=<id> or ?folder=__none) that shows the pose grid, so
+  // it counts as the library tab and hides the tab row.
+  const rawTab = searchParams.get('tab')
+  const baseTab = ['archived', 'tags', 'library'].includes(rawTab) ? rawTab : 'folders'
+  const folderParam = searchParams.get('folder') || null
+  const folderFilter = baseTab === 'folders' || baseTab === 'library' ? folderParam : null
+  const inFolderPage = !!folderFilter
+  const tab = inFolderPage ? 'library' : baseTab
 
   const [poses, setPoses] = useState([])
   const [folders, setFolders] = useState([])
@@ -118,6 +113,8 @@ export default function PoseLibrary() {
   const [toast, setToast] = useState(null)
 
   const [uploadOpen, setUploadOpen] = useState(false)
+  const [droppedFiles, setDroppedFiles] = useState(null)
+  const [dragDepth, setDragDepth] = useState(0)
   const [folderNameDialog, setFolderNameDialog] = useState(null) // { mode: 'new' | 'rename', folder?, then? }
   const [deleteFolderTarget, setDeleteFolderTarget] = useState(null)
   const [bulkFolderOpen, setBulkFolderOpen] = useState(false)
@@ -128,6 +125,8 @@ export default function PoseLibrary() {
   const [tidyOpen, setTidyOpen] = useState(false)
   const [tagSearch, setTagSearch] = useState('')
   const [tagShow, setTagShow] = useState(null)
+  const [coverFolderId, setCoverFolderId] = useState(null)
+  const [folderSheetOpen, setFolderSheetOpen] = useState(false)
   const [aiAllowed, setAiAllowed] = useState(false)
   const [suggestingIds, setSuggestingIds] = useState(new Set())
   const [suggestProgress, setSuggestProgress] = useState(null) // { done, total } for a bulk run
@@ -183,10 +182,40 @@ export default function PoseLibrary() {
   function switchTab(next) {
     setSelectedIds(new Set())
     setOpenId(null)
-    setParam('tab', next === 'library' ? null : next)
+    setHasTags([])
+    setHideTags([])
+    setShow(null)
+    setSearch('')
+    setSearchParams(prev => {
+      const params = new URLSearchParams(prev)
+      params.delete('folder')
+      if (next === 'folders') params.delete('tab'); else params.set('tab', next)
+      return params
+    }, { replace: true })
     // Tags typed on poses join the list in the database (129); reload so
     // they show up, with fresh pose counts.
     if (next === 'tags') load()
+  }
+
+  // A folder is a new page, so Back in the browser returns to the folders.
+  function openFolder(id) {
+    setSelectedIds(new Set())
+    setOpenId(null)
+    setHasTags([])
+    setHideTags([])
+    setShow(null)
+    setSearch('')
+    setSearchParams({ folder: id })
+  }
+
+  function closeFolder() {
+    setSelectedIds(new Set())
+    setOpenId(null)
+    setHasTags([])
+    setHideTags([])
+    setShow(null)
+    setSearch('')
+    setSearchParams({}, { replace: true })
   }
 
   // ── Derived lists ──────────────────────────────────────────────────────
@@ -200,6 +229,51 @@ export default function PoseLibrary() {
   const activePoses = useMemo(() => poses.filter(p => !p.archived_at), [poses])
   const archivedPoses = useMemo(() => poses.filter(p => p.archived_at), [poses])
   const tabPoses = tab === 'archived' ? archivedPoses : activePoses
+
+  // Folder covers: the four newest poses of each folder, of everything, and
+  // of what is in no folder. Only these pictures are loaded on the Folders tab.
+  const covers = useMemo(() => {
+    const newest = [...activePoses].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+    const byFolder = {}
+    const all = []
+    const none = []
+    for (const p of newest) {
+      if (all.length < 4) all.push(p)
+      if (p.folderIds.length === 0 && none.length < 4) none.push(p)
+      for (const id of p.folderIds) {
+        const list = byFolder[id] || (byFolder[id] = [])
+        if (list.length < 4) list.push(p)
+      }
+    }
+    return { all, none, byFolder }
+  }, [activePoses])
+  // A folder's own cover: one of its poses, or an uploaded photo (loaded like
+  // a pose, under the id "cover-<folder id>"). A cover pose that is gone, or
+  // a cover that is not set, leaves the collage.
+  const poseById = useMemo(() => Object.fromEntries(poses.map(p => [p.id, p])), [poses])
+  const coverPoses = useMemo(() => {
+    const seen = new Map()
+    for (const list of [covers.all, covers.none, ...Object.values(covers.byFolder)]) list.forEach(p => seen.set(p.id, p))
+    for (const f of folders) {
+      if (f.cover_r2_key) seen.set(`cover-${f.id}`, { id: `cover-${f.id}`, r2_key: f.cover_r2_key })
+      else if (f.cover_pose_id && poseById[f.cover_pose_id]) seen.set(f.cover_pose_id, poseById[f.cover_pose_id])
+    }
+    return [...seen.values()]
+  }, [covers, folders, poseById])
+  const unfiledCount = useMemo(() => activePoses.filter(p => p.folderIds.length === 0).length, [activePoses])
+
+  // The open folder's own poses, before any tag filter: what the tag chips
+  // and counts on the folder page are built from.
+  const folderPoseList = useMemo(() => {
+    if (!inFolderPage) return []
+    return activePoses.filter(p => folderFilter === NO_FOLDER ? p.folderIds.length === 0 : p.folderIds.includes(folderFilter))
+  }, [activePoses, inFolderPage, folderFilter])
+  const folderTagChips = useMemo(() => {
+    const counts = {}
+    folderPoseList.forEach(p => p.tags.forEach(t => { counts[t] = (counts[t] || 0) + 1 }))
+    return Object.entries(counts).map(([tag, count]) => ({ tag, count }))
+      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
+  }, [folderPoseList])
 
   const folderById = useMemo(() => Object.fromEntries(folders.map(f => [f.id, f])), [folders])
   const currentFolder = folderFilter && folderFilter !== NO_FOLDER ? folderById[folderFilter] || null : null
@@ -227,23 +301,33 @@ export default function PoseLibrary() {
     return list
   }, [tabPoses, folderFilter, hasTags, hideTags, show, search, sort])
 
-  const { previewUrls, previewFailed } = usePosePreviews(tab === 'folders' || tab === 'tags' ? null : visiblePoses)
-
   const openIndex = visiblePoses.findIndex(p => p.id === openId)
-  const openPose = openIndex >= 0 ? visiblePoses[openIndex] : null
+  // A pose you are editing stays open when your own change moves it out of the
+  // list (put in a folder while viewing "Not in a folder", a tag that no longer
+  // matches the filter...). It just has no Previous / Next until you close it.
+  // Archiving or deleting it still closes the panel.
+  const heldPose = openIndex < 0 && openId
+    ? poses.find(p => p.id === openId && !!p.archived_at === (tab === 'archived')) || null
+    : null
+  const openPose = openIndex >= 0 ? visiblePoses[openIndex] : heldPose
+  // The held pose's picture is loaded too, so the panel keeps showing it.
+  const listWithHeld = useMemo(() => heldPose ? [...visiblePoses, heldPose] : visiblePoses, [visiblePoses, heldPose])
 
-  // If the open pose drops out of view (filtered out, archived...) the panel
-  // simply closes: openPose is null while it isn't in the list.
+  const { previewUrls, previewFailed } = usePosePreviews(tab === 'folders' ? coverPoses : tab === 'tags' ? null : listWithHeld)
 
   const untaggedCount = activePoses.filter(p => p.tags.length === 0).length
   const tagFilterCount = hasTags.length + hideTags.length
-  const filtersActive = !!folderFilter || tagFilterCount > 0 || !!show || !!search.trim()
+  const filtersActive = tagFilterCount > 0 || !!show || !!search.trim()
+  const folderMissing = inFolderPage && folderFilter !== NO_FOLDER && !loading && !currentFolder
 
   const subtitleParts = []
-  if (folderFilter === NO_FOLDER) subtitleParts.push('Not in a folder')
-  else if (currentFolder) subtitleParts.push(currentFolder.name)
   if (tagFilterCount) subtitleParts.push(`${tagFilterCount} tag filter${tagFilterCount === 1 ? '' : 's'}`)
-  if (tab === 'folders') subtitleParts.push(`${folders.length} folder${folders.length === 1 ? '' : 's'}`)
+  if (tab === 'folders') subtitleParts.push(`${activePoses.length} pose${activePoses.length === 1 ? '' : 's'} · ${folders.length} folder${folders.length === 1 ? '' : 's'}`)
+  else if (inFolderPage) {
+    const total = folderPoseList.length
+    if (filtersActive) subtitleParts.push(`${visiblePoses.length} of ${total} poses`)
+    else subtitleParts.push(`${total} pose${total === 1 ? '' : 's'}`)
+  }
   else if (filtersActive) subtitleParts.push(`${visiblePoses.length} of ${tabPoses.length} poses`)
   else if (tab === 'archived') subtitleParts.push(`${archivedPoses.length} archived`)
   else subtitleParts.push(`${activePoses.length} pose${activePoses.length === 1 ? '' : 's'}${untaggedCount ? ` · ${untaggedCount} untagged` : ''}`)
@@ -254,16 +338,20 @@ export default function PoseLibrary() {
     setHideTags([])
     setShow(null)
     setSearch('')
-    setParam('folder', null)
   }
 
-  const tagOptions = allTags.map(t => ({ value: t, label: t }))
+  // Inside a folder the tag filters list that folder's tags, with how many poses
+  // use each (most used first), instead of every tag you have.
+  const tagOptions = inFolderPage
+    ? [...folderTagChips.map(({ tag, count }) => ({ value: tag, label: `${tag} (${count})` })),
+       ...[...hasTags, ...hideTags].filter((t, i, a) => a.indexOf(t) === i && !folderTagChips.some(c => c.tag === t)).map(t => ({ value: t, label: t }))]
+    : allTags.map(t => ({ value: t, label: t }))
   const filterSections = [
-    {
-      key: 'folder', label: 'Folder', type: 'select', value: folderFilter, placeholder: 'All poses',
-      onChange: v => setParam('folder', v),
+    ...(inFolderPage ? [] : [{
+      key: 'folder', label: 'Folder', type: 'select', value: null, placeholder: 'All poses',
+      onChange: v => { if (v) openFolder(v) },
       options: [{ value: NO_FOLDER, label: 'Not in a folder' }, ...folders.map(f => ({ value: f.id, label: f.name }))],
-    },
+    }]),
     { key: 'has', label: 'Has tags', type: 'multiSelect', value: hasTags, onChange: setHasTags, options: tagOptions },
     { key: 'hide', label: 'Hide poses tagged', type: 'multiSelect', value: hideTags, onChange: setHideTags, options: tagOptions },
     {
@@ -454,6 +542,8 @@ export default function PoseLibrary() {
     try {
       await deletePose(pose)
       setPoses(prev => prev.filter(p => p.id !== pose.id))
+      // The database clears a folder cover that was this pose.
+      setFolders(prev => prev.map(f => f.cover_pose_id === pose.id ? { ...f, cover_pose_id: null, cover_focus_x: 0.5, cover_focus_y: 0.5 } : f))
       setToast({ message: 'Pose deleted', type: 'success' })
     } catch (err) { showError(err) }
     finally { setBusy(false); setConfirmDeletePose(null) }
@@ -485,13 +575,25 @@ export default function PoseLibrary() {
 
   async function handleDeleteFolder(folder) {
     try {
-      await deletePoseFolder(folder.id)
+      await deletePoseFolder(folder.id, folder.cover_r2_key)
       setFolders(prev => prev.filter(f => f.id !== folder.id))
       setPoses(prev => prev.map(p => ({ ...p, folderIds: p.folderIds.filter(id => id !== folder.id) })))
       if (folderFilter === folder.id) setParam('folder', null)
       setToast({ message: `Folder “${folder.name}” deleted`, type: 'success' })
     } catch (err) { showError(err) }
     finally { setDeleteFolderTarget(null) }
+  }
+
+  // The cover dialog shows its own error and stays open when these throw.
+  async function handleSaveCover(folder, input) {
+    const fields = await setPoseFolderCover(folder, input)
+    setFolders(prev => prev.map(f => f.id === folder.id ? { ...f, ...fields } : f))
+    setToast({ message: 'Folder cover updated', type: 'success' })
+  }
+  async function handleRemoveCover(folder) {
+    const fields = await removePoseFolderCover(folder)
+    setFolders(prev => prev.map(f => f.id === folder.id ? { ...f, ...fields } : f))
+    setToast({ message: 'Folder cover removed', type: 'success' })
   }
 
   // ── Selection ──────────────────────────────────────────────────────────
@@ -547,10 +649,10 @@ export default function PoseLibrary() {
       folders={folders}
       allTags={allTags}
       busy={busy}
-      positionLabel={`${openIndex + 1} of ${visiblePoses.length}`}
+      positionLabel={openIndex >= 0 ? `${openIndex + 1} of ${visiblePoses.length}` : 'Moved out of this list'}
       onClose={() => setOpenId(null)}
       onPrev={openIndex > 0 ? () => setOpenId(visiblePoses[openIndex - 1].id) : null}
-      onNext={openIndex < visiblePoses.length - 1 ? () => setOpenId(visiblePoses[openIndex + 1].id) : null}
+      onNext={openIndex >= 0 && openIndex < visiblePoses.length - 1 ? () => setOpenId(visiblePoses[openIndex + 1].id) : null}
       onChangeTags={tags => handleChangeTags(openPose, tags)}
       onAddToFolder={folderId => handleAddToFolder([openPose.id], folderId)}
       onRemoveFromFolder={folderId => handleRemoveFromFolder([openPose.id], folderId)}
@@ -585,9 +687,9 @@ export default function PoseLibrary() {
 
   const folderCounts = useMemo(() => {
     const counts = {}
-    poses.forEach(p => p.folderIds.forEach(id => { counts[id] = (counts[id] || 0) + 1 }))
+    activePoses.forEach(p => p.folderIds.forEach(id => { counts[id] = (counts[id] || 0) + 1 }))
     return counts
-  }, [poses])
+  }, [activePoses])
 
   // ── Tag list tab ──
   const tagCounts = useMemo(() => {
@@ -611,14 +713,125 @@ export default function PoseLibrary() {
     setSearch('')
     setHasTags([tag])
     setSelectedIds(new Set())
-    setSearchParams({}, { replace: true })
+    setSearchParams({ tab: 'library' }, { replace: true })
+  }
+
+  const folderTitle = folderFilter === NO_FOLDER ? 'Not in a folder' : currentFolder?.name || 'Folder'
+  const homeQuery = folderSearch.trim().toLowerCase()
+  const homeMatches = name => !homeQuery || name.toLowerCase().includes(homeQuery)
+  const homeCards = {
+    all: activePoses.length > 0 && homeMatches('All poses'),
+    none: folders.length > 0 && unfiledCount > 0 && homeMatches('Not in a folder'),
+  }
+  const homeCardCount = (homeCards.all ? 1 : 0) + (homeCards.none ? 1 : 0) + shownFolders.length
+  const poseCountLine = n => n === 0 ? 'Empty' : `${n} ${n === 1 ? 'pose' : 'poses'}`
+  const folderMenu = f => [
+    { label: 'Rename', icon: <Pencil size={13} />, onClick: () => setFolderNameDialog({ mode: 'rename', folder: f }) },
+    { label: 'Set Cover', icon: <ImageIcon size={13} />, onClick: () => setCoverFolderId(f.id) },
+    { label: 'Delete', icon: <Trash2 size={13} />, onClick: () => setDeleteFolderTarget(f), danger: true },
+  ]
+  function customCoverFor(f) {
+    const focus = { focusX: f.cover_focus_x ?? 0.5, focusY: f.cover_focus_y ?? 0.5 }
+    if (f.cover_r2_key) return { url: previewUrls[`cover-${f.id}`] || null, ...focus }
+    if (f.cover_pose_id && poseById[f.cover_pose_id]) return { url: previewUrls[f.cover_pose_id] || null, ...focus }
+    return null
+  }
+  const coverFolder = coverFolderId ? folderById[coverFolderId] || null : null
+
+  // Title block of a folder page. On a phone it sits in the PageHeader's title row
+  // (next to Filters, Upload and the folder menu); on desktop beside the buttons.
+  const folderHeading = inFolderPage && !folderMissing && (
+    <div className="min-w-0">
+      <div className="flex items-center gap-2 mb-1">
+        <h1 className="text-xl font-semibold truncate" style={{ color: 'var(--text)' }}>{folderTitle}</h1>
+        {currentFolder && !isMobile && (
+          <button type="button" onClick={() => setFolderNameDialog({ mode: 'rename', folder: currentFolder })}
+            aria-label="Rename folder"
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex', padding: 2 }}>
+            <Pencil size={14} />
+          </button>
+        )}
+      </div>
+      <p className="text-sm" style={{ color: 'var(--text-muted)' }}>{loading ? '' : subtitleParts.join(' · ')}</p>
+      {currentFolder?.created_at && (
+        <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+          Created {new Date(currentFolder.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · Only you see folders
+        </p>
+      )}
+    </div>
+  )
+
+  // Photos (or a whole folder of them) dropped anywhere on the page open the
+  // upload dialog with them listed; inside a folder it starts ticked.
+  const dropProps = {
+    onDragEnter: e => { if (hasFiles(e.dataTransfer)) setDragDepth(d => d + 1) },
+    onDragLeave: e => { if (hasFiles(e.dataTransfer)) setDragDepth(d => Math.max(0, d - 1)) },
+    onDragOver: e => { if (hasFiles(e.dataTransfer)) e.preventDefault() },
+    onDrop: async e => {
+      if (!hasFiles(e.dataTransfer)) return
+      e.preventDefault(); setDragDepth(0)
+      if (uploadOpen) return
+      const files = await filesFromDrop(e.dataTransfer)
+      if (files.length) { setDroppedFiles(files); setUploadOpen(true) }
+    },
   }
 
   return (
-    <div className="space-y-5" data-testid="pose-library">
+    <div className="space-y-5" data-testid="pose-library" {...dropProps}>
+      {dragDepth > 0 && !uploadOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none" data-testid="pose-drop-overlay"
+          style={{ background: 'rgba(99,102,241,0.12)', border: '3px dashed #6366f1' }}>
+          <div className="rounded-xl px-5 py-3 text-sm font-medium" style={{ background: 'var(--bg-card, #fff)', color: '#3730a3', boxShadow: '0 4px 20px rgba(0,0,0,0.15)' }}>
+            Drop photos to upload{currentFolder ? ` to ${currentFolder.name}` : ''}
+          </div>
+        </div>
+      )}
+      {inFolderPage && !folderMissing && (
+        <>
+          {isMobile ? (
+            // Phone: the same top bar the Gallery uses (back, name, menu)
+            <div className="flex items-center gap-2 pt-1" data-testid="pose-folder-topbar">
+              <button type="button" onClick={closeFolder} aria-label="Back to Pose Library"
+                style={{ color: 'var(--text-muted)', cursor: 'pointer', padding: 4, display: 'flex', alignItems: 'center', gap: 4, flex: 1, minWidth: 0, background: 'none', border: 'none' }}>
+                <ArrowLeft size={18} style={{ flexShrink: 0 }} />
+                <h1 className="text-sm font-semibold truncate" style={{ color: 'var(--text)' }}>{folderTitle}</h1>
+              </button>
+              <button type="button" onClick={() => setFolderSheetOpen(true)} aria-label="Folder actions"
+                style={{ color: 'var(--text-muted)', cursor: 'pointer', padding: 4, background: 'none', border: 'none' }}>
+                <MoreVertical size={18} />
+              </button>
+            </div>
+          ) : (
+            <PageBreadcrumb crumbs={[{ label: 'Pose Library', to: '/pose-library' }, { label: folderTitle }]} />
+          )}
+          {!isMobile && (
+            <div className="flex items-start justify-between gap-4 flex-wrap" data-testid="pose-folder-header">
+              {folderHeading}
+              {!isMobile && (
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <Button onClick={() => setUploadOpen(true)}><Upload size={14} />Upload poses</Button>
+                  {currentFolder && (
+                    <>
+                      <Button variant="secondary" onClick={() => setCoverFolderId(currentFolder.id)}><ImageIcon size={14} />Cover Image</Button>
+                      <Button variant="secondary" onClick={() => setDeleteFolderTarget(currentFolder)}><Trash2 size={14} />Delete</Button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          <div style={{ borderTop: '1px solid var(--border)' }} />
+        </>
+      )}
+
       <PageHeader
-        title="Pose Library"
-        subtitle={loading ? undefined : tab === 'tags' ? tagSubtitle : subtitleParts.join(' · ')}
+        title={inFolderPage && !folderMissing ? null : 'Pose Library'}
+        titleSlot={inFolderPage && !folderMissing && isMobile ? (
+          <h2 className="font-medium text-sm" style={{ color: 'var(--text)' }} data-testid="pose-folder-count">
+            Poses ({loading ? '…' : filtersActive ? `${visiblePoses.length} of ${folderPoseList.length}` : folderPoseList.length})
+          </h2>
+        ) : undefined}
+        subtitle={loading || folderMissing ? undefined : tab === 'tags' ? tagSubtitle : subtitleParts.join(' · ')}
         search={tab === 'folders'
           ? { value: folderSearch, onChange: setFolderSearch, placeholder: 'Search folders…' }
           : tab === 'tags'
@@ -626,21 +839,23 @@ export default function PoseLibrary() {
             : { value: search, onChange: setSearch, placeholder: 'Search tags or descriptions…' }}
         filterSections={tab === 'folders' ? undefined : tab === 'tags' ? tagFilterSections : filterSections}
         onClearAllFilters={tab === 'tags' ? () => { setTagShow(null); setTagSearch('') } : clearFilters}
-        primaryAction={{ label: 'Upload poses', icon: Upload, onClick: () => setUploadOpen(true) }}
+        primaryAction={inFolderPage && !isMobile && !folderMissing ? undefined : { label: 'Upload poses', icon: Upload, onClick: () => setUploadOpen(true) }}
         secondaryActions={tab === 'tags'
           ? [
             { label: 'Tidy up', icon: Wand2, onClick: () => setTidyOpen(true) },
             { label: 'New Group', icon: ListPlus, onClick: () => setNewGroupOpen(true), iconOnly: true },
           ]
-          : [{ label: 'New Folder', icon: FolderPlus, onClick: () => setFolderNameDialog({ mode: 'new' }), iconOnly: true }]}
+          : inFolderPage ? [] : [{ label: 'New Folder', icon: FolderPlus, onClick: () => setFolderNameDialog({ mode: 'new' }), iconOnly: true }]}
       />
 
-      <div className="flex items-center gap-1" role="tablist" style={{ borderBottom: '1px solid var(--border)' }}>
-        <TabButton active={tab === 'library'} label="Library" count={activePoses.length} onClick={() => switchTab('library')} testId="pose-tab-library" />
-        <TabButton active={tab === 'archived'} label="Archived" count={archivedPoses.length} onClick={() => switchTab('archived')} testId="pose-tab-archived" />
-        <TabButton active={tab === 'folders'} label="Folders" count={folders.length} onClick={() => switchTab('folders')} testId="pose-tab-folders" />
-        <TabButton active={tab === 'tags'} label="Tags" count={tagTotal} onClick={() => switchTab('tags')} testId="pose-tab-tags" />
-      </div>
+      {!inFolderPage && (
+        <div className="flex items-center gap-1" role="tablist" style={{ borderBottom: '1px solid var(--border)' }}>
+          <TabButton active={tab === 'folders'} label="Folders" count={folders.length} onClick={() => switchTab('folders')} testId="pose-tab-folders" />
+          <TabButton active={tab === 'library'} label="All poses" count={activePoses.length} onClick={() => switchTab('library')} testId="pose-tab-library" />
+          <TabButton active={tab === 'tags'} label="Tags" count={tagTotal} onClick={() => switchTab('tags')} testId="pose-tab-tags" />
+          <TabButton active={tab === 'archived'} label="Archived" count={archivedPoses.length} onClick={() => switchTab('archived')} testId="pose-tab-archived" />
+        </div>
+      )}
 
       {loading && (
         <div className="flex items-center justify-center py-24">
@@ -656,27 +871,50 @@ export default function PoseLibrary() {
         </div>
       )}
 
-      {/* ── Folders tab ── */}
+      {/* ── Folders tab: the home page ── */}
       {!loading && !loadError && tab === 'folders' && (
-        folders.length === 0 ? (
+        activePoses.length === 0 && folders.length === 0 ? (
           <div className="text-center py-16 space-y-3">
-            <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>No folders yet</p>
-            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Folders are just for you, like “Engagement” or “Cosplay”. A pose can be in more than one.</p>
-            <Button onClick={() => setFolderNameDialog({ mode: 'new' })}><FolderPlus size={15} />New Folder</Button>
+            <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>Your pose library is empty</p>
+            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Upload reference photos, tag them, and add them to shot lists for your sessions. Folders are just for you, like “Engagement” or “Cosplay”.</p>
+            <div className="flex justify-center gap-2">
+              <Button onClick={() => setUploadOpen(true)}><Upload size={15} />Upload poses</Button>
+              <Button variant="secondary" onClick={() => setFolderNameDialog({ mode: 'new' })}><FolderPlus size={15} />New Folder</Button>
+            </div>
           </div>
         ) : (
-          <div className="rounded-xl overflow-hidden" style={{ border: '1px solid var(--border)', maxWidth: 720 }}>
-            {shownFolders.length === 0 && (
-              <p className="text-sm px-4 py-4" style={{ color: 'var(--text-secondary)', margin: 0 }}>No folders match “{folderSearch.trim()}”.</p>
+          <div data-testid="pose-folders-home">
+            {homeQuery && homeCardCount === 0 && (
+              <p className="text-sm py-4" style={{ color: 'var(--text-secondary)', margin: 0 }}>No folders match “{folderSearch.trim()}”.</p>
             )}
-            {shownFolders.map(f => (
-              <FolderRow key={f.id} folder={f} count={folderCounts[f.id] || 0}
-                onOpen={() => setSearchParams({ folder: f.id }, { replace: true })}
-                onRename={() => setFolderNameDialog({ mode: 'rename', folder: f })}
-                onDelete={() => setDeleteFolderTarget(f)} />
-            ))}
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-4">
+              {homeCards.all && (
+                <PoseFolderCard name="All poses" countLine={poseCountLine(activePoses.length)}
+                  poses={covers.all} previewUrls={previewUrls}
+                  testId="pose-folder-card-all" onOpen={() => switchTab('library')} />
+              )}
+              {homeCards.none && (
+                <PoseFolderCard name="Not in a folder" countLine={poseCountLine(unfiledCount)}
+                  poses={covers.none} previewUrls={previewUrls}
+                  testId="pose-folder-card-none" onOpen={() => openFolder(NO_FOLDER)} />
+              )}
+              {shownFolders.map(f => (
+                <PoseFolderCard key={f.id} name={f.name} countLine={poseCountLine(folderCounts[f.id] || 0)}
+                  createdAt={f.created_at} showTag
+                  poses={covers.byFolder[f.id] || []} previewUrls={previewUrls} customCover={customCoverFor(f)}
+                  menuItems={folderMenu(f)} menuLabel={`More actions for ${f.name}`}
+                  onOpen={() => openFolder(f.id)} />
+              ))}
+            </div>
           </div>
         )
+      )}
+
+      {!loading && !loadError && folderMissing && (
+        <div className="text-center py-16 space-y-3">
+          <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>That folder isn’t here any more</p>
+          <Button variant="secondary" onClick={closeFolder}>Back to folders</Button>
+        </div>
       )}
 
       {/* ── Tags tab ── */}
@@ -707,7 +945,7 @@ export default function PoseLibrary() {
       )}
 
       {/* ── Library / Archived ── */}
-      {!loading && !loadError && (tab === 'library' || tab === 'archived') && (
+      {!loading && !loadError && !folderMissing && (tab === 'library' || tab === 'archived') && (
         tabPoses.length === 0 ? (
           <div className="text-center py-16 space-y-3">
             {tab === 'archived' ? (
@@ -720,7 +958,17 @@ export default function PoseLibrary() {
               </>
             )}
           </div>
-        ) : visiblePoses.length === 0 ? (
+        ) : inFolderPage && folderPoseList.length === 0 && !openPose ? (
+          <div className="text-center py-16 space-y-3" data-testid="pose-folder-empty">
+            <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>{folderFilter === NO_FOLDER ? 'Every pose is in a folder' : 'Nothing in this folder yet'}</p>
+            {folderFilter !== NO_FOLDER && (
+              <>
+                <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Upload poses straight into it, or select poses in All poses and use Add to folder.</p>
+                <Button onClick={() => setUploadOpen(true)}><Upload size={15} />Upload poses</Button>
+              </>
+            )}
+          </div>
+        ) : visiblePoses.length === 0 && !openPose ? (
           <div className="text-center py-16 space-y-3">
             <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>No poses match these filters.</p>
             <Button variant="secondary" onClick={clearFilters}>Clear filters</Button>
@@ -729,6 +977,11 @@ export default function PoseLibrary() {
           <div className="flex items-start gap-6">
             <div className="flex-1 min-w-0 grid gap-3"
               style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${isMobile ? 140 : 150}px, 1fr))` }}>
+              {visiblePoses.length === 0 && (
+                <p className="text-sm py-10" style={{ gridColumn: '1 / -1', color: 'var(--text-secondary)' }}>
+                  {inFolderPage && folderPoseList.length === 0 ? (folderFilter === NO_FOLDER ? 'Every pose is in a folder.' : 'Nothing in this folder yet.') : 'No other poses match these filters.'}
+                </p>
+              )}
               {visiblePoses.map(p => (
                 <PoseCard key={p.id} pose={p}
                   previewUrl={previewUrls[p.id]} previewFailed={previewFailed[p.id]}
@@ -763,14 +1016,57 @@ export default function PoseLibrary() {
         />
       )}
 
+      {isMobile && inFolderPage && !folderMissing && (
+        <BottomSheet open={folderSheetOpen} onClose={() => setFolderSheetOpen(false)} maxHeight="auto">
+          <div className="p-4 space-y-3" data-testid="pose-folder-sheet">
+            <div className="px-1 pb-2" style={{ borderBottom: '1px solid var(--border)' }}>
+              <div className="flex items-center gap-2 mb-0.5">
+                <p className="text-sm font-semibold truncate" style={{ color: 'var(--text)' }}>{folderTitle}</p>
+                {currentFolder && (
+                  <button type="button" aria-label="Rename folder"
+                    onClick={() => { setFolderSheetOpen(false); setTimeout(() => setFolderNameDialog({ mode: 'rename', folder: currentFolder }), 300) }}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex', padding: 2, flexShrink: 0 }}>
+                    <Pencil size={12} />
+                  </button>
+                )}
+              </div>
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{folderPoseList.length} pose{folderPoseList.length === 1 ? '' : 's'}</p>
+              {currentFolder?.created_at && (
+                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                  Created {new Date(currentFolder.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · Only you see folders
+                </p>
+              )}
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              {[
+                { icon: Upload, label: 'Upload', action: () => { setFolderSheetOpen(false); setTimeout(() => setUploadOpen(true), 300) } },
+                ...(currentFolder ? [
+                  { icon: Pencil, label: 'Rename', action: () => { setFolderSheetOpen(false); setTimeout(() => setFolderNameDialog({ mode: 'rename', folder: currentFolder }), 300) } },
+                  { icon: ImageIcon, label: 'Cover', action: () => { setFolderSheetOpen(false); setTimeout(() => setCoverFolderId(currentFolder.id), 300) } },
+                  { icon: Trash2, label: 'Delete', action: () => { setFolderSheetOpen(false); setTimeout(() => setDeleteFolderTarget(currentFolder), 300) } },
+                ] : []),
+              ].map(({ icon: Icon, label, action }) => (
+                <button key={label} type="button" onClick={action}
+                  className="flex flex-col items-center gap-2 py-4 rounded-xl"
+                  style={{ background: 'var(--bg-subtle)', border: '1px solid var(--border)', cursor: 'pointer' }}>
+                  <Icon size={22} style={{ color: label === 'Delete' ? 'var(--danger)' : 'var(--text)' }} />
+                  <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>{label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </BottomSheet>
+      )}
+
       {uploadOpen && (
         <PoseUploadModal
           folders={folders}
           initialFolderIds={currentFolder ? [currentFolder.id] : []}
+          initialFiles={droppedFiles}
           allTags={allTags}
           onCreateFolder={handleCreateFolder}
           onUploaded={pose => setPoses(prev => prev.some(p => p.id === pose.id) ? prev : [pose, ...prev])}
-          onClose={() => setUploadOpen(false)}
+          onClose={() => { setUploadOpen(false); setDroppedFiles(null) }}
         />
       )}
 
@@ -781,6 +1077,17 @@ export default function PoseLibrary() {
           onPick={folder => handleAddToFolder([...selectedIds], folder.id)}
           onCreate={handleCreateFolder}
           onClose={() => setBulkFolderOpen(false)}
+        />
+      )}
+
+      {coverFolder && (
+        <PoseFolderCoverModal
+          folder={coverFolder}
+          poses={activePoses.filter(p => p.folderIds.includes(coverFolder.id))}
+          hasCover={!!(coverFolder.cover_pose_id || coverFolder.cover_r2_key)}
+          onSave={input => handleSaveCover(coverFolder, input)}
+          onRemove={() => handleRemoveCover(coverFolder)}
+          onClose={() => setCoverFolderId(null)}
         />
       )}
 

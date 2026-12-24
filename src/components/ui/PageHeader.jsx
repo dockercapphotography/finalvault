@@ -12,8 +12,12 @@ import FilterSortControl from './FilterSortControl.jsx'
 // (the one thing that *adds* rather than narrows).
 //
 // Props:
-//   title          : string
+//   title          : string (leave out when the page draws its own title, as a
+//                    folder page does under its breadcrumb; search and the
+//                    buttons are still drawn)
 //   subtitle       : string | node | undefined
+//   titleSlot      : node | undefined (replaces title + subtitle on a phone)
+//   mobileMenu     : node | undefined (extra menu button after the actions on a phone)
 //   search         : { value, onChange, placeholder } | undefined
 //   filterSections : FilterSortControl sections config | undefined
 //                    (omit entirely on pages with nothing to filter/sort)
@@ -114,7 +118,7 @@ function SearchInput({ search, className = '' }) {
 }
 
 export default function PageHeader({
-  title, subtitle,
+  title, subtitle, titleSlot, mobileMenu,
   search, filterSections, onClearAllFilters,
   primaryAction, secondaryActions = [], extra,
 }) {
@@ -122,14 +126,17 @@ export default function PageHeader({
     <div className="space-y-3">
       {/* Title row -- mobile action cluster lives here since there's no
           room for full-width search inline with it on small screens */}
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold" style={{ color: 'var(--text)' }}>{title}</h1>
-          {subtitle && <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>{subtitle}</p>}
-        </div>
+      <div className={`flex ${titleSlot ? 'items-center' : 'items-start'} justify-between gap-3`}>
+        {titleSlot ? <div className="min-w-0 flex-1">{titleSlot}</div> : title ? (
+          <div>
+            <h1 className="text-xl font-semibold" style={{ color: 'var(--text)' }}>{title}</h1>
+            {subtitle && <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>{subtitle}</p>}
+          </div>
+        ) : <div />}
         <div className="flex items-center gap-2 md:hidden flex-shrink-0">
           {filterSections && <FilterSortControl sections={filterSections} onClearAll={onClearAllFilters} extra={extra} />}
           <MobileActionMenu primaryAction={primaryAction} secondaryActions={secondaryActions} />
+          {mobileMenu}
         </div>
       </div>
 
