@@ -1,0 +1,199 @@
+import { useEffect, useRef, useState } from 'react'
+import { Lock, LockOpen } from 'lucide-react'
+import Modal from '../ui/Modal.jsx'
+import Button from '../ui/Button.jsx'
+import { usePoseUnlock } from '../../hooks/usePoseUnlock.js'
+import { unlockWithPin, savePin, extendUnlock, lockNow } from '../../utils/poseUnlock.js'
+
+// v1.7.1 item 6: the pose PIN screens. One 6-digit PIN for the whole account;
+// after the right PIN, locked folders are open for 10 idle minutes.
+
+function waitText(seconds) {
+  const m = Math.max(1, Math.ceil((seconds || 300) / 60))
+  return `Too many wrong PINs. Try again in ${m} minute${m === 1 ? '' : 's'}.`
+}
+
+// Six boxes over one real input (so phones show the number pad and paste works).
+export function PinBoxes({ value, onChange, onComplete, invalid = false, disabled = false, autoFocus = false, label = 'PIN', testId = 'pose-pin-input' }) {
+  const ref = useRef(null)
+  useEffect(() => { if (autoFocus) ref.current?.focus() }, [autoFocus])
+  function handle(e) {
+    const v = e.target.value.replace(/\D/g, '').slice(0, 6)
+    onChange(v)
+    if (v.length === 6 && onComplete) onComplete(v)
+  }
+  return (
+    <div className="relative" onClick={() => ref.current?.focus()} style={{ cursor: 'text' }}>
+      <div className="flex gap-2" aria-hidden="true">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="flex-1 flex items-center justify-center rounded-lg text-lg font-semibold"
+            style={{
+              height: 46, background: 'var(--surface)', color: 'var(--text)',
+              border: `1.5px solid ${invalid ? 'var(--danger)' : i < value.length ? 'var(--accent)' : 'var(--border-strong)'}`,
+            }}>
+            {i < value.length ? '•' : ''}
+          </div>
+        ))}
+      </div>
+      <input ref={ref} type="password" inputMode="numeric" pattern="[0-9]*" autoComplete="off"
+        value={value} onChange={handle} disabled={disabled} aria-label={label} data-testid={testId}
+        maxLength={6}
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, fontSize: 16, cursor: 'text' }} />
+    </div>
+  )
+}
+
+// Ask for the PIN. Used on the locked folder page and inside PinDialog.
+export function PinEntry({ onUnlocked, submitLabel = 'Unlock', autoFocus = true }) {
+  const [pin, setPin] = useState('')
+  const [message, setMessage] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [waiting, setWaiting] = useState(false)
+
+  async function submit(value = pin) {
+    if (busy || value.length !== 6) return
+    setBusy(true)
+    setMessage(null)
+    try {
+      const r = await unlockWithPin(value)
+      if (r.ok) { onUnlocked?.(); return }
+      setPin('')
+      if (r.error === 'wait') { setWaiting(true); setMessage(waitText(r.wait_seconds)) }
+      else if (r.error === 'wrong_pin') setMessage(`That PIN isn’t right. ${r.tries_left} ${r.tries_left === 1 ? 'try' : 'tries'} left.`)
+      else if (r.error === 'no_pin') setMessage('No pose PIN has been set yet.')
+      else setMessage('Enter the 6 digits of your pose PIN.')
+    } catch (err) {
+      setPin('')
+      setMessage(err.message || 'Could not check the PIN, please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={e => { e.preventDefault(); submit() }} className="space-y-3" data-testid="pose-pin-entry">
+      <PinBoxes value={pin} onChange={setPin} onComplete={submit} invalid={!!message} disabled={busy || waiting} autoFocus={autoFocus} />
+      {message && <p role="alert" className="text-sm" style={{ color: 'var(--danger)', margin: 0 }} data-testid="pose-pin-message">{message}</p>}
+      <Button type="submit" disabled={busy || waiting || pin.length !== 6} className="w-full">{busy ? 'Checking…' : submitLabel}</Button>
+    </form>
+  )
+}
+
+// mode 'set': choose a PIN (first lock) or change it (pass hasPin).
+// mode 'enter': unlock. onDone() runs after success, then the dialog closes.
+export default function PinDialog({ mode, title, description, onClose, onDone }) {
+  const [pin, setPin] = useState('')
+  const [again, setAgain] = useState('')
+  const [message, setMessage] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  async function save() {
+    if (pin.length !== 6) { setMessage('Choose 6 digits.'); return }
+    if (pin !== again) { setMessage('The two PINs don’t match.'); return }
+    setBusy(true)
+    setMessage(null)
+    try {
+      const r = await savePin(pin)
+      if (!r.ok) { setMessage('Choose 6 digits.'); return }
+      onDone?.()
+      onClose()
+    } catch (err) {
+      setMessage(err.message || 'Could not save the PIN, please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (mode === 'enter') {
+    return (
+      <Modal title={title || 'Enter your pose PIN'} onClose={onClose} size="sm">
+        <div className="space-y-4">
+          {description && <p className="text-sm" style={{ color: 'var(--text-secondary)', margin: 0 }}>{description}</p>}
+          <PinEntry submitLabel="Unlock for 10 minutes" onUnlocked={() => { onDone?.(); onClose() }} />
+        </div>
+      </Modal>
+    )
+  }
+  return (
+    <Modal title={title || 'Choose a pose PIN'} onClose={onClose} size="sm">
+      <form className="space-y-4" onSubmit={e => { e.preventDefault(); save() }} data-testid="pose-pin-set">
+        {description && <p className="text-sm" style={{ color: 'var(--text-secondary)', margin: 0 }}>{description}</p>}
+        <p className="text-sm" style={{ color: 'var(--text-secondary)', margin: 0 }}>
+          This PIN is separate from your password, so if your password ever leaks, locked poses stay hidden.
+        </p>
+        <div>
+          <p className="text-xs font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>New PIN</p>
+          <PinBoxes value={pin} onChange={setPin} autoFocus label="New PIN" testId="pose-pin-new" disabled={busy} />
+        </div>
+        <div>
+          <p className="text-xs font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>Repeat PIN</p>
+          <PinBoxes value={again} onChange={setAgain} label="Repeat PIN" testId="pose-pin-repeat" disabled={busy} invalid={again.length === 6 && again !== pin} />
+        </div>
+        {message && <p role="alert" className="text-sm" style={{ color: 'var(--danger)', margin: 0 }}>{message}</p>}
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button type="submit" disabled={busy || pin.length !== 6 || again.length !== 6}>{busy ? 'Saving…' : 'Save PIN'}</Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+function clock(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000))
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}
+
+// Shown while unlocked: time left, and Lock now. Also keeps the unlock going
+// while you are working (at most once a minute).
+export function UnlockBar({ onLocked }) {
+  const { unlocked, expiresAt } = usePoseUnlock()
+  const [now, setNow] = useState(() => Date.now())
+  const lastExtend = useRef(0)
+  useEffect(() => {
+    if (!unlocked) return undefined
+    const tick = setInterval(() => setNow(Date.now()), 1000)
+    function activity() {
+      if (Date.now() - lastExtend.current < 60000) return
+      lastExtend.current = Date.now()
+      extendUnlock()
+    }
+    window.addEventListener('pointerdown', activity, { passive: true })
+    window.addEventListener('keydown', activity)
+    return () => {
+      clearInterval(tick)
+      window.removeEventListener('pointerdown', activity)
+      window.removeEventListener('keydown', activity)
+    }
+  }, [unlocked])
+  if (!unlocked) return null
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-sm" data-testid="pose-unlock-bar"
+      style={{ background: 'var(--accent-subtle, var(--surface-raised))', border: '1px solid var(--border)', color: 'var(--text)' }}>
+      <span className="flex items-center gap-2 min-w-0">
+        <LockOpen size={15} className="shrink-0" />
+        <span className="truncate">Locked folders unlocked · locks again in <strong>{clock((expiresAt || now) - now)}</strong></span>
+      </span>
+      <button type="button" onClick={async () => { await lockNow(); onLocked?.() }}
+        className="shrink-0 font-semibold" style={{ background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', padding: 0 }}>
+        Lock now
+      </button>
+    </div>
+  )
+}
+
+// What a locked folder shows in place of its poses.
+export function LockedFolderScreen({ name, onUnlocked }) {
+  return (
+    <div className="max-w-sm mx-auto text-center py-12 space-y-4" data-testid="pose-locked-screen">
+      <div className="mx-auto w-12 h-12 rounded-full flex items-center justify-center" style={{ background: 'var(--surface-raised)', color: 'var(--text-muted)' }}>
+        <Lock size={20} />
+      </div>
+      <div>
+        <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>This folder is locked</h2>
+        <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)', margin: 0 }}>Enter your pose PIN to open {name ? `“${name}”` : 'it'}.</p>
+      </div>
+      <div className="text-left"><PinEntry onUnlocked={onUnlocked} /></div>
+    </div>
+  )
+}

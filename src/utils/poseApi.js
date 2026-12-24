@@ -1,5 +1,6 @@
 import { supabase } from '../supabaseClient.js'
 import { uploadToR2, deleteFromR2 } from './r2.js'
+import { poseUnlockHeaders } from './poseUnlockStore.js'
 import { compressForUpload } from './imageProcessor.js'
 
 // ── Pose Library data (v1.7.0) ───────────────────────────────────────────
@@ -40,7 +41,7 @@ export async function getPoses() {
 
 // A folder may have a cover (sql/150): one of its own poses (cover_pose_id)
 // or a photo uploaded for it (cover_r2_key), never both, with a focus point.
-const FOLDER_FIELDS = 'id, name, sort_order, created_at, cover_pose_id, cover_r2_key, cover_focus_x, cover_focus_y'
+const FOLDER_FIELDS = 'id, name, sort_order, created_at, cover_pose_id, cover_r2_key, cover_focus_x, cover_focus_y, is_locked'
 
 export async function getPoseFolders() {
   const { data, error } = await supabase
@@ -330,7 +331,7 @@ export async function suggestPoseTags(imageId) {
   const session = await currentSession()
   const resp = await fetch(`${import.meta.env.VITE_R2_WORKER_URL}/poses/suggest-tags`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json', ...poseUnlockHeaders() },
     body: JSON.stringify({ image_id: imageId }),
   })
   const data = await resp.json().catch(() => null)

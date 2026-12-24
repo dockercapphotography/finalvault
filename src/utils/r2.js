@@ -7,6 +7,8 @@
  *   - No local storage, no sync, no offline support
  */
 
+import { poseUnlockHeaders } from './poseUnlockStore.js'
+
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
 export function buildOriginalKey(photographerId, galleryId, imageId, ext) {
@@ -82,7 +84,7 @@ export async function fetchPreviewObjectUrl({ key, shareToken, token, cacheBust 
   const fetchPromise = (async () => {
     try {
       const headers = {}
-      if (token) headers['Authorization'] = `Bearer ${token}`
+      if (token) { headers['Authorization'] = `Bearer ${token}`; Object.assign(headers, poseUnlockHeaders()) }
       if (shareToken) headers['X-Share-Token'] = shareToken
 
       const bust = cacheBust ? `?t=${encodeURIComponent(cacheBust)}` : ''
@@ -102,6 +104,23 @@ export async function fetchPreviewObjectUrl({ key, shareToken, token, cacheBust 
   return fetchPromise
 }
 
+// v1.7.1: forget every pose picture held in memory (used when poses lock
+// again), and tell anything holding such a picture to start over.
+const purgeListeners = new Set()
+export function subscribePosePurge(fn) {
+  purgeListeners.add(fn)
+  return () => purgeListeners.delete(fn)
+}
+export function clearPoseBlobs() {
+  for (const [cacheKey, url] of previewBlobCache.entries()) {
+    if (cacheKey.includes('/poses/')) {
+      URL.revokeObjectURL(url)
+      previewBlobCache.delete(cacheKey)
+    }
+  }
+  purgeListeners.forEach(fn => fn())
+}
+
 // Call this after a re-watermark to bust the cache for a specific key
 export function bustPreviewCache(key) {
   for (const cacheKey of previewBlobCache.keys()) {
@@ -116,6 +135,7 @@ export async function downloadOriginal({ key, shareToken, downloadPin, token }) 
   const headers = {}
   if (token) {
     headers['Authorization'] = `Bearer ${token}`
+    Object.assign(headers, poseUnlockHeaders())
   } else if (shareToken) {
     headers['X-Share-Token'] = shareToken
     if (downloadPin) headers['X-Download-Pin'] = downloadPin

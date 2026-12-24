@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Upload, FolderPlus, ListPlus, Sparkles, Wand2, FolderInput, FolderMinus, Tag, Archive, ArchiveRestore, MoreVertical, Pencil, Trash2, Image as ImageIcon, ArrowLeft } from 'lucide-react'
+import { Upload, FolderPlus, ListPlus, Sparkles, Wand2, FolderInput, FolderMinus, Tag, Archive, ArchiveRestore, MoreVertical, Pencil, Trash2, Image as ImageIcon, ArrowLeft, Lock, LockOpen } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import PageBreadcrumb from '../components/ui/PageBreadcrumb.jsx'
 import Button from '../components/ui/Button.jsx'
@@ -20,6 +20,9 @@ import PoseTagList from '../components/poses/PoseTagList.jsx'
 import PoseFolderCard from '../components/poses/PoseFolderCard.jsx'
 import PoseFolderCoverModal from '../components/poses/PoseFolderCoverModal.jsx'
 import PoseTagTidy from '../components/poses/PoseTagTidy.jsx'
+import PinDialog, { UnlockBar, LockedFolderScreen } from '../components/poses/PoseUnlock.jsx'
+import { usePoseUnlock } from '../hooks/usePoseUnlock.js'
+import { getPinStatus, setFolderLocked, lockNow, purgePoseCaches } from '../utils/poseUnlock.js'
 import PortalMenu from '../components/ui/PortalMenu.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
@@ -127,6 +130,11 @@ export default function PoseLibrary() {
   const [tagShow, setTagShow] = useState(null)
   const [coverFolderId, setCoverFolderId] = useState(null)
   const [folderSheetOpen, setFolderSheetOpen] = useState(false)
+  // v1.7.1 item 6: locked folders
+  const { unlocked } = usePoseUnlock()
+  const [pinHas, setPinHas] = useState(false)
+  const [pinDialog, setPinDialog] = useState(null) // { mode: 'set' | 'enter', title, description, then }
+  const wasUnlocked = useRef(unlocked)
   const [aiAllowed, setAiAllowed] = useState(false)
   const [suggestingIds, setSuggestingIds] = useState(new Set())
   const [suggestProgress, setSuggestProgress] = useState(null) // { done, total } for a bulk run
@@ -161,6 +169,21 @@ export default function PoseLibrary() {
       .catch(err => { if (!cancelled) applyLoadError(err) })
     return () => { cancelled = true }
   }, [applyLoaded, applyLoadError])
+
+  // Locked folders: whether a PIN exists, and a fresh load whenever the unlock
+  // starts or ends (locked poses appear or disappear from every list).
+  useEffect(() => {
+    let cancelled = false
+    getPinStatus().then(s => { if (!cancelled) setPinHas(!!s.has_pin) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [])
+  useEffect(() => {
+    if (wasUnlocked.current === unlocked) return
+    const was = wasUnlocked.current
+    wasUnlocked.current = unlocked
+    if (was) purgePoseCaches()
+    load()
+  }, [unlocked, load])
 
   // AI tag suggestions: premium plan + the admin switch (sql/128).
   useEffect(() => {
@@ -277,6 +300,8 @@ export default function PoseLibrary() {
 
   const folderById = useMemo(() => Object.fromEntries(folders.map(f => [f.id, f])), [folders])
   const currentFolder = folderFilter && folderFilter !== NO_FOLDER ? folderById[folderFilter] || null : null
+  // A locked folder shows only the PIN screen until it is unlocked.
+  const folderLockedNow = !!currentFolder?.is_locked && !unlocked
 
   const visiblePoses = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -441,6 +466,32 @@ export default function PoseLibrary() {
     patchPose(pose.id, fields)
     try { await updatePose(pose.id, fields) }
     catch (err) { patchPose(pose.id, before); showError(err) }
+  }
+
+  // ── Locking a folder (v1.7.1 item 6) ──
+  async function doLockFolder(f) {
+    try {
+      await setFolderLocked(f.id, true)
+      setPinHas(true)
+      await lockNow()      // hide it right away, like closing a door
+      load()
+      setToast({ message: `Locked “${f.name}”`, type: 'success' })
+    } catch (err) { showError(err) }
+  }
+  function handleLockFolder(f) {
+    if (pinHas) doLockFolder(f)
+    else setPinDialog({ mode: 'set', title: `Lock “${f.name}”`, then: () => doLockFolder(f) })
+  }
+  async function doRemoveLock(f) {
+    try {
+      await setFolderLocked(f.id, false)
+      load()
+      setToast({ message: `“${f.name}” is no longer locked`, type: 'success' })
+    } catch (err) { showError(err) }
+  }
+  function handleRemoveLock(f) {
+    if (unlocked) doRemoveLock(f)
+    else setPinDialog({ mode: 'enter', title: `Remove lock from “${f.name}”`, description: 'Enter your PIN to take the lock off this folder.', then: () => doRemoveLock(f) })
   }
 
   async function handleAddToFolder(poseIds, folderId) {
@@ -725,11 +776,17 @@ export default function PoseLibrary() {
   }
   const homeCardCount = (homeCards.all ? 1 : 0) + (homeCards.none ? 1 : 0) + shownFolders.length
   const poseCountLine = n => n === 0 ? 'Empty' : `${n} ${n === 1 ? 'pose' : 'poses'}`
-  const folderMenu = f => [
-    { label: 'Rename', icon: <Pencil size={13} />, onClick: () => setFolderNameDialog({ mode: 'rename', folder: f }) },
-    { label: 'Set Cover', icon: <ImageIcon size={13} />, onClick: () => setCoverFolderId(f.id) },
-    { label: 'Delete', icon: <Trash2 size={13} />, onClick: () => setDeleteFolderTarget(f), danger: true },
-  ]
+  const folderMenu = f => {
+    const shut = f.is_locked && !unlocked   // locked: only Rename and Remove lock
+    return [
+      { label: 'Rename', icon: <Pencil size={13} />, onClick: () => setFolderNameDialog({ mode: 'rename', folder: f }) },
+      ...(shut ? [] : [{ label: 'Set Cover', icon: <ImageIcon size={13} />, onClick: () => setCoverFolderId(f.id) }]),
+      f.is_locked
+        ? { label: 'Remove lock', icon: <LockOpen size={13} />, onClick: () => handleRemoveLock(f) }
+        : { label: 'Lock folder', icon: <Lock size={13} />, onClick: () => handleLockFolder(f) },
+      ...(shut ? [] : [{ label: 'Delete', icon: <Trash2 size={13} />, onClick: () => setDeleteFolderTarget(f), danger: true }]),
+    ]
+  }
   function customCoverFor(f) {
     const focus = { focusX: f.cover_focus_x ?? 0.5, focusY: f.cover_focus_y ?? 0.5 }
     if (f.cover_r2_key) return { url: previewUrls[`cover-${f.id}`] || null, ...focus }
@@ -809,11 +866,14 @@ export default function PoseLibrary() {
               {folderHeading}
               {!isMobile && (
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <Button onClick={() => setUploadOpen(true)}><Upload size={14} />Upload poses</Button>
+                  {!folderLockedNow && <Button onClick={() => setUploadOpen(true)}><Upload size={14} />Upload poses</Button>}
                   {currentFolder && (
                     <>
-                      <Button variant="secondary" onClick={() => setCoverFolderId(currentFolder.id)}><ImageIcon size={14} />Cover Image</Button>
-                      <Button variant="secondary" onClick={() => setDeleteFolderTarget(currentFolder)}><Trash2 size={14} />Delete</Button>
+                      {!folderLockedNow && <Button variant="secondary" onClick={() => setCoverFolderId(currentFolder.id)}><ImageIcon size={14} />Cover Image</Button>}
+                      <Button variant="secondary" onClick={() => currentFolder.is_locked ? handleRemoveLock(currentFolder) : handleLockFolder(currentFolder)}>
+                        {currentFolder.is_locked ? <LockOpen size={14} /> : <Lock size={14} />}{currentFolder.is_locked ? 'Remove lock' : 'Lock folder'}
+                      </Button>
+                      {!folderLockedNow && <Button variant="secondary" onClick={() => setDeleteFolderTarget(currentFolder)}><Trash2 size={14} />Delete</Button>}
                     </>
                   )}
                 </div>
@@ -824,7 +884,7 @@ export default function PoseLibrary() {
         </>
       )}
 
-      <PageHeader
+      {!folderLockedNow && <PageHeader
         title={inFolderPage && !folderMissing ? null : 'Pose Library'}
         titleSlot={inFolderPage && !folderMissing && isMobile ? (
           <h2 className="font-medium text-sm" style={{ color: 'var(--text)' }} data-testid="pose-folder-count">
@@ -846,7 +906,12 @@ export default function PoseLibrary() {
             { label: 'New Group', icon: ListPlus, onClick: () => setNewGroupOpen(true), iconOnly: true },
           ]
           : inFolderPage ? [] : [{ label: 'New Folder', icon: FolderPlus, onClick: () => setFolderNameDialog({ mode: 'new' }), iconOnly: true }]}
-      />
+      />}
+
+      <UnlockBar />
+      {!loading && !loadError && folderLockedNow && (
+        <LockedFolderScreen name={currentFolder.name} />
+      )}
 
       {!inFolderPage && (
         <div className="flex items-center gap-1" role="tablist" style={{ borderBottom: '1px solid var(--border)' }}>
@@ -899,7 +964,9 @@ export default function PoseLibrary() {
                   testId="pose-folder-card-none" onOpen={() => openFolder(NO_FOLDER)} />
               )}
               {shownFolders.map(f => (
-                <PoseFolderCard key={f.id} name={f.name} countLine={poseCountLine(folderCounts[f.id] || 0)}
+                <PoseFolderCard key={f.id} name={f.name}
+                  countLine={f.is_locked && !unlocked ? 'Locked' : poseCountLine(folderCounts[f.id] || 0)}
+                  lock={f.is_locked ? (unlocked ? 'open' : 'locked') : null}
                   createdAt={f.created_at} showTag
                   poses={covers.byFolder[f.id] || []} previewUrls={previewUrls} customCover={customCoverFor(f)}
                   menuItems={folderMenu(f)} menuLabel={`More actions for ${f.name}`}
@@ -945,7 +1012,7 @@ export default function PoseLibrary() {
       )}
 
       {/* ── Library / Archived ── */}
-      {!loading && !loadError && !folderMissing && (tab === 'library' || tab === 'archived') && (
+      {!loading && !loadError && !folderMissing && !folderLockedNow && (tab === 'library' || tab === 'archived') && (
         tabPoses.length === 0 ? (
           <div className="text-center py-16 space-y-3">
             {tab === 'archived' ? (
@@ -1039,11 +1106,14 @@ export default function PoseLibrary() {
             </div>
             <div className="grid grid-cols-3 gap-3">
               {[
-                { icon: Upload, label: 'Upload', action: () => { setFolderSheetOpen(false); setTimeout(() => setUploadOpen(true), 300) } },
+                ...(folderLockedNow ? [] : [{ icon: Upload, label: 'Upload', action: () => { setFolderSheetOpen(false); setTimeout(() => setUploadOpen(true), 300) } }]),
                 ...(currentFolder ? [
                   { icon: Pencil, label: 'Rename', action: () => { setFolderSheetOpen(false); setTimeout(() => setFolderNameDialog({ mode: 'rename', folder: currentFolder }), 300) } },
-                  { icon: ImageIcon, label: 'Cover', action: () => { setFolderSheetOpen(false); setTimeout(() => setCoverFolderId(currentFolder.id), 300) } },
-                  { icon: Trash2, label: 'Delete', action: () => { setFolderSheetOpen(false); setTimeout(() => setDeleteFolderTarget(currentFolder), 300) } },
+                  ...(folderLockedNow ? [] : [{ icon: ImageIcon, label: 'Cover', action: () => { setFolderSheetOpen(false); setTimeout(() => setCoverFolderId(currentFolder.id), 300) } }]),
+                  currentFolder.is_locked
+                    ? { icon: LockOpen, label: 'Remove lock', action: () => { setFolderSheetOpen(false); setTimeout(() => handleRemoveLock(currentFolder), 300) } }
+                    : { icon: Lock, label: 'Lock', action: () => { setFolderSheetOpen(false); setTimeout(() => handleLockFolder(currentFolder), 300) } },
+                  ...(folderLockedNow ? [] : [{ icon: Trash2, label: 'Delete', action: () => { setFolderSheetOpen(false); setTimeout(() => setDeleteFolderTarget(currentFolder), 300) } }]),
                 ] : []),
               ].map(({ icon: Icon, label, action }) => (
                 <button key={label} type="button" onClick={action}
@@ -1166,6 +1236,11 @@ export default function PoseLibrary() {
             </div>
           </div>
         </Modal>
+      )}
+
+      {pinDialog && (
+        <PinDialog mode={pinDialog.mode} title={pinDialog.title} description={pinDialog.description}
+          onClose={() => setPinDialog(null)} onDone={pinDialog.then} />
       )}
 
       {toast && (

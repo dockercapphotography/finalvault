@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../supabaseClient.js'
-import { fetchPreviewObjectUrl } from '../utils/r2.js'
+import { fetchPreviewObjectUrl, subscribePosePurge } from '../utils/r2.js'
 import { usePreviewRetryKey } from './useAuthToken.js'
 
 // Preview object URLs for Pose Library images, fetched through the worker
@@ -14,6 +14,10 @@ export function usePosePreviews(poses) {
   // A failure is tried again in the next round: the tab is shown again,
   // the connection comes back, or the login token is refreshed.
   const retryKey = usePreviewRetryKey()
+  // When poses lock again their pictures are thrown away (utils/r2.js), so
+  // whatever this hook holds is dead: start over and fetch what is shown.
+  const [epoch, setEpoch] = useState(0)
+  useEffect(() => subscribePosePurge(() => { setUrls({}); setFailed({}); setEpoch(e => e + 1) }), [])
 
   useEffect(() => {
     if (!poses?.length) return
@@ -38,7 +42,7 @@ export function usePosePreviews(poses) {
     return () => { cancelled = true }
     // urls/failed are read only to skip work already done
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [poses, retryKey])
+  }, [poses, retryKey, epoch])
 
   // Looked up by pose id, as the page and cards expect.
   const previewUrls = useMemo(() => {

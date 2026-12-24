@@ -1,4 +1,4 @@
-import { Folder, MoreVertical } from 'lucide-react'
+import { Folder, MoreVertical, Lock } from 'lucide-react'
 import PortalMenu from '../ui/PortalMenu.jsx'
 
 // A folder on the Pose Library home page. Same card as the Gallery folders
@@ -9,7 +9,15 @@ import PortalMenu from '../ui/PortalMenu.jsx'
 // otherwise a folder icon. "All poses" and "Not in a folder" use the same
 // card without the tag, menu or date.
 
-function Cover({ poses, previewUrls, customCover }) {
+function Cover({ poses, previewUrls, customCover, lock }) {
+  // A locked folder shows no pictures at all, just the lock.
+  if (lock === 'locked') {
+    return (
+      <div className="w-full h-full flex flex-col items-center justify-center gap-2">
+        <Lock size={30} style={{ color: 'var(--text-muted)', opacity: 0.5 }} />
+      </div>
+    )
+  }
   // A folder with its own cover shows only that, blank while it loads.
   if (customCover) {
     if (!customCover.url) return null
@@ -51,7 +59,7 @@ function Cover({ poses, previewUrls, customCover }) {
 
 export default function PoseFolderCard({
   name, countLine, createdAt = null, poses = [], previewUrls = {}, customCover = null,
-  showTag = false, menuItems = null, menuLabel = 'Folder menu', onOpen, testId = 'pose-folder-card',
+  showTag = false, lock = null, menuItems = null, menuLabel = 'Folder menu', onOpen, testId = 'pose-folder-card',
 }) {
   return (
     <div
@@ -64,12 +72,12 @@ export default function PoseFolderCard({
       onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border)' }}
     >
       <div className="aspect-[4/3] relative overflow-hidden rounded-t-xl" style={{ background: 'var(--surface-raised)' }}>
-        <Cover poses={poses} previewUrls={previewUrls} customCover={customCover} />
+        <Cover poses={poses} previewUrls={previewUrls} customCover={customCover} lock={lock} />
         {showTag && (
           <div className="absolute bottom-2 left-2 flex items-center gap-1.5 px-2 py-1 rounded-full"
             style={{ background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(4px)' }}>
-            <Folder size={11} style={{ color: '#fff' }} />
-            <span className="text-xs font-medium" style={{ color: '#fff' }}>Folder</span>
+            {lock ? <Lock size={11} style={{ color: '#fff' }} /> : <Folder size={11} style={{ color: '#fff' }} />}
+            <span className="text-xs font-medium" style={{ color: '#fff' }}>{lock ? 'Locked' : 'Folder'}</span>
           </div>
         )}
       </div>
