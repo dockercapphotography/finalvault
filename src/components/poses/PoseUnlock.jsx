@@ -14,29 +14,45 @@ function waitText(seconds) {
 }
 
 // Six boxes over one real input (so phones show the number pad and paste works).
+// A plain text field, not a password field, so the browser does not offer to
+// fill in saved passwords; the boxes only ever show dots.
 export function PinBoxes({ value, onChange, onComplete, invalid = false, disabled = false, autoFocus = false, label = 'PIN', testId = 'pose-pin-input' }) {
   const ref = useRef(null)
+  const [focused, setFocused] = useState(false)
   useEffect(() => { if (autoFocus) ref.current?.focus() }, [autoFocus])
   function handle(e) {
     const v = e.target.value.replace(/\D/g, '').slice(0, 6)
     onChange(v)
     if (v.length === 6 && onComplete) onComplete(v)
   }
+  // The box that takes the next digit (the last one once all six are in).
+  const active = Math.min(value.length, 5)
   return (
     <div className="relative" onClick={() => ref.current?.focus()} style={{ cursor: 'text' }}>
+      <style>{'@keyframes fv-pin-caret{0%,49%{opacity:1}50%,100%{opacity:0}}'}</style>
       <div className="flex gap-2" aria-hidden="true">
-        {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className="flex-1 flex items-center justify-center rounded-lg text-lg font-semibold"
-            style={{
-              height: 46, background: 'var(--surface)', color: 'var(--text)',
-              border: `1.5px solid ${invalid ? 'var(--danger)' : i < value.length ? 'var(--accent)' : 'var(--border-strong)'}`,
-            }}>
-            {i < value.length ? '•' : ''}
-          </div>
-        ))}
+        {Array.from({ length: 6 }, (_, i) => {
+          const here = focused && !disabled && i === active
+          return (
+            <div key={i} className="flex-1 flex items-center justify-center rounded-lg text-lg font-semibold"
+              style={{
+                height: 46, background: 'var(--surface)', color: 'var(--text)',
+                border: `1.5px solid ${invalid ? 'var(--danger)' : here ? 'var(--accent)' : i < value.length ? 'var(--accent)' : 'var(--border-strong)'}`,
+                boxShadow: here && !invalid ? '0 0 0 3px rgba(99,102,241,0.25)' : 'none',
+              }}>
+              {i < value.length
+                ? '\u2022'
+                : here && value.length < 6
+                  ? <span style={{ width: 2, height: 22, background: 'var(--text)', animation: 'fv-pin-caret 1s step-end infinite' }} />
+                  : ''}
+            </div>
+          )
+        })}
       </div>
-      <input ref={ref} type="password" inputMode="numeric" pattern="[0-9]*" autoComplete="off"
+      <input ref={ref} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
+        name="fv-pose-pin-digits" data-lpignore="true" data-1p-ignore="true" data-form-type="other"
         value={value} onChange={handle} disabled={disabled} aria-label={label} data-testid={testId}
+        onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
         maxLength={6}
         style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, fontSize: 16, cursor: 'text' }} />
     </div>
