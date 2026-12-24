@@ -20,6 +20,15 @@ export function PinBoxes({ value, onChange, onComplete, invalid = false, disable
   const ref = useRef(null)
   const [focused, setFocused] = useState(false)
   useEffect(() => { if (autoFocus) ref.current?.focus() }, [autoFocus])
+  // The field is switched off while a PIN is being checked, and the browser
+  // drops the cursor when that happens. Put it back when the field is on again.
+  const hadFocus = useRef(false)
+  useEffect(() => {
+    if (focused) hadFocus.current = true
+  }, [focused])
+  useEffect(() => {
+    if (!disabled && hadFocus.current) ref.current?.focus()
+  }, [disabled])
   function handle(e) {
     const v = e.target.value.replace(/\D/g, '').slice(0, 6)
     onChange(v)
