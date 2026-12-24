@@ -483,16 +483,18 @@ export default function PoseLibrary() {
     if (pinHas) doLockFolder(f)
     else setPinDialog({ mode: 'set', title: `Lock “${f.name}”`, then: () => doLockFolder(f) })
   }
-  async function doRemoveLock(f) {
+  async function doRemoveLock(f, relock = false) {
     try {
       await setFolderLocked(f.id, false)
+      // Close the unlock window when it was opened just for this, or when no locked folder is left.
+      if (relock || !folders.some(x => x.id !== f.id && x.is_locked)) await lockNow()
       load()
       setToast({ message: `“${f.name}” is no longer locked`, type: 'success' })
     } catch (err) { showError(err) }
   }
   function handleRemoveLock(f) {
     if (unlocked) doRemoveLock(f)
-    else setPinDialog({ mode: 'enter', title: `Remove lock from “${f.name}”`, description: 'Enter your PIN to take the lock off this folder. Your other locked folders stay shut.', submitLabel: 'Remove lock', then: async () => { await doRemoveLock(f); await lockNow() } })
+    else setPinDialog({ mode: 'enter', title: `Remove lock from “${f.name}”`, description: 'Enter your PIN to take the lock off this folder. Your other locked folders stay shut.', submitLabel: 'Remove lock', then: () => doRemoveLock(f, true) })
   }
 
   async function handleAddToFolder(poseIds, folderId) {
@@ -909,7 +911,7 @@ export default function PoseLibrary() {
           : inFolderPage ? [] : [{ label: 'New Folder', icon: FolderPlus, onClick: () => setFolderNameDialog({ mode: 'new' }), iconOnly: true }]}
       />}
 
-      <UnlockBar />
+      {folders.some(f => f.is_locked) && <UnlockBar />}
       {!loading && !loadError && folderLockedNow && (
         <LockedFolderScreen name={currentFolder.name} />
       )}
