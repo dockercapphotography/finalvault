@@ -164,6 +164,9 @@ $function$;
 -- lockdown touches. Columns as live (Dec 14 checks); grants as Supabase's old
 -- defaults left them (everything to anon), so 135 has something to remove.
 create extension if not exists ltree;
+-- v1.7.1 (151): live Supabase keeps pgcrypto in the extensions schema.
+create schema if not exists extensions;
+create extension if not exists pgcrypto schema extensions;
 create table if not exists auth.users (id uuid primary key, email text);
 create table gallery_folders (
   id uuid primary key default gen_random_uuid(),

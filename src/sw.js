@@ -74,6 +74,9 @@ registerRoute(
     plugins: [
       new ExpirationPlugin({ maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 7 }),
       new CacheableResponsePlugin({ statuses: [0, 200] }),
+      // v1.7.1: the worker marks a locked pose's picture "no-store" while it
+      // is unlocked. Those are shown but never kept on the device.
+      { cacheWillUpdate: async ({ response }) => (/no-store/i.test(response.headers.get('Cache-Control') || '') ? null : response) },
     ],
   })
 )

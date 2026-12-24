@@ -1,6 +1,7 @@
 import { verifyJWT } from '../middleware/auth.js'
 import { verifyShareToken, keyInSharedGallery } from '../middleware/shareToken.js'
 import { blockedDownloadKeys } from '../utils/downloadBlocking.js'
+import { poseKeyAccess, lockedResponse, unlockTokenFrom } from '../utils/poseLock.js'
 
 /**
  * GET /original/:key
@@ -73,6 +74,12 @@ export async function handleOriginal(request, env, corsHeaders) {
   // Security: ensure the key belongs to this photographer
   if (!key.startsWith(`photographers/${photographerId}/`)) {
     return jsonResponse({ ok: false, error: 'Access denied' }, 403, corsHeaders)
+  }
+
+  // v1.7.1: a locked pose's original needs a live unlock.
+  if (hasJWT) {
+    const blocked = lockedResponse(await poseKeyAccess(env, photographerId, key, unlockTokenFrom(request)), corsHeaders)
+    if (blocked) return blocked
   }
 
   // X-Hires header means client explicitly wants the original — skip watermark swap

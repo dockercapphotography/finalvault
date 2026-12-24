@@ -35,7 +35,7 @@ function fakeBucket() {
 beforeEach(() => {
   _resetAuthCaches()
   calls = []
-  rpcAnswers = {}
+  rpcAnswers = { pose_key_access: { data: 'open' } }
   restAnswers = []
   bucket = fakeBucket()
   globalThis.fetch = async (url, init = {}) => {

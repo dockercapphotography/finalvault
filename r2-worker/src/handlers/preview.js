@@ -5,6 +5,7 @@ import { verifyBookingCoverAccess } from '../middleware/bookingCoverAccess.js'
 import { verifyQuestionnaireCoverAccess } from '../middleware/questionnaireCoverAccess.js'
 import { verifyReviewImageAccess } from '../middleware/reviewImageAccess.js'
 import { verifyShotListAccess } from '../middleware/shotListAccess.js'
+import { poseKeyAccess, lockedResponse, unlockTokenFrom } from '../utils/poseLock.js'
 
 /**
  * GET /preview/:key
@@ -125,6 +126,15 @@ export async function handlePreview(request, env, corsHeaders) {
     return jsonResponse({ ok: false, error: 'Access denied' }, 403, corsHeaders)
   }
 
+  // v1.7.1: a locked pose's picture only goes to a photographer whose unlock
+  // is alive, and is never cached (not here, not on the device).
+  let poseAccess = 'open'
+  if (hasJWT || queryToken) {
+    poseAccess = await poseKeyAccess(env, photographerId, key, unlockTokenFrom(request))
+    const blocked = lockedResponse(poseAccess, corsHeaders)
+    if (blocked) return blocked
+  }
+
   try {
     const object = await env.BUCKET.get(key)
     if (!object) return jsonResponse({ ok: false, error: 'Image not found' }, 404, corsHeaders)
@@ -149,6 +159,7 @@ export async function handlePreview(request, env, corsHeaders) {
         : 'private, max-age=3600, stale-while-revalidate=86400'
     )
     headers.set('ETag', object.httpEtag || '')
+    if (poseAccess === 'unlocked') headers.set('Cache-Control', 'private, no-store')
 
     // Derive a download filename from the R2 key, forcing .jpg extension
     // so mobile browsers (especially iOS Safari) don't save as .webp
@@ -157,7 +168,7 @@ export async function handlePreview(request, env, corsHeaders) {
     headers.set('Content-Disposition', `inline; filename="${friendlyName}"`)
 
     const ifNoneMatch = request.headers.get('If-None-Match')
-    if (ifNoneMatch && ifNoneMatch === object.httpEtag) {
+    if (poseAccess !== 'unlocked' && ifNoneMatch && ifNoneMatch === object.httpEtag) {
       return new Response(null, { status: 304, headers })
     }
 

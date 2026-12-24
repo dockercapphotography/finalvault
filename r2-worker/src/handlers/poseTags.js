@@ -1,5 +1,6 @@
 import { verifyJWT } from '../middleware/auth.js'
 import { rpc, rest, json, UUID_RE } from '../utils/supabase.js'
+import { poseKeyAccess, lockedResponse, unlockTokenFrom } from '../utils/poseLock.js'
 import {
   POSE_TAG_MODEL, buildPosePrompt, extractReply, cleanSuggestions,
   TIDY_MAX_TAGS, buildTidyPrompt, extractTidyReply, cleanTidyReply,
@@ -45,6 +46,10 @@ export async function handleSuggestPoseTags(request, env, corsHeaders) {
   if (!img.ok) return json({ ok: false, error: 'Could not load the image' }, 502, corsHeaders)
   const image = img.data?.[0]
   if (!image) return json({ ok: false, error: 'Image not found' }, 404, corsHeaders)
+
+  // v1.7.1: a locked pose can only be read by the AI during an unlock.
+  const blocked = lockedResponse(await poseKeyAccess(env, auth.userId, image.r2_key, unlockTokenFrom(request)), corsHeaders)
+  if (blocked) return blocked
 
   const groups = await loadVocabulary(env, auth.userId)
   if (!groups) return json({ ok: false, error: 'Could not load your tag list' }, 502, corsHeaders)
