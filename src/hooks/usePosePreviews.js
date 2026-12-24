@@ -17,7 +17,11 @@ export function usePosePreviews(poses) {
   // When poses lock again their pictures are thrown away (utils/r2.js), so
   // whatever this hook holds is dead: start over and fetch what is shown.
   const [epoch, setEpoch] = useState(0)
-  useEffect(() => subscribePosePurge(() => { setUrls({}); setFailed({}); setEpoch(e => e + 1) }), [])
+  useEffect(() => subscribePosePurge(keys => {
+    if (!keys) { setUrls({}); setFailed({}); setEpoch(e => e + 1); return }
+    const drop = prev => { const next = { ...prev }; for (const k of keys) delete next[k]; return next }
+    setUrls(drop); setFailed(drop)
+  }), [])
 
   useEffect(() => {
     if (!poses?.length) return

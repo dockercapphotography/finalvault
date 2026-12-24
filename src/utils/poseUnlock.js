@@ -8,15 +8,19 @@ export { getUnlockToken }
 
 // Pictures of locked poses must not outlive the unlock: forget them in this
 // tab's memory and in the device cache.
-export async function purgePoseCaches() {
-  clearPoseBlobs()
+// No keys: every pose picture goes. With keys: only those (the page keeps
+// showing the rest, so nothing flashes).
+export async function purgePoseCaches(keys) {
+  clearPoseBlobs(keys)
   try {
     if (typeof caches === 'undefined') return
     const cache = await caches.open('r2-preview-cache')
     const reqs = await cache.keys()
-    await Promise.all(reqs.filter(r => decodeURIComponent(r.url).includes('/poses/')).map(r => cache.delete(r)))
+    const hit = url => { const u = decodeURIComponent(url); return keys ? keys.some(k => u.includes(k)) : u.includes('/poses/') }
+    await Promise.all(reqs.filter(r => hit(r.url)).map(r => cache.delete(r)))
   } catch { /* no cache API here */ }
 }
+export const purgePoseKeys = keys => (keys?.length ? purgePoseCaches(keys) : Promise.resolve())
 
 function checked(res) {
   if (res.error) throw new Error(res.error.message || 'Something went wrong')
@@ -54,11 +58,9 @@ export async function extendUnlock() {
 
 export async function lockNow() {
   await supabase.rpc('lock_poses')
-  clearUnlock()
-  await purgePoseCaches()
+  clearUnlock()   // the page drops the pictures that just went away when it reloads
 }
 
 export async function setFolderLocked(folderId, locked) {
   checked(await supabase.rpc('set_pose_folder_locked', { p_folder_id: folderId, p_locked: locked }))
-  if (locked) await purgePoseCaches()
 }

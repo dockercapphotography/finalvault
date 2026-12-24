@@ -111,14 +111,18 @@ export function subscribePosePurge(fn) {
   purgeListeners.add(fn)
   return () => purgeListeners.delete(fn)
 }
-export function clearPoseBlobs() {
+// With a list of keys, only those pictures are thrown away and the rest of
+// the page keeps what it shows (no flash); with none, every pose picture goes.
+export function clearPoseBlobs(keys) {
+  const only = keys ? new Set(keys) : null
   for (const [cacheKey, url] of previewBlobCache.entries()) {
-    if (cacheKey.includes('/poses/')) {
+    const hit = only ? only.has(cacheKey.split('::')[0]) : cacheKey.includes('/poses/')
+    if (hit) {
       URL.revokeObjectURL(url)
       previewBlobCache.delete(cacheKey)
     }
   }
-  purgeListeners.forEach(fn => fn())
+  purgeListeners.forEach(fn => fn(keys))
 }
 
 // Call this after a re-watermark to bust the cache for a specific key

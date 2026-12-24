@@ -22,7 +22,7 @@ import PoseFolderCoverModal from '../components/poses/PoseFolderCoverModal.jsx'
 import PoseTagTidy from '../components/poses/PoseTagTidy.jsx'
 import PinDialog, { UnlockBar, LockedFolderScreen } from '../components/poses/PoseUnlock.jsx'
 import { usePoseUnlock } from '../hooks/usePoseUnlock.js'
-import { getPinStatus, setFolderLocked, lockNow, purgePoseCaches } from '../utils/poseUnlock.js'
+import { getPinStatus, setFolderLocked, lockNow, purgePoseCaches, purgePoseKeys } from '../utils/poseUnlock.js'
 import PortalMenu from '../components/ui/PortalMenu.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
@@ -147,7 +147,13 @@ export default function PoseLibrary() {
   // Same loading shape as Financials: fetch, then set state in the promise
   // callbacks. load() is also what the page calls to resync after a failed
   // change.
+  const shownKeys = useRef(new Set())
   const applyLoaded = useCallback(([p, f, v]) => {
+    // Pictures that dropped out of the lists (a lock closed, a pose removed)
+    // are thrown away one by one; everything else on screen stays as it is.
+    const now = new Set([...p.map(x => x.r2_key), ...f.map(x => x.cover_r2_key)].filter(Boolean))
+    purgePoseKeys([...shownKeys.current].filter(k => !now.has(k)))
+    shownKeys.current = now
     setLoadError(null)
     setPoses(p)
     setFolders(f)
@@ -155,6 +161,8 @@ export default function PoseLibrary() {
     setLoading(false)
   }, [])
   const applyLoadError = useCallback(err => {
+    purgePoseCaches()   // could not check what is still allowed: drop every pose picture
+    shownKeys.current = new Set()
     setLoadError(err.message || 'Could not load your poses')
     setLoading(false)
   }, [])
@@ -179,11 +187,15 @@ export default function PoseLibrary() {
   }, [])
   useEffect(() => {
     if (wasUnlocked.current === unlocked) return
-    const was = wasUnlocked.current
     wasUnlocked.current = unlocked
-    if (was) purgePoseCaches()
     load()
   }, [unlocked, load])
+
+  // Leaving the page throws every pose picture out of memory when any folder
+  // is locked, so nothing from a locked folder outlives the unlock.
+  const anyLockedRef = useRef(false)
+  useEffect(() => { anyLockedRef.current = folders.some(f => f.is_locked) }, [folders])
+  useEffect(() => () => { if (anyLockedRef.current) purgePoseCaches() }, [])
 
   // AI tag suggestions: premium plan + the admin switch (sql/128).
   useEffect(() => {
@@ -474,7 +486,7 @@ export default function PoseLibrary() {
     try {
       await setFolderLocked(f.id, true)
       setPinHas(true)
-      await lockNow()      // hide it right away, like closing a door
+      await lockNow()      // close the door; the reload below drops its pictures
       load()
       setToast({ message: `Locked “${f.name}”`, type: 'success' })
     } catch (err) { showError(err) }
