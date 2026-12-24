@@ -46,6 +46,14 @@ export async function savePin(pin, oldPin = null) {
   return r
 }
 
+// Take the PIN away for good: needs the PIN; every locked folder is unlocked
+// for good. { ok, unlocked_folders } or { ok: false, error, tries_left? }.
+export async function removePin(pin) {
+  const r = checked(await supabase.rpc('remove_pose_pin', { p_pin: pin }))
+  if (r.ok) clearUnlock()
+  return r
+}
+
 // "Forgot PIN?": the server emails a one-time link to the address recorded
 // when the PIN was set. Returns { ok, email } with the address masked.
 export async function requestPinReset() {

@@ -3,7 +3,7 @@ import { Lock, LockOpen, Mail } from 'lucide-react'
 import Modal from '../ui/Modal.jsx'
 import Button from '../ui/Button.jsx'
 import { usePoseUnlock } from '../../hooks/usePoseUnlock.js'
-import { unlockWithPin, savePin, extendUnlock, lockNow, requestPinReset, getAccountEmail } from '../../utils/poseUnlock.js'
+import { unlockWithPin, savePin, removePin, extendUnlock, lockNow, requestPinReset, getAccountEmail } from '../../utils/poseUnlock.js'
 
 // v1.7.1 item 6: the pose PIN screens. One 6-digit PIN for the whole account;
 // after the right PIN, locked folders are open for 10 idle minutes.
@@ -215,6 +215,109 @@ export default function PinDialog({ mode, title, description, submitLabel = 'Unl
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
           <Button type="submit" disabled={busy || pin.length !== 6 || again.length !== 6}>{busy ? 'Saving…' : 'Save PIN'}</Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+// What a wrong PIN or a wait says, from the server's answer.
+function pinProblem(r) {
+  if (r.error === 'wait') return waitText(r.wait_seconds)
+  if (r.error === 'wrong_pin') return `That PIN isn’t right. ${r.tries_left} ${r.tries_left === 1 ? 'try' : 'tries'} left.`
+  if (r.error === 'no_pin') return 'No pose PIN has been set yet.'
+  return 'Enter the 6 digits of your pose PIN.'
+}
+
+// Account page: change the PIN. Needs the current one.
+export function ChangePinDialog({ onClose, onDone }) {
+  const [oldPin, setOldPin] = useState('')
+  const [pin, setPin] = useState('')
+  const [again, setAgain] = useState('')
+  const [message, setMessage] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  async function save() {
+    if (pin !== again) { setMessage('The two new PINs don’t match.'); return }
+    setBusy(true)
+    setMessage(null)
+    try {
+      const r = await savePin(pin, oldPin)
+      if (r.ok) { onDone?.(); onClose(); return }
+      setOldPin('')
+      setMessage(r.error === 'bad_format' ? 'Choose 6 digits.' : pinProblem(r))
+    } catch (err) {
+      setMessage(err.message || 'Could not change the PIN, please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title="Change your pose PIN" onClose={onClose} size="sm">
+      <form className="space-y-4" onSubmit={e => { e.preventDefault(); save() }} data-testid="pose-pin-change">
+        <div>
+          <p className="text-xs font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>Current PIN</p>
+          <PinBoxes value={oldPin} onChange={setOldPin} autoFocus label="Current PIN" testId="pose-pin-old" disabled={busy} invalid={!!message && oldPin.length === 0} />
+        </div>
+        <div>
+          <p className="text-xs font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>New PIN</p>
+          <PinBoxes value={pin} onChange={setPin} label="New PIN" testId="pose-pin-new" disabled={busy} />
+        </div>
+        <div>
+          <p className="text-xs font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>Repeat new PIN</p>
+          <PinBoxes value={again} onChange={setAgain} label="Repeat new PIN" testId="pose-pin-repeat" disabled={busy} invalid={again.length === 6 && again !== pin} />
+        </div>
+        {message && <p role="alert" className="text-sm" style={{ color: 'var(--danger)', margin: 0 }} data-testid="pose-pin-message">{message}</p>}
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button type="submit" disabled={busy || oldPin.length !== 6 || pin.length !== 6 || again.length !== 6}>{busy ? 'Saving…' : 'Change PIN'}</Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+// Account page: remove the PIN. Needs the PIN, then every locked folder is
+// unlocked for good. lockedFolders is the count shown in the warning.
+export function RemovePinDialog({ lockedFolders = 0, onClose, onDone }) {
+  const [pin, setPin] = useState('')
+  const [message, setMessage] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  async function remove() {
+    setBusy(true)
+    setMessage(null)
+    try {
+      const r = await removePin(pin)
+      if (r.ok) { onDone?.(r); onClose(); return }
+      setPin('')
+      setMessage(pinProblem(r))
+    } catch (err) {
+      setPin('')
+      setMessage(err.message || 'Could not remove the PIN, please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const what = lockedFolders > 0
+    ? `This unlocks ${lockedFolders === 1 ? 'your locked folder' : `all ${lockedFolders} of your locked folders`} for good, and deletes your PIN.`
+    : 'This deletes your PIN.'
+  return (
+    <Modal title="Remove your pose PIN" onClose={onClose} size="sm">
+      <form className="space-y-4" onSubmit={e => { e.preventDefault(); if (pin.length === 6) remove() }} data-testid="pose-pin-remove">
+        <p className="text-sm" style={{ color: 'var(--text-secondary)', margin: 0 }}>
+          {what} Anyone who can sign in to your account will be able to see those poses. You can set a new PIN and lock folders again any time.
+        </p>
+        <div>
+          <p className="text-xs font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>Enter your PIN to confirm</p>
+          <PinBoxes value={pin} onChange={setPin} onComplete={undefined} autoFocus label="PIN" testId="pose-pin-input" disabled={busy} invalid={!!message} />
+        </div>
+        {message && <p role="alert" className="text-sm" style={{ color: 'var(--danger)', margin: 0 }} data-testid="pose-pin-message">{message}</p>}
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button type="submit" variant="danger" disabled={busy || pin.length !== 6}>{busy ? 'Removing…' : 'Remove PIN'}</Button>
         </div>
       </form>
     </Modal>

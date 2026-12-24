@@ -10,6 +10,7 @@ import CustomDomainSection from '../components/account/CustomDomainSection.jsx'
 import MicrositeSection from '../components/account/MicrositeSection.jsx'
 import WebImageBackfillSection from '../components/account/WebImageBackfillSection.jsx'
 import ZipJobMonitorSection from '../components/account/ZipJobMonitorSection.jsx'
+import PosePinSection from '../components/account/PosePinSection.jsx'
 import InvoiceCatalogSection from '../components/account/InvoiceCatalogSection.jsx'
 import DefaultInvoicePlatformSection from '../components/account/DefaultInvoicePlatformSection.jsx'
 import InvoiceLogoSection from '../components/account/InvoiceLogoSection.jsx'
@@ -941,6 +942,8 @@ function ProfileTab({ user, onSaveState }) {
           {securityMsg && <p className="text-sm" style={{ color: securityMsg.ok ? 'var(--success)' : 'var(--danger)' }}>{securityMsg.text}</p>}
         </div>
       </SettingsSection>
+
+      <PosePinSection />
     </div>
   )
 }

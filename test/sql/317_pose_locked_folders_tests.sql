@@ -205,4 +205,30 @@ select t_eq('the link works once', complete_pose_pin_reset((select tok from t_re
 select t_eq('new PIN unlocks after a reset', (unlock_poses('222222') ->> 'ok')::boolean, true);
 reset role;
 select t_eq('recorded address stays the first one', (select pin_email from pose_pins where photographer_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 'ann@old.example');
+\echo '── remove the PIN'
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
+select t_eq('the status says where reset links go', pose_pin_status() ->> 'pin_email', 'ann@old.example');
+select t_eq('removing needs the right PIN', remove_pose_pin('000000') ->> 'error', 'wrong_pin');
+select t_eq('a bad format is refused', remove_pose_pin('12') ->> 'error', 'bad_format');
+select t_eq('the PIN is still there', (pose_pin_status() ->> 'has_pin')::boolean, true);
+reset role;
+select set_config('fv.lock_sync', '1', true);
+update pose_folders set is_locked = true where photographer_id = 'aaaaaaaa-0000-0000-0000-000000000001' and name = (select name from pose_folders where photographer_id = 'aaaaaaaa-0000-0000-0000-000000000001' order by name limit 1);
+select set_config('fv.lock_sync', '0', true);
+select fv_recompute_pose_locks('aaaaaaaa-0000-0000-0000-000000000001');
+create temp table t_before as select (select count(*) from pose_folders where photographer_id = 'aaaaaaaa-0000-0000-0000-000000000001' and is_locked) as folders, (select count(*) from pose_library_images where photographer_id = 'aaaaaaaa-0000-0000-0000-000000000001' and is_locked) as poses;
+select t_eq('there is something locked to free', (select folders >= 1 and poses >= 1 from t_before), true);
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
+select t_eq('the right PIN removes it', (remove_pose_pin('222222') ->> 'ok')::boolean, true);
+reset role;
+select t_eq('no locked folders are left', (select count(*) from pose_folders where photographer_id = 'aaaaaaaa-0000-0000-0000-000000000001' and is_locked), 0::bigint);
+select t_eq('no locked poses are left', (select count(*) from pose_library_images where photographer_id = 'aaaaaaaa-0000-0000-0000-000000000001' and is_locked), 0::bigint);
+select t_eq('the PIN and its unlocks are gone', (select count(*) from pose_pins where photographer_id = 'aaaaaaaa-0000-0000-0000-000000000001') + (select count(*) from pose_unlocks where photographer_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 0::bigint);
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
+select t_eq('back to no PIN', (pose_pin_status() ->> 'has_pin')::boolean, false);
+select t_eq('a new PIN can be set again', (set_pose_pin('444444') ->> 'ok')::boolean, true);
+reset role;
 \echo 'all ok'
