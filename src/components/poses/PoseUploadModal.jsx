@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Upload, Check, AlertCircle } from 'lucide-react'
 import Modal from '../ui/Modal.jsx'
 import Button from '../ui/Button.jsx'
 import TagInput from '../ui/TagInput.jsx'
 import FolderCombobox from './FolderCombobox.jsx'
 import { uploadPose } from '../../utils/poseApi.js'
+import { filesFromDrop, hasFiles } from '../../utils/dropFiles.js'
 
 // Upload poses: pick files, optionally choose folders and tags for the whole
 // batch, then each file is resized to 1200px WebP in the browser and
@@ -13,13 +14,25 @@ import { uploadPose } from '../../utils/poseApi.js'
 const RAW_EXT = /\.(cr2|cr3|nef|nrw|arw|sr2|dng|raf|orf|rw2|pef|srw)$/i
 const CONCURRENCY = 3
 
-export default function PoseUploadModal({ folders, initialFolderIds = [], allTags, onCreateFolder, onUploaded, onClose }) {
+export default function PoseUploadModal({ folders, initialFolderIds = [], initialFiles = null, allTags, onCreateFolder, onUploaded, onClose }) {
   const [files, setFiles] = useState([])            // { file, status: 'ready'|'uploading'|'done'|'error', error }
   const [folderIds, setFolderIds] = useState(initialFolderIds)
   const [tags, setTags] = useState([])
   const [running, setRunning] = useState(false)
   const [dragOver, setDragOver] = useState(false)
   const inputRef = useRef(null)
+
+  // Photos dropped on the page open this dialog with them already listed.
+  useEffect(() => { if (initialFiles?.length) addFiles(initialFiles) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A drop anywhere in the dialog adds the photos (folders are opened).
+  // Without this the browser would open the photo in the tab instead.
+  async function handleDrop(e) {
+    if (!hasFiles(e.dataTransfer)) return
+    e.preventDefault(); e.stopPropagation(); setDragOver(false)
+    if (running) return
+    addFiles(await filesFromDrop(e.dataTransfer))
+  }
 
   function addFiles(list) {
     const next = [...list].map(file => RAW_EXT.test(file.name)
@@ -60,16 +73,17 @@ export default function PoseUploadModal({ folders, initialFolderIds = [], allTag
 
   return (
     <Modal title="Upload poses" onClose={running ? () => {} : onClose} size="md">
-      <div className="space-y-4" data-testid="pose-upload-modal">
+      <div className="space-y-4" data-testid="pose-upload-modal"
+        onDragOver={e => { if (hasFiles(e.dataTransfer)) { e.preventDefault(); e.stopPropagation() } }}
+        onDrop={handleDrop}>
         <button type="button" onClick={() => inputRef.current?.click()}
-          onDragOver={e => { e.preventDefault(); setDragOver(true) }}
+          onDragOver={e => { if (hasFiles(e.dataTransfer)) { e.preventDefault(); setDragOver(true) } }}
           onDragLeave={() => setDragOver(false)}
-          onDrop={e => { e.preventDefault(); setDragOver(false); addFiles(e.dataTransfer.files) }}
           disabled={running}
           className="w-full flex flex-col items-center gap-1 rounded-xl p-5"
           style={{ border: `2px dashed ${dragOver ? '#6366f1' : '#c7d2fe'}`, background: 'rgba(99,102,241,0.04)', color: '#3730a3', cursor: 'pointer' }}>
           <Upload size={20} />
-          <span className="text-sm font-medium">Drop photos here or choose files</span>
+          <span className="text-sm font-medium">Drop photos or a whole folder here, or choose files</span>
           <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>JPEG, PNG or WebP. Each is resized to 1200 px and saved as WebP before it uploads.</span>
         </button>
         <input ref={inputRef} type="file" accept="image/*" multiple hidden data-testid="pose-file-input"

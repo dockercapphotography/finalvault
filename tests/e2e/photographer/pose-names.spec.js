@@ -49,7 +49,7 @@ async function poseRow(id) {
 }
 
 async function openPose(page) {
-  await page.goto('/pose-library')
+  await page.goto('/pose-library?tab=library')
   await expect(page.getByRole('heading', { name: 'Pose Library' })).toBeVisible({ timeout: 15000 })
   await page.getByRole('button', { name: 'Pose: pw-solo' }).click()
   const detail = page.getByTestId('pose-detail')
@@ -144,7 +144,7 @@ test('an upload keeps its file name as the pose name', async ({ page }) => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
     return route.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: JSON.stringify({ ok: true }) })
   })
-  await page.goto('/pose-library')
+  await page.goto('/pose-library?tab=library')
   await expect(page.getByRole('heading', { name: 'Pose Library' })).toBeVisible({ timeout: 15000 })
   await page.getByRole('button', { name: 'Upload poses' }).first().click()
   const modal = page.getByTestId('pose-upload-modal')

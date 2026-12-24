@@ -64,7 +64,7 @@ async function poseTags(id) {
 
 // Opening the page also sets up the starter tag list for a fresh account,
 // which has to exist before tags on seeded poses can join it.
-async function openLibrary(page, query = '') {
+async function openLibrary(page, query = '?tab=library') {
   await page.goto(`/pose-library${query}`)
   await expect(page.getByRole('heading', { name: 'Pose Library' })).toBeVisible({ timeout: 15000 })
   await expect(page.locator('[data-testid="pose-library"] .animate-spin').first()).not.toBeAttached({ timeout: 15000 })

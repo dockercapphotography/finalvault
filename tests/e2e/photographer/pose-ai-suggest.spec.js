@@ -62,7 +62,7 @@ async function fakeWorker(page, reply, { status = 200, delay = 0 } = {}) {
 }
 
 async function openLibrary(page) {
-  await page.goto('/pose-library')
+  await page.goto('/pose-library?tab=library')
   await expect(page.getByRole('heading', { name: 'Pose Library' })).toBeVisible({ timeout: 15000 })
   await expect(page.locator('[data-testid="pose-library"] .animate-spin').first()).not.toBeAttached({ timeout: 15000 })
 }

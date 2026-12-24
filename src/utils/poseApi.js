@@ -38,10 +38,14 @@ export async function getPoses() {
   }))
 }
 
+// A folder may have a cover (sql/150): one of its own poses (cover_pose_id)
+// or a photo uploaded for it (cover_r2_key), never both, with a focus point.
+const FOLDER_FIELDS = 'id, name, sort_order, created_at, cover_pose_id, cover_r2_key, cover_focus_x, cover_focus_y'
+
 export async function getPoseFolders() {
   const { data, error } = await supabase
     .from('pose_folders')
-    .select('id, name, sort_order, created_at')
+    .select(FOLDER_FIELDS)
     .order('name', { ascending: true })
   if (error) throw error
   return data || []
@@ -170,7 +174,7 @@ export async function createPoseFolder(name) {
   const { data, error } = await supabase
     .from('pose_folders')
     .insert({ photographer_id: session.user.id, name: name.trim() })
-    .select('id, name, sort_order, created_at')
+    .select(FOLDER_FIELDS)
     .single()
   if (error) {
     if (error.code === '23505') throw new Error(`You already have a folder called “${name.trim()}”.`)
@@ -187,9 +191,63 @@ export async function renamePoseFolder(id, name) {
   }
 }
 
-export async function deletePoseFolder(id) {
+// coverKey: the folder's uploaded cover, if it has one, so its file goes too.
+export async function deletePoseFolder(id, coverKey = null) {
   const { error } = await supabase.from('pose_folders').delete().eq('id', id)
   if (error) throw error
+  await removeUploadedCover(coverKey)
+}
+
+// An uploaded folder cover lives under photographers/{id}/folders/pose-{folder}/.
+// A cover picked from the folder's poses is the pose's own file and is never
+// removed with the cover.
+function isUploadedCoverKey(key) {
+  return !!key && key.includes('/folders/pose-')
+}
+
+async function removeUploadedCover(key) {
+  if (!isUploadedCoverKey(key)) return
+  try {
+    const session = await currentSession()
+    await deleteFromR2({ key, token: session.access_token })
+  } catch { /* best effort: the folder no longer points at it */ }
+}
+
+// Sets a folder's cover to one of its poses ({ poseId }) or to a photo
+// chosen on this device ({ file }). Returns the cover fields to store on the
+// folder. The old uploaded cover, if any, is removed once the new one is saved.
+export async function setPoseFolderCover(folder, { poseId = null, file = null, focusX = 0.5, focusY = 0.5 }) {
+  const session = await currentSession()
+  let coverKey = null
+  if (file) {
+    let blob
+    try {
+      blob = await compressForUpload(file, POSE_MAX_LONG_EDGE, POSE_QUALITY)
+    } catch {
+      throw new Error("Couldn't read this file. Try a JPEG, PNG or WebP.")
+    }
+    // A new name every time, so a replaced cover is never served from cache.
+    coverKey = `photographers/${session.user.id}/folders/pose-${folder.id}/cover-${Date.now()}.webp`
+    await uploadToR2({ file: new File([blob], 'cover.webp', { type: 'image/webp' }), key: coverKey, token: session.access_token })
+  } else if (!poseId) {
+    throw new Error('Choose a pose or a photo for the cover.')
+  }
+  const fields = { cover_pose_id: file ? null : poseId, cover_r2_key: coverKey, cover_focus_x: focusX, cover_focus_y: focusY }
+  const { error } = await supabase.from('pose_folders').update(fields).eq('id', folder.id)
+  if (error) {
+    if (coverKey) await removeUploadedCover(coverKey)
+    throw error
+  }
+  if (folder.cover_r2_key && folder.cover_r2_key !== coverKey) await removeUploadedCover(folder.cover_r2_key)
+  return fields
+}
+
+export async function removePoseFolderCover(folder) {
+  const fields = { cover_pose_id: null, cover_r2_key: null, cover_focus_x: 0.5, cover_focus_y: 0.5 }
+  const { error } = await supabase.from('pose_folders').update(fields).eq('id', folder.id)
+  if (error) throw error
+  await removeUploadedCover(folder.cover_r2_key)
+  return fields
 }
 
 export async function addPosesToFolder(folderId, poseIds) {

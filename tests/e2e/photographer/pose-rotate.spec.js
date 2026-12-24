@@ -64,7 +64,7 @@ async function poseRow(id) {
 }
 
 async function openPose(page) {
-  await page.goto('/pose-library')
+  await page.goto('/pose-library?tab=library')
   await expect(page.getByRole('heading', { name: 'Pose Library' })).toBeVisible({ timeout: 15000 })
   await page.getByRole('button', { name: 'Pose: pw-rotate' }).click()
   const detail = page.getByTestId('pose-detail')
