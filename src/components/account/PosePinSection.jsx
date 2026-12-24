@@ -23,7 +23,7 @@ export default function PosePinSection() {
   const has = !!status?.has_pin
   return (
     <SettingsSection title="Pose PIN" description="A 6-digit PIN that guards locked pose folders. It is separate from your password.">
-      <div className="px-5 py-4 space-y-3" style={{ background: 'var(--surface)' }} data-testid="pose-pin-section">
+      <div className="px-5 py-4 flex flex-col gap-3" style={{ background: 'var(--surface)' }} data-testid="pose-pin-section">
         {!status && <p className="text-sm" style={{ color: 'var(--text-muted)', margin: 0 }}>Loading…</p>}
         {status?.error && <p className="text-sm" style={{ color: 'var(--danger)', margin: 0 }}>Could not load your PIN settings.</p>}
         {status && !status.error && !has && (

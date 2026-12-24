@@ -87,7 +87,7 @@ function ForgotPin({ onBack }) {
     send()
   }, [send])
   return (
-    <div className="space-y-3 text-center" data-testid="pose-forgot-pin">
+    <div className="flex flex-col gap-3 text-center" data-testid="pose-forgot-pin">
       <div className="mx-auto w-10 h-10 rounded-full flex items-center justify-center" style={{ background: 'var(--surface-raised)', color: 'var(--text-muted)' }}>
         <Mail size={18} />
       </div>
@@ -139,7 +139,7 @@ export function PinEntry({ onUnlocked, submitLabel = 'Unlock', autoFocus = true 
 
   if (forgot) return <ForgotPin onBack={() => setForgot(false)} />
   return (
-    <form onSubmit={e => { e.preventDefault(); submit() }} className="space-y-3" data-testid="pose-pin-entry">
+    <form onSubmit={e => { e.preventDefault(); submit() }} className="flex flex-col gap-3" data-testid="pose-pin-entry">
       <PinBoxes value={pin} onChange={setPin} onComplete={submit} invalid={!!message} disabled={busy || waiting} autoFocus={autoFocus} />
       {message && <p role="alert" className="text-sm" style={{ color: 'var(--danger)', margin: 0 }} data-testid="pose-pin-message">{message}</p>}
       <Button type="submit" disabled={busy || waiting || pin.length !== 6} className="w-full">{busy ? 'Checking…' : submitLabel}</Button>
@@ -188,7 +188,7 @@ export default function PinDialog({ mode, title, description, submitLabel = 'Unl
   if (mode === 'enter') {
     return (
       <Modal title={title || 'Enter your pose PIN'} onClose={onClose} size="sm">
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           {description && <p className="text-sm" style={{ color: 'var(--text-secondary)', margin: 0 }}>{description}</p>}
           <PinEntry submitLabel={submitLabel} onUnlocked={() => { onDone?.(); onClose() }} />
         </div>
@@ -197,7 +197,7 @@ export default function PinDialog({ mode, title, description, submitLabel = 'Unl
   }
   return (
     <Modal title={title || 'Choose a pose PIN'} onClose={onClose} size="sm">
-      <form className="space-y-4" onSubmit={e => { e.preventDefault(); save() }} data-testid="pose-pin-set">
+      <form className="flex flex-col gap-4" onSubmit={e => { e.preventDefault(); save() }} data-testid="pose-pin-set">
         {description && <p className="text-sm" style={{ color: 'var(--text-secondary)', margin: 0 }}>{description}</p>}
         <p className="text-sm" style={{ color: 'var(--text-secondary)', margin: 0 }}>
           This PIN is separate from your password, so if your password ever leaks, locked poses stay hidden.
@@ -255,7 +255,7 @@ export function ChangePinDialog({ onClose, onDone }) {
 
   return (
     <Modal title="Change your pose PIN" onClose={onClose} size="sm">
-      <form className="space-y-4" onSubmit={e => { e.preventDefault(); save() }} data-testid="pose-pin-change">
+      <form className="flex flex-col gap-4" onSubmit={e => { e.preventDefault(); save() }} data-testid="pose-pin-change">
         <div>
           <p className="text-xs font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>Current PIN</p>
           <PinBoxes value={oldPin} onChange={setOldPin} autoFocus label="Current PIN" testId="pose-pin-old" disabled={busy} invalid={!!message && oldPin.length === 0} />
@@ -306,7 +306,7 @@ export function RemovePinDialog({ lockedFolders = 0, onClose, onDone }) {
     : 'This deletes your PIN.'
   return (
     <Modal title="Remove your pose PIN" onClose={onClose} size="sm">
-      <form className="space-y-4" onSubmit={e => { e.preventDefault(); if (pin.length === 6) remove() }} data-testid="pose-pin-remove">
+      <form className="flex flex-col gap-4" onSubmit={e => { e.preventDefault(); if (pin.length === 6) remove() }} data-testid="pose-pin-remove">
         <p className="text-sm" style={{ color: 'var(--text-secondary)', margin: 0 }}>
           {what} Anyone who can sign in to your account will be able to see those poses. You can set a new PIN and lock folders again any time.
         </p>
@@ -370,7 +370,7 @@ export function UnlockBar({ onLocked }) {
 // What a locked folder shows in place of its poses.
 export function LockedFolderScreen({ name, onUnlocked }) {
   return (
-    <div className="max-w-sm mx-auto text-center py-12 space-y-4" data-testid="pose-locked-screen">
+    <div className="max-w-sm mx-auto text-center py-12 flex flex-col gap-4" data-testid="pose-locked-screen">
       <div className="mx-auto w-12 h-12 rounded-full flex items-center justify-center" style={{ background: 'var(--surface-raised)', color: 'var(--text-muted)' }}>
         <Lock size={20} />
       </div>
