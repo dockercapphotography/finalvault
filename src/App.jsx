@@ -10,6 +10,7 @@ import GalleryActivity from './routes/GalleryActivity.jsx'
 import Account from './routes/Account.jsx'
 import Bookmarked from './routes/Bookmarked.jsx'
 import PoseLibrary from './routes/PoseLibrary.jsx'
+import PosePinReset, { AFTER_LOGIN_KEY } from './routes/PosePinReset.jsx'
 import Clients from './routes/Clients.jsx'
 import ClientDetail from './routes/ClientDetail.jsx'
 import ContractDetail from './routes/ContractDetail.jsx'
@@ -49,6 +50,23 @@ import MicrositeEditor from './routes/MicrositeEditor.jsx'
 import MicrositePreviewPage from './routes/MicrositePreviewPage.jsx'
 
 const RECOVERY_KEY = 'fv-password-recovery'
+
+// The "Forgot PIN?" email link: sign in first if needed, then come back to
+// the reset page (the note is kept for 10 minutes, in this tab only).
+function rememberResetLink() {
+  try { sessionStorage.setItem(AFTER_LOGIN_KEY, `${Date.now()}|${window.location.pathname}${window.location.hash}`) } catch { /* storage blocked */ }
+}
+function SignInThenReset() {
+  rememberResetLink()
+  return <Navigate to="/login" replace />
+}
+function afterLoginPath() {
+  try {
+    const [at, path] = (sessionStorage.getItem(AFTER_LOGIN_KEY) || '').split(/\|(.*)/s)
+    if (path && path.startsWith('/pose-pin-reset') && Date.now() - Number(at) < 600000) return path
+  } catch { /* storage blocked */ }
+  return '/'
+}
 
 function ProtectedRoute({ session, children }) {
   // A photographer's custom domain should never expose any part of the
@@ -112,7 +130,7 @@ export default function App() {
           // as much an internal-app-only path and needs the same guard.
           ? <CustomDomainRoot />
           : session && !isPasswordRecovery
-            ? <Navigate to="/" replace />
+            ? <Navigate to={afterLoginPath()} replace />
             : <Login isPasswordRecovery={isPasswordRecovery} onPasswordUpdated={() => {
                 sessionStorage.removeItem(RECOVERY_KEY)
                 setIsPasswordRecovery(false)
@@ -150,6 +168,13 @@ export default function App() {
         <ProtectedRoute session={session}>
           <PageWrapper session={session}><PoseLibrary /></PageWrapper>
         </ProtectedRoute>
+      } />
+      <Route path="/pose-pin-reset" element={
+        !isAppHost()
+          ? <CustomDomainRoot />
+          : session
+            ? <PageWrapper session={session}><PosePinReset /></PageWrapper>
+            : <SignInThenReset />
       } />
       <Route path="/bookmarked" element={
         <ProtectedRoute session={session}>

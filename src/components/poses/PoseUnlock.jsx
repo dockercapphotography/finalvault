@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
-import { Lock, LockOpen } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Lock, LockOpen, Mail } from 'lucide-react'
 import Modal from '../ui/Modal.jsx'
 import Button from '../ui/Button.jsx'
 import { usePoseUnlock } from '../../hooks/usePoseUnlock.js'
-import { unlockWithPin, savePin, extendUnlock, lockNow } from '../../utils/poseUnlock.js'
+import { unlockWithPin, savePin, extendUnlock, lockNow, requestPinReset, getAccountEmail } from '../../utils/poseUnlock.js'
 
 // v1.7.1 item 6: the pose PIN screens. One 6-digit PIN for the whole account;
 // after the right PIN, locked folders are open for 10 idle minutes.
@@ -59,8 +59,50 @@ export function PinBoxes({ value, onChange, onComplete, invalid = false, disable
   )
 }
 
+// "Forgot PIN?": sends the reset link as soon as it is opened.
+function ForgotPin({ onBack }) {
+  const [state, setState] = useState({ phase: 'sending' })
+  const started = useRef(false)
+  const send = useCallback(async () => {
+    setState({ phase: 'sending' })
+    try {
+      const r = await requestPinReset()
+      setState({ phase: 'sent', email: r.email })
+    } catch (err) {
+      setState({ phase: 'error', message: err.message || "The email couldn't be sent." })
+    }
+  }, [])
+  useEffect(() => {
+    if (started.current) return
+    started.current = true
+    send()
+  }, [send])
+  return (
+    <div className="space-y-3 text-center" data-testid="pose-forgot-pin">
+      <div className="mx-auto w-10 h-10 rounded-full flex items-center justify-center" style={{ background: 'var(--surface-raised)', color: 'var(--text-muted)' }}>
+        <Mail size={18} />
+      </div>
+      {state.phase === 'sending' && <p className="text-sm" style={{ color: 'var(--text-secondary)', margin: 0 }}>Sending your reset link…</p>}
+      {state.phase === 'sent' && (
+        <div data-testid="pose-forgot-sent">
+          <p className="text-sm font-semibold" style={{ color: 'var(--text)', margin: 0 }}>Check your email</p>
+          <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)', margin: 0 }}>
+            We sent a reset link to {state.email}. It works for 1 hour. Open it, sign in if asked, and choose a new PIN.
+          </p>
+        </div>
+      )}
+      {state.phase === 'error' && <p role="alert" className="text-sm" style={{ color: 'var(--danger)', margin: 0 }} data-testid="pose-forgot-error">{state.message}</p>}
+      <div className="flex justify-center gap-2">
+        <Button variant="secondary" onClick={onBack}>Back</Button>
+        {state.phase !== 'sending' && <Button variant="secondary" onClick={send}>{state.phase === 'sent' ? 'Send again' : 'Try again'}</Button>}
+      </div>
+    </div>
+  )
+}
+
 // Ask for the PIN. Used on the locked folder page and inside PinDialog.
 export function PinEntry({ onUnlocked, submitLabel = 'Unlock', autoFocus = true }) {
+  const [forgot, setForgot] = useState(false)
   const [pin, setPin] = useState('')
   const [message, setMessage] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -86,11 +128,18 @@ export function PinEntry({ onUnlocked, submitLabel = 'Unlock', autoFocus = true 
     }
   }
 
+  if (forgot) return <ForgotPin onBack={() => setForgot(false)} />
   return (
     <form onSubmit={e => { e.preventDefault(); submit() }} className="space-y-3" data-testid="pose-pin-entry">
       <PinBoxes value={pin} onChange={setPin} onComplete={submit} invalid={!!message} disabled={busy || waiting} autoFocus={autoFocus} />
       {message && <p role="alert" className="text-sm" style={{ color: 'var(--danger)', margin: 0 }} data-testid="pose-pin-message">{message}</p>}
       <Button type="submit" disabled={busy || waiting || pin.length !== 6} className="w-full">{busy ? 'Checking…' : submitLabel}</Button>
+      <div className="text-center">
+        <button type="button" onClick={() => setForgot(true)} data-testid="pose-forgot-link"
+          className="text-sm font-semibold" style={{ background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', padding: 0 }}>
+          Forgot PIN?
+        </button>
+      </div>
     </form>
   )
 }
@@ -102,6 +151,13 @@ export default function PinDialog({ mode, title, description, submitLabel = 'Unl
   const [again, setAgain] = useState('')
   const [message, setMessage] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [email, setEmail] = useState('')
+  useEffect(() => {
+    if (mode !== 'set') return undefined
+    let cancelled = false
+    getAccountEmail().then(e => { if (!cancelled) setEmail(e) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [mode])
 
   async function save() {
     if (pin.length !== 6) { setMessage('Choose 6 digits.'); return }
@@ -136,6 +192,7 @@ export default function PinDialog({ mode, title, description, submitLabel = 'Unl
         {description && <p className="text-sm" style={{ color: 'var(--text-secondary)', margin: 0 }}>{description}</p>}
         <p className="text-sm" style={{ color: 'var(--text-secondary)', margin: 0 }}>
           This PIN is separate from your password, so if your password ever leaks, locked poses stay hidden.
+          {email && ` If you forget it, we’ll email a reset link to ${email}.`}
         </p>
         <div>
           <p className="text-xs font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>New PIN</p>

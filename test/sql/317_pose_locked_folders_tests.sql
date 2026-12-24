@@ -192,11 +192,15 @@ select t_eq('at most three a hour', create_pose_pin_reset('aaaaaaaa-0000-0000-00
 grant select on t_reset to authenticated;
 set role authenticated;
 set request.jwt.claim.sub = 'bbbbbbbb-0000-0000-0000-000000000001';
+select t_eq('another account sees the link as bad', check_pose_pin_reset((select tok from t_reset)), false);
 select t_eq('another account cannot use the link', complete_pose_pin_reset((select tok from t_reset), '222222') ->> 'error', 'bad_link');
 set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
+select t_eq('the owner sees the link as good', check_pose_pin_reset((select tok from t_reset)), true);
+select t_eq('a made-up link is bad', check_pose_pin_reset('nope'), false);
 select t_eq('a wrong link is refused', complete_pose_pin_reset('nope', '222222') ->> 'error', 'bad_link');
 select t_eq('a bad new PIN is refused', complete_pose_pin_reset((select tok from t_reset), '12') ->> 'error', 'bad_format');
 select t_eq('the link sets a new PIN', (complete_pose_pin_reset((select tok from t_reset), '222222') ->> 'ok')::boolean, true);
+select t_eq('a used link is bad', check_pose_pin_reset((select tok from t_reset)), false);
 select t_eq('the link works once', complete_pose_pin_reset((select tok from t_reset), '333333') ->> 'error', 'bad_link');
 select t_eq('new PIN unlocks after a reset', (unlock_poses('222222') ->> 'ok')::boolean, true);
 reset role;
