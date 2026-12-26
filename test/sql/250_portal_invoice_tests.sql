@@ -107,4 +107,21 @@ select t_eq('other client sees only theirs', (select string_agg(x->>'invoice_num
 select t_eq('bad token -> null', get_client_portal_data('nope', null) is null, true);
 reset role;
 
+\echo '── 155: shot list codes in the portal'
+update clients set portal_password_hash = null where id = 'c1000000-0000-0000-0000-000000000001';
+insert into pose_library_images (id, photographer_id, r2_key) values
+  ('a1550000-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'photographers/aaaaaaaa-0000-0000-0000-000000000001/poses/library/p1.webp');
+insert into session_shot_lists (id, session_id, share_token, is_active, require_access_code, access_code) values
+  ('5a550000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', 'tok-sl-155', true, true, 'ABC123');
+insert into shot_list_items (shot_list_id, source, library_image_id, status) values
+  ('5a550000-0000-0000-0000-000000000001', 'library', 'a1550000-0000-0000-0000-000000000001', 'approved');
+select t_eq('open list: the portal shows the code', get_client_portal_data('tok-ava', null)::json->'shot_lists'->0->>'access_code', 'ABC123');
+select t_eq('open list: nothing withheld', (get_client_portal_data('tok-ava', null)::json->'shot_lists'->0->>'code_withheld')::boolean, false);
+select set_config('fv.lock_sync', '1', false);
+update pose_library_images set is_locked = true where id = 'a1550000-0000-0000-0000-000000000001';
+select set_config('fv.lock_sync', '0', false);
+select t_eq('locked pose: the code is hidden', get_client_portal_data('tok-ava', null)::json->'shot_lists'->0->>'access_code' is null, true);
+select t_eq('locked pose: flagged as withheld', (get_client_portal_data('tok-ava', null)::json->'shot_lists'->0->>'code_withheld')::boolean, true);
+select t_eq('locked pose: the list is still there', json_array_length(get_client_portal_data('tok-ava', null)::json->'shot_lists'), 1);
+
 \echo 'ALL 250 TESTS PASSED'

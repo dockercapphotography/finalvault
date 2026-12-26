@@ -73,6 +73,11 @@ function ShotListCard({ list, client }) {
             {copied ? <Check size={13} style={{ color: '#16a34a' }} /> : <Copy size={13} style={{ color: 'var(--text-muted)' }} />}
           </button>
         )}
+        {list.code_withheld && (
+          <span data-testid="portal-shot-list-code-withheld" className="inline-flex items-center gap-1.5 text-sm" style={{ color: 'var(--text-muted)' }}>
+            <Lock size={13} />Your photographer will send you the access code
+          </span>
+        )}
       </div>
     </div>
   )
