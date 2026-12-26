@@ -10,7 +10,7 @@ Own your delivery experience. No monthly SaaS fees. No compromises.
 
 [Live App](https://final-vault.app) · [Report a Bug](https://github.com/dockercapphotography/finalvault/issues) · [Request a Feature](https://github.com/dockercapphotography/finalvault/issues)
 
-![Tests](https://img.shields.io/badge/tests-536%20passing-22c55e?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-728%20passing-22c55e?style=flat-square)
 ![Cloudflare Pages](https://img.shields.io/badge/deployed-Cloudflare%20Pages-F38020?style=flat-square&logo=cloudflare&logoColor=white)
 ![Supabase](https://img.shields.io/badge/database-Supabase-3ECF8E?style=flat-square&logo=supabase&logoColor=white)
 
@@ -57,8 +57,9 @@ Clients get a beautiful, branded gallery experience with no account required. Th
 - **Invoicing** — itemized invoices from your own catalog with tax, discount and notes; payment schedules (retainer + balance or any split) and a payment log; reusable invoice templates; email invoices and reminders with a PDF attached and a Pay button to your Venmo/PayPal/Cash App/Ko-fi (or Zelle details); PDF download with a light-background logo option; bookings create a draft invoice automatically; contract variables for invoice totals and due dates
 - **Financials** — collected this year, outstanding, overdue and drafts at a glance, every invoice in one filterable list, and a CSV export of payments for any date range
 - **Customizable phone menu** — pick the 4 pages on the bottom bar; everything else is under More
-- **Pose Library** — keep your pose reference photos in one place with folders, grouped tags, names and descriptions; optional AI suggestions for tags, names and descriptions (premium) that are only applied when you accept them; rotate images; long-press selection on phones
-- **Shot Lists** — plan each session's poses in sections with notes, from the library or the New Session wizard; share a link where clients favorite poses, chat about them, and suggest their own photos for your approval; optional access code and per-list settings; email the list with your own templates, reply emails to clients, bell and push notifications, and a shoot-day PDF with tick boxes
+- **Pose Library** — keep your pose reference photos in one place with folders, grouped tags, names and descriptions; optional AI suggestions for tags, names and descriptions (premium) that are only applied when you accept them; rotate images; long-press selection on phones; a home page of folder cards; lock a folder behind a Pose PIN (set, change or remove it in Account) so its poses stay out of the library, shot lists and the image server until you unlock, with a Forgot PIN email link; Tidy up finds tags that mean the same thing and merges them, and a new tag that looks like one you already have asks first
+- **Shot Lists** — plan each session's poses in sections with notes, from the library or the New Session wizard; share a link where clients favorite poses, chat about them, and suggest their own photos for your approval; optional access code and per-list settings; email the list with your own templates, reply emails to clients, bell and push notifications, and a shoot-day PDF with tick boxes; poses from a locked folder can go on a list too, which turns its access code on for good and keeps the code and link behind your Pose PIN on the session card
+- **Sessions: Current and Past** — Current keeps live work, including anything overdue; Past holds archived and old delivered sessions, grouped by year with older years folded; search looks at both; send a session to Past from its menu; sessions past their date and not delivered show how many days ago, with a chip to filter to them
 - **Client reviews** — request a review from any private session by email or a shareable link; clients write it on a branded page and can pick a photo from their session's galleries; approve, edit, or reject from the session or the Website editor, and approved reviews join your website's Testimonials; reusable Review Request Templates with variables and a default (three included); bell, push, and email alerts, with the email switchable off
 
 ### For Clients
@@ -94,7 +95,7 @@ Clients get a beautiful, branded gallery experience with no account required. Th
 | Custom domains | Cloudflare for SaaS + Workers (fallback-origin bridge) |
 | Email | Resend |
 | Scheduling | pg_cron (daily digest + expiry reminders) |
-| Testing | Playwright (573 end-to-end tests) |
+| Testing | Playwright (728 end-to-end tests) |
 | Icons | Lucide React |
 
 ---
@@ -203,7 +204,7 @@ npx playwright install
 npx playwright test
 ```
 
-About 700 end-to-end tests covering auth, client gallery access, photographer workflows, gallery guide, category tags, dashboard sort/filter, uploads, the microsite editor and public preview, invoicing, the Pose Library, shot lists, and admin.
+About 730 end-to-end tests covering auth, client gallery access, photographer workflows, gallery guide, category tags, dashboard sort/filter, uploads, the microsite editor and public preview, invoicing, the Pose Library, shot lists, and admin.
 
 ---
 
