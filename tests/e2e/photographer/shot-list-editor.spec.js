@@ -603,8 +603,11 @@ test.describe('New UI', () => {
       // The code field and New code sit side by side.
       const input = sheet.getByPlaceholder('The code clients type')
       await expect(input).toHaveValue('PWROSE42')
-      const [a, b] = [await input.boundingBox(), await sheet.getByRole('button', { name: 'New code' }).boundingBox()]
-      expect(Math.abs((a.y + a.height / 2) - (b.y + b.height / 2))).toBeLessThan(4)
+      // The sheet slides up; measure once it has stopped moving.
+      await expect(async () => {
+        const [a, b] = [await input.boundingBox(), await sheet.getByRole('button', { name: 'New code' }).boundingBox()]
+        expect(Math.abs((a.y + a.height / 2) - (b.y + b.height / 2))).toBeLessThan(4)
+      }).toPass({ timeout: 5000 })
       await sheet.getByRole('button', { name: 'Cancel' }).click()
       await expect(sheet).toHaveCount(0)
     })
