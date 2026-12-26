@@ -15,6 +15,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2.118.0'
 import { escapeHtml, safeUrl } from '../_shared/escapeHtml.ts'
+import { resendFetch } from '../_shared/mailGuard.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -69,7 +70,7 @@ Deno.serve(async (req) => {
     const name = ph?.business_name || ph?.display_name || ''
     const url = `${APP_URL}/pose-pin-reset#t=${reset.token}`
 
-    const res = await fetch('https://api.resend.com/emails', {
+    const res = await resendFetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${Deno.env.get('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({

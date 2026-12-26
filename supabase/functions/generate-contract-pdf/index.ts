@@ -2,6 +2,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.118.0'
 import { escapeHtml, safeUrl, safeFromName } from '../_shared/escapeHtml.ts'
 import { PDFDocument, StandardFonts, rgb } from 'https://esm.sh/pdf-lib@1.17.1'
 import { parseContractMarkdown, type Run } from '../_shared/contractMarkdown.ts'
+import { resendFetch } from '../_shared/mailGuard.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -312,7 +313,7 @@ Deno.serve(async (req) => {
     const emailPromises = []
 
     if (clientEmail) {
-      emailPromises.push(fetch('https://api.resend.com/emails', {
+      emailPromises.push(resendFetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -326,7 +327,7 @@ Deno.serve(async (req) => {
     }
 
     if (photographerEmail) {
-      emailPromises.push(fetch('https://api.resend.com/emails', {
+      emailPromises.push(resendFetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({

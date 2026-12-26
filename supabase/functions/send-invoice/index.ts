@@ -22,6 +22,7 @@ import { safeFromName } from '../_shared/escapeHtml.ts'
 import { getPublicBaseUrl } from '../_shared/getPublicBaseUrl.ts'
 import { loadInvoiceForPhotographer, fetchLogo, renderInvoicePdf } from '../_shared/invoicePdf.ts'
 import { buildInvoiceEmailHtml, toBase64 } from '../_shared/invoiceEmail.ts'
+import { resendFetch } from '../_shared/mailGuard.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -100,7 +101,7 @@ Deno.serve(async (req) => {
     const html = buildInvoiceEmailHtml({ doc, message: finalMessage, logoUrl, portalUrl, pdfAttached: Boolean(attachments), kind })
 
     const replyTo = (doc.business.email && EMAIL.test(doc.business.email)) ? doc.business.email : user.email
-    const res = await fetch('https://api.resend.com/emails', {
+    const res = await resendFetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${Deno.env.get('RESEND_API_KEY')}`,

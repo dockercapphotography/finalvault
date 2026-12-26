@@ -1,6 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.118.0'
 import { escapeHtml, safeUrl, safeFromName } from '../_shared/escapeHtml.ts'
 import { getPublicBaseUrl } from '../_shared/getPublicBaseUrl.ts'
+import { resendFetch } from '../_shared/mailGuard.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -140,7 +141,7 @@ Deno.serve(async (req) => {
           ? `Last chance — your gallery expires tomorrow`
           : `Your gallery expires in ${daysLabel} days — ${gallery.title}`
 
-        const res = await fetch('https://api.resend.com/emails', {
+        const res = await resendFetch('https://api.resend.com/emails', {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${RESEND_API_KEY}`,
