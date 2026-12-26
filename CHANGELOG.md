@@ -4,6 +4,45 @@ All notable changes to FinalVault are documented here.
 
 ---
 
+## v1.7.1 — December 26, 2026
+
+### New Features
+
+**Pose Library**
+- Opens on folder cards with cover photos (plus All poses and Not in a folder); a folder page shows its poses with its own tag chips
+- Locked folders: one account-wide 6-digit PIN. Poses in a locked folder are hidden (not blurred) from All poses, search, tag counts and pickers, unless they are also in an unlocked folder. Unlock lasts 10 minutes of inactivity (8 hours at most); 3 wrong tries mean a 5-minute wait. The image server enforces it for previews, originals and AI suggestions, not only the app
+- Forgot PIN: a reset link goes to the address recorded when the PIN was set. Account has a Pose PIN row to set, change or remove the PIN (removing it unlocks every folder)
+- Folders are chosen like tags, in one field with an inline Create folder, in the pose panel, the upload dialog and bulk Add to folder
+- Tidy up on the Tags tab: possible duplicates (keep one, merge, or mark Not duplicates, which is remembered), tags sitting in Other, and tags never used; an optional Find more with AI sends tag names only
+- Typing or accepting a new tag offers a similar tag you already have first
+- AI new tags name one of your own groups and land there when accepted (shown as in <group>), otherwise Other
+
+**Shot Lists**
+- A list that holds a locked pose always has an access code and the code cannot be turned off. Adding a locked pose, copying or opening the link, showing the code, Settings and emailing the list ask for the PIN; locked poses show as Locked tiles. The Client Portal hides that code and says the photographer will send it
+
+**Sessions**
+- Current and Past switch with counts. Past is archived sessions plus delivered ones with a session date over 30 days ago, grouped by year (newest open); search and the Status filter look at both. Sessions past their date and not delivered get a days-ago tag and a chip to filter to them. Move a session to Past by dragging it onto the Past tab or from its dots menu
+
+### Fixes
+
+- Replacing a photo also replaces its web-size download (before, downloads kept the old photo)
+- Deleting a gallery from its card, or deleting a gallery folder, now removes the photo files too, including web-size copies
+
+### Security & reliability
+
+- Test accounts can no longer send real email: addresses ending @example.com/.org/.net, .test, .invalid, .localhost or .example are dropped by every email function and by the database functions that email through Resend
+- Edge Functions called with a shared secret header keep Verify JWT off in `supabase/config.toml`, so a normal deploy no longer turns it back on
+
+### Notes
+
+- Database migrations 147-156. Run them in order before the app and functions go live; 151-155 are the locked-folder work and 156 is the email guard
+- New Edge Function `send-pose-pin-reset`; `send-shot-list-email` refuses locked poses without the unlock; all email functions use the shared `_shared/mailGuard.ts`. Deploy the secret-header functions listed in `supabase/config.toml` with that file in place
+- `r2-worker`: locked pose enforcement (`X-Pose-Unlock`) on previews, originals and suggest-tags, `/poses/tidy-tags`, new-tag groups, and deleting the web-size copies of deleted photos
+- New Playwright coverage: `session-past`, `pose-tag-tidy`, `pose-locked-folders`, `shot-list-locked-poses`, `pose-ai-new-tag-groups`; the pose and gallery-folder specs follow the new screens
+- Database behaviour tests 314-319 in `test/sql/`
+
+---
+
 ## v1.7.0 — December 20, 2026
 
 ### New Features

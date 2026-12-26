@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom'
 import Header from './Header.jsx'
 import Sidebar from './Sidebar.jsx'
 
-const VERSION = '1.7.0'
+const VERSION = '1.7.1'
 // __BUILD_DATE__ is injected by Vite's `define` at build time (see
 // vite.config.js) -- NOT computed here. Computing it here with `new
 // Date()` would run in the browser at page-load time, so it would show
@@ -115,6 +115,27 @@ export default function PageWrapper({ session, children }) {
               </div>
               {/* Scrollable content */}
               <div className="overflow-y-auto px-6 py-4 space-y-5 text-sm" style={{ color: 'var(--text)' }}>
+                <Section title="v1.7.1 — December 26, 2026">
+                  <Group label="Pose Library">
+                    <Item>The Pose Library opens on folder cards with cover photos; open a folder to see its poses and tags</Item>
+                    <Item>Lock a folder with a 6-digit PIN: its poses are hidden everywhere until you enter the PIN, and they lock again after 10 minutes. Forgot your PIN? We email a reset link. Change or remove it in Account</Item>
+                    <Item>Pick folders the way you pick tags, with a Create folder option right in the field</Item>
+                    <Item>Tidy up your tags: find near-duplicates, merge them, move strays out of Other and delete tags you never used</Item>
+                    <Item>Typing a tag that looks like one you already have asks if you meant that one</Item>
+                    <Item>New tags the AI suggests now go into one of your own groups, shown on the suggestion</Item>
+                  </Group>
+                  <Group label="Shot Lists">
+                    <Item>A shot list with locked poses always needs an access code; the link and code stay behind your PIN, and clients still see the poses</Item>
+                  </Group>
+                  <Group label="Sessions">
+                    <Item>Sessions has Current and Past views: archived and long-delivered sessions move to Past, grouped by year, and search looks in both</Item>
+                    <Item>Sessions long past their date and not delivered get a days-ago tag and a chip to find them</Item>
+                  </Group>
+                  <Group label="Fixes">
+                    <Item>Replacing a photo also replaces its web-size download</Item>
+                    <Item>Deleting a gallery or a folder now removes its photo files too</Item>
+                  </Group>
+                </Section>
                 <Section title="v1.7.0 — December 20, 2026">
                   <Group label="Pose Library">
                     <Item>A new Pose Library for your reference photos, with folders, tags, names and descriptions</Item>
