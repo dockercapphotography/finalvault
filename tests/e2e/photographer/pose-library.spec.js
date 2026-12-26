@@ -85,9 +85,13 @@ test('adding a tag in the detail panel saves it', async ({ page }) => {
   const detail = page.getByTestId('pose-detail')
   await expect(detail).toBeVisible()
   // The tag box's "Add a tag…" hint only shows while a pose has no tags.
-  const tagBox = detail.getByRole('textbox')
+  // The folder field sits in the same panel, so pick the tag box by what it is not.
+  const tagBox = detail.locator('input:not([data-testid="folder-combobox-input"])').first()
   await tagBox.fill('pw-standing')
   await tagBox.press('Enter')
+  // A new tag that looks like one on the list (pw-stand) asks first. Keep it as new.
+  const keepNew = page.getByTestId('tag-similar-keep')
+  await keepNew.waitFor({ state: 'visible', timeout: 2000 }).then(() => keepNew.click()).catch(() => {})
   await expect.poll(async () => {
     const { data } = await sb().from('pose_library_images').select('tags').eq('id', pose.id).single()
     return data.tags
@@ -145,7 +149,7 @@ test('the home page shows folder cards, and a folder page filters by its own tag
   await expect(page.getByTestId('pose-cover-option')).toHaveCount(2)
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('pose-cover-modal')).toHaveCount(0)
-  await page.getByRole('navigation').getByText('Pose Library').click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Pose Library' }).click()
   await expect(page.getByTestId('pose-folders-home')).toBeVisible()
   expect(c.id).toBeTruthy()
 })
@@ -160,7 +164,7 @@ test('selecting poses and adding them to a folder saves both', async ({ page }) 
     await card.getByTestId('pose-select').click()
   }
   await page.getByTestId('bulk-add-folder').click()
-  await page.getByRole('button', { name: 'PW Wedding', exact: true }).click()
+  await page.getByTestId('folder-picker').getByRole('option', { name: 'PW Wedding', exact: true }).click()
   await expect.poll(async () => {
     const { data } = await sb().from('pose_folder_items').select('image_id').eq('folder_id', folder.id)
     return data.map(r => r.image_id).sort()
