@@ -83,9 +83,12 @@ async function openFolderMenu(page, folderName) {
   // shared by other circular elements in the card (e.g. a cover thumbnail)
   // and could grab the wrong one.
   const menuBtn = card.getByRole('button', { name: 'Folder menu', exact: true })
-  await menuBtn.click()
-  // Wait for dropdown — Rename always appears first in the folder ⋮ menu
-  await expect(page.getByRole('button', { name: 'Rename' }).first()).toBeVisible({ timeout: 3000 })
+  // The page can shift while other cards load and close the menu, so open it
+  // again if Rename is not there.
+  await expect(async () => {
+    if (!(await page.getByRole('button', { name: 'Rename' }).first().isVisible())) await menuBtn.click()
+    await expect(page.getByRole('button', { name: 'Rename' }).first()).toBeVisible({ timeout: 1500 })
+  }).toPass({ timeout: 12000 })
 }
 
 // Find a gallery card by title and open its ⋮ menu via coordinate click.
