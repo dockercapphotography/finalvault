@@ -1,0 +1,29 @@
+# Edge Functions that are called with a shared secret header (by the database,
+# a cron job or the worker) and carry no user login. Without these lines a plain
+# "supabase functions deploy <name>" turns login checking back on and the calls
+# are refused at the gateway. Each function still checks its own secret.
+project_id = "finalvault"
+
+[functions.send-shot-list-replies]
+verify_jwt = false
+
+[functions.send-zip-ready-email]
+verify_jwt = false
+
+[functions.send-zip-failed-email]
+verify_jwt = false
+
+[functions.send-activity-push]
+verify_jwt = false
+
+[functions.send-claim-push]
+verify_jwt = false
+
+[functions.send-inquiry-push]
+verify_jwt = false
+
+[functions.send-questionnaire-push]
+verify_jwt = false
+
+[functions.send-testimonial-push]
+verify_jwt = false
