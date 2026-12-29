@@ -20,6 +20,7 @@ import SubmitForm from './routes/SubmitForm.jsx'
 import ReviewForm from './routes/ReviewForm.jsx'
 import ShotListPage from './routes/ShotListPage.jsx'
 import ShotListStopEmails from './routes/ShotListStopEmails.jsx'
+import MessagesStopEmails from './routes/MessagesStopEmails.jsx'
 import ClientPortalShotLists from './routes/ClientPortalShotLists.jsx'
 import ClientPortalMessages from './routes/ClientPortalMessages.jsx'
 import SessionDetail from './routes/SessionDetail.jsx'
@@ -214,6 +215,7 @@ export default function App() {
       <Route path="/review/:token" element={<ReviewForm />} />
       <Route path="/poses/:token" element={<ShotListPage />} />
       <Route path="/poses/:token/stop-emails" element={<ShotListStopEmails />} />
+      <Route path="/stop-message-emails" element={<MessagesStopEmails />} />
       <Route path="/client/:token" element={<ClientPortalRedirect />} />
       <Route path="/book/:token" element={<SignupBooking />} />
       <Route path="/book/all/:token" element={<AllSessionsBooking />} />

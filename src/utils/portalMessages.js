@@ -10,6 +10,13 @@ import { getStoredPortalPassword } from './clientApi.js'
 
 export const PORTAL_MESSAGES_CHANGED = 'fv-portal-messages-changed'
 
+// The "Stop these emails" link in a reply email (sql/162). Returns { ok, session_name }.
+export async function stopMessageReplyEmails(unsubscribeToken) {
+  const { data, error } = await supabase.rpc('stop_message_reply_emails', { p_unsubscribe: unsubscribeToken })
+  if (error) throw error
+  return data || { ok: false }
+}
+
 const FRIENDLY = {
   invalid_link: 'This link is not valid any more. Ask your photographer for a new one.',
   password_required: 'Please reload the page and enter your portal password.',

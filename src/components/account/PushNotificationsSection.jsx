@@ -17,6 +17,7 @@ const EVENT_TYPES = [
   { key: 'questionnaire_response', label: 'Questionnaire response', desc: 'Get notified when a client submits a questionnaire' },
   { key: 'testimonial', label: 'New review', desc: 'Get notified when a client sends a review' },
   { key: 'shot_list', label: 'Shot list activity', desc: 'Get notified when clients favorite poses, comment or add photos on a shot list (batched)' },
+  { key: 'messages', label: 'Messages', desc: 'Get notified when a client messages you (one notification per burst of messages)' },
   { key: 'favorite', label: 'Client favorites', desc: 'Get notified when a client favorites images (batched)' },
   { key: 'comment', label: 'Client comments', desc: 'Get notified when a client leaves a comment' },
   { key: 'download', label: 'Client downloads', desc: 'Get notified when a client downloads images (batched)' },

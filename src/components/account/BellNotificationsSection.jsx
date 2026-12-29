@@ -10,6 +10,7 @@ const EVENT_TYPES = [
   { key: 'questionnaire_response', label: 'Questionnaire response', desc: 'Show in the bell when a client submits a questionnaire' },
   { key: 'testimonial', label: 'New review', desc: 'Show in the bell when a client sends a review' },
   { key: 'shot_list', label: 'Shot list activity', desc: 'Show in the bell when clients favorite poses, comment or add photos on a shot list (one entry per person, updated as they go)' },
+  { key: 'messages', label: 'Messages', desc: 'Show in the bell when a client messages you (one entry per conversation, updated as they write)' },
   { key: 'view', label: 'Gallery views', desc: 'Show in the bell when a client views a gallery' },
   { key: 'favorite', label: 'Client favorites', desc: 'Show in the bell when a client favorites an image' },
   { key: 'comment', label: 'Client comments', desc: 'Show in the bell when a client leaves a comment' },

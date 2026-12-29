@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import BottomSheet from './BottomSheet.jsx'
 import { useScrollLock } from '../../hooks/useScrollLock.js'
 import { useState, useEffect, useRef } from 'react'
-import { Bell, Eye, Download, Package, Heart, HeartOff, MessageCircle, FileText, CalendarCheck, MessageSquareQuote, ListChecks } from 'lucide-react'
+import { Bell, Eye, Download, Package, Heart, HeartOff, MessageCircle, FileText, CalendarCheck, MessageSquareQuote, ListChecks, MessageSquare } from 'lucide-react'
 import { supabase } from '../../supabaseClient.js'
 import { formatDate } from '../../utils/formatters.js'
 import { getBellNotificationPreferences } from '../../utils/push.js'
@@ -17,6 +17,7 @@ const ACTION_CONFIG = {
   slot_claimed:    { Icon: CalendarCheck,  color: '#6366f1', bg: '#6366f115' },
   testimonial_submitted: { Icon: MessageSquareQuote, color: '#d97706', bg: '#d9770615' },
   shot_list_activity: { Icon: ListChecks, color: '#6366f1', bg: '#6366f115' },
+  message:         { Icon: MessageSquare, color: '#6366f1', bg: '#6366f115' },
 }
 
 // notifications.type -> bell_notification_preferences column.
@@ -27,6 +28,7 @@ const TYPE_TO_BELL_PREF = {
   inquiry_submitted: 'inquiry',
   testimonial_submitted: 'testimonial',
   shot_list_activity: 'shot_list',
+  message: 'messages',
 }
 
 // gallery_activity_log.action -> bell_notification_preferences column.
@@ -256,7 +258,7 @@ export default function NotificationBell({ mobile = false }) {
     const [{ data: galleries }, { data: notifRows }] = await Promise.all([
       supabase.from('galleries').select('id, title').eq('photographer_id', uid),
       supabase.from('notifications')
-        .select('id, type, title, body, url, created_at')
+        .select('id, type, title, body, url, read_at, created_at')
         .eq('photographer_id', uid)
         .gte('created_at', since)
         .order('created_at', { ascending: false })
@@ -270,6 +272,7 @@ export default function NotificationBell({ mobile = false }) {
       notifTitle: n.title,
       notifBody: n.body,
       url: n.url,
+      readAt: n.read_at,
     }))
 
     let enrichedGalleryItems = []
@@ -316,9 +319,11 @@ export default function NotificationBell({ mobile = false }) {
 
     setItems(combined)
 
+    // A message entry you have already read (or answered) doesn't count.
+    const countsAsNew = i => !(i.action === 'message' && i.readAt)
     const activityUnread = knownLastRead
-      ? combined.filter(i => new Date(i.occurred_at) > new Date(knownLastRead)).length
-      : combined.length
+      ? combined.filter(i => countsAsNew(i) && new Date(i.occurred_at) > new Date(knownLastRead)).length
+      : combined.filter(countsAsNew).length
     setUnreadCount(activityUnread)
 
     setLoading(false)
