@@ -38,6 +38,18 @@ export function formatClock(t) {
   return `${((h + 11) % 12) + 1}:${mm || '00'} ${ap}`
 }
 
+// A session the photographer has not booked yet (still an inquiry). The
+// portal shows it, marked Pending.
+export function isPendingSession(session) {
+  return session?.status === 'inquiry'
+}
+
+// A link that opens the place in the phone's or browser's map.
+export function mapsUrl(location) {
+  const q = (location || '').trim()
+  return q ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` : null
+}
+
 export function isGalleryOpen(g) {
   return !!g && g.is_active && !(g.expires_at && new Date(g.expires_at) < new Date())
 }

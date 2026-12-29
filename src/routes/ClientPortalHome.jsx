@@ -4,7 +4,7 @@ import { Check, MessageSquare } from 'lucide-react'
 import { usePortalData } from '../hooks/usePortalData.js'
 import { PortalScreens, InvoicePortalLayout } from '../components/invoices/PortalInvoiceParts.jsx'
 import { listPortalConversations, PORTAL_MESSAGES_CHANGED } from '../utils/portalMessages.js'
-import { buildHome, clientFirstName, dayOf, formatClock } from '../utils/portalHome.js'
+import { buildHome, clientFirstName, dayOf, formatClock, isPendingSession, mapsUrl } from '../utils/portalHome.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -25,6 +25,7 @@ function Chip({ tone = 'accent', children }) {
     accent: ['var(--accent-soft)', 'var(--link)'],
     warn: ['var(--warning-subtle)', 'var(--warning)'],
     ok: ['var(--success-subtle)', 'var(--success)'],
+    neutral: ['var(--surface-raised)', 'var(--text-secondary)'],
     bad: ['var(--danger-subtle)', 'var(--danger)'],
   }
   const [bg, fg] = tones[tone]
@@ -49,13 +50,30 @@ function DateTile({ dateStr, size = 56 }) {
   )
 }
 
-function sessionMeta(s) {
+// "Sun, Jan 17 - 10:00 AM - Riverside Park" with the place as a map link.
+function SessionMeta({ s, style }) {
   const d = dayOf(s.session_date)
   const parts = []
-  if (d) parts.push(d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))
-  if (s.start_time) parts.push(formatClock(s.start_time))
-  if (s.location) parts.push(s.location)
-  return parts.join(' \u00b7 ')
+  if (d) parts.push(<span key="d">{d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</span>)
+  if (s.start_time) parts.push(<span key="t">{formatClock(s.start_time)}</span>)
+  if (s.location) parts.push(<Place key="l" location={s.location} />)
+  if (!parts.length) return null
+  return (
+    <p style={style}>
+      {parts.map((p, i) => <span key={i}>{i > 0 && ' \u00b7 '}{p}</span>)}
+    </p>
+  )
+}
+
+function Place({ location }) {
+  const href = mapsUrl(location)
+  if (!href) return <span>{location}</span>
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" data-testid="session-place-link"
+      style={{ color: 'var(--link)', textDecoration: 'underline', textUnderlineOffset: 2 }}>
+      {location}
+    </a>
+  )
 }
 
 function coverUrl(g) {
@@ -117,7 +135,6 @@ function TodoRow({ todo, first }) {
 function AttentionCard({ group, token }) {
   const { session, todos, unread } = group
   const name = session ? session.name : 'Other items'
-  const meta = session ? sessionMeta(session) : 'Not tied to a session'
   const rows = [...todos]
   if (unread) {
     rows.push({
@@ -134,9 +151,12 @@ function AttentionCard({ group, token }) {
           <div className="flex flex-wrap gap-1.5 mb-1.5">
             {todos.length > 0 && <Chip tone={todos.some(t => t.overdue) ? 'bad' : 'warn'}>{todos.length === 1 ? '1 thing to do' : `${todos.length} things to do`}</Chip>}
             {unread && <Chip tone="accent">New message</Chip>}
+            {session && isPendingSession(session) && <Chip tone="neutral">Pending</Chip>}
           </div>
           <p style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--text)' }}>{name}</p>
-          {meta && <p style={{ margin: '3px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>{meta}</p>}
+          {session
+            ? <SessionMeta s={session} style={{ margin: '3px 0 0', fontSize: 13, color: 'var(--text-muted)' }} />
+            : <p style={{ margin: '3px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>Not tied to a session</p>}
         </div>
       </div>
       <div style={{ borderTop: '1px solid var(--border)', marginTop: 12 }}>
@@ -147,18 +167,28 @@ function AttentionCard({ group, token }) {
 }
 
 function NextShoot({ session }) {
+  const pending = isPendingSession(session)
+  const place = [session.start_time && formatClock(session.start_time)].filter(Boolean)
   return (
     <section data-testid="home-next-shoot" style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 16, padding: 20 }}>
-      <p style={{ margin: '0 0 12px', fontSize: 12, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Next shoot</p>
+      <div className="flex items-center justify-between gap-2" style={{ marginBottom: 12 }}>
+        <p style={{ margin: 0, fontSize: 12, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Next shoot</p>
+        {pending && <Chip tone="neutral">Pending</Chip>}
+      </div>
       <div className="flex items-center gap-3.5">
         <DateTile dateStr={session.session_date} size={60} />
         <div className="min-w-0">
           <p style={{ margin: 0, fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>{session.name}</p>
           <p style={{ margin: '3px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
-            {[session.start_time && formatClock(session.start_time), session.location].filter(Boolean).join(' \u00b7 ')}
+            {place.join('')}{place.length > 0 && session.location ? ' \u00b7 ' : ''}{session.location && <Place location={session.location} />}
           </p>
         </div>
       </div>
+      {pending && (
+        <p style={{ margin: '12px 0 0', fontSize: 12, lineHeight: 1.5, color: 'var(--text-muted)' }}>
+          Waiting for your photographer to confirm this one.
+        </p>
+      )}
     </section>
   )
 }

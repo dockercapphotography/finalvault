@@ -1,4 +1,4 @@
--- Behaviour tests for 169 (portal sessions list, session links). Fresh copy, as postgres.
+-- Behaviour tests for 169 and 170 (portal sessions list, session links, pending inquiries). Fresh copy, as postgres.
 \set ON_ERROR_STOP 1
 \pset footer off
 create or replace function t_eq(p_label text, p_got anyelement, p_want anyelement) returns text language plpgsql as $$
@@ -68,11 +68,13 @@ set role anon;
 select get_client_portal_data('tok-ava', null)::jsonb as d \gset
 reset role;
 
-select t_eq('sessions: inquiry and other clients are left out, 3 shown',
-  jsonb_array_length(:'d'::jsonb -> 'sessions'), 3);
+select t_eq('sessions: other clients are left out, inquiries are kept, 4 shown',
+  jsonb_array_length(:'d'::jsonb -> 'sessions'), 4);
 select t_eq('sessions: no-date first, then newest date first',
   (select string_agg(x ->> 'name', ',') from jsonb_array_elements(:'d'::jsonb -> 'sessions') x),
-  'No date yet,Cosplay Meetup,Anime Weekend');
+  'No date yet,Just asking,Cosplay Meetup,Anime Weekend');
+select t_eq('sessions: an inquiry keeps its status so the portal can mark it pending',
+  (select x ->> 'status' from jsonb_array_elements(:'d'::jsonb -> 'sessions') x where x ->> 'name' = 'Just asking'), 'inquiry');
 select t_eq('sessions: place, times and status come through',
   (select x ->> 'location' || ' ' || (x ->> 'start_time') || ' ' || (x ->> 'status') || ' ' || (x ->> 'chat_enabled')
      from jsonb_array_elements(:'d'::jsonb -> 'sessions') x where x ->> 'name' = 'Cosplay Meetup'),
