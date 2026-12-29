@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Send, ArrowDown } from 'lucide-react'
-import { authorKey } from '../../utils/shotListChat.js'
+import { authorKey } from '../../utils/chat.js'
 
-// Messaging-style comments for the client shot list page (v1.7.0 step 6d,
+// Shared chat (v1.7.2 step 0: moved here from shotlists/ShotListChat.jsx; studioTag
+// names the label on the studio's messages). Messaging-style comments for the client shot list page (v1.7.0 step 6d,
 // mockups "Shot list: layout options", locked Dec 14). One component for the
 // three places comments show: the whole-list conversation, the pose sheet on
 // phones and the pose side panel on desktops.
@@ -80,7 +81,7 @@ function timeLabel(d) {
   return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 }
 
-function Bubble({ c, first, dark, studioName, avatarUrl, testId, actions }) {
+function Bubble({ c, first, dark, studioName, studioTag, avatarUrl, testId, actions }) {
   const when = timeLabel(new Date(c.created_at))
   const meta = { fontSize: 11, color: dark ? 'rgba(255,255,255,0.5)' : 'var(--bk-muted)', marginTop: 3 }
   const text = { padding: '9px 13px', fontSize: 14, lineHeight: 1.45, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }
@@ -109,7 +110,7 @@ function Bubble({ c, first, dark, studioName, avatarUrl, testId, actions }) {
           <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 12, fontWeight: 600, marginBottom: 3, color: dark ? 'rgba(255,255,255,0.85)' : 'var(--bk-ink)' }}>
             {name}
             {studio && (
-              <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '1px 6px', borderRadius: 999, background: 'rgba(var(--bk-accent-rgb), 0.14)', color: dark ? '#fff' : 'var(--bk-accent)' }}>Photographer</span>
+              <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '1px 6px', borderRadius: 999, background: 'rgba(var(--bk-accent-rgb), 0.14)', color: dark ? '#fff' : 'var(--bk-accent)' }}>{studioTag}</span>
             )}
           </span>
         )}
@@ -124,7 +125,7 @@ function Bubble({ c, first, dark, studioName, avatarUrl, testId, actions }) {
 // (newest in view) and the box stays at the bottom. The photographer's Session page
 // card uses it too (step 7a), with itemTestId and actions (a Hide link
 // under each message); there "You" is the photographer.
-export default function ShotListChat({ comments, canComment, onPost, placeholder, dark, fill, maxHeight, testId, studioName, avatarUrl, emptyText, itemTestId = 'client-comment', actions, before, openAtTop }) {
+export default function Chat({ comments, canComment, onPost, placeholder, dark, fill, maxHeight, testId, studioName, studioTag = 'Photographer', avatarUrl, emptyText, itemTestId = 'client-comment', actions, before, openAtTop }) {
   const [body, setBody] = useState('')
   const [posting, setPosting] = useState(false)
   const [error, setError] = useState('')
@@ -204,7 +205,7 @@ export default function ShotListChat({ comments, canComment, onPost, placeholder
       lastKey = null
     }
     const key = authorKey(c)
-    rows.push(<Bubble key={c.id} c={c} first={key !== lastKey} dark={dark} studioName={studioName} avatarUrl={avatarUrl} testId={itemTestId} actions={actions} />)
+    rows.push(<Bubble key={c.id} c={c} first={key !== lastKey} dark={dark} studioName={studioName} studioTag={studioTag} avatarUrl={avatarUrl} testId={itemTestId} actions={actions} />)
     lastDay = day
     lastKey = key
   }

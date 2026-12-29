@@ -1,9 +1,9 @@
-import ShotListChat from './ShotListChat.jsx'
+import Chat from '../chat/Chat.jsx'
 import { replyOnShotList, hideShotListComment } from '../../utils/shotListApi.js'
 
 // One conversation on the Shot List card (v1.7.0): either a pose's (itemId)
 // or the whole list's (itemId null). Since step 7a it reads like the
-// client page -- the same ShotListChat bubbles, seen from the photographer's
+// client page -- the same Chat bubbles, seen from the photographer's
 // side: your replies on the right, clients on the left with their name and
 // photo (the session's own client, matched by email) or initials. Each
 // message has a Hide link. Clients see your replies under the studio name.
@@ -73,7 +73,7 @@ export default function ShotListComments({ listId, itemId = null, comments, allC
 
   return (
     <div style={{ ...APP_CHAT_VARS, color: 'var(--text)', ...(fill ? { height: '100%', minHeight: 0 } : {}) }}>
-      <ShotListChat testId={testId} itemTestId="shot-list-comment" comments={chat}
+      <Chat testId={testId} itemTestId="shot-list-comment" comments={chat}
         canComment onPost={handleReply} placeholder={placeholder}
         emptyText={emptyText || 'No comments yet.'} studioName="You"
         avatarUrl={key => urls[key] || null}
