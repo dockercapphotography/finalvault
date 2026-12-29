@@ -81,6 +81,12 @@ select t_eq('folder-cover style names are answered too', (select count(*) from f
 insert into gallery_folders (id, photographer_id, name, cover_r2_key) values
   ('f1000000-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'Weddings', 'photographers/p1/folders/f1/cover-1.webp');
 select t_eq('a folder cover in use is used', (select used from fv_storage_check(array['photographers/p1/folders/f1/cover-1.webp'])), true);
+-- A Pose Library folder cover (found missing in the live database audit)
+insert into pose_folders (id, photographer_id, name, cover_r2_key) values
+  ('f2000000-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'Poses',
+   'photographers/p1/folders/pose-f2/cover-1.webp');
+select t_eq('a Pose Library folder cover in use is used', (select used from fv_storage_check(array['photographers/p1/folders/pose-f2/cover-1.webp'])), true);
+select t_eq('a pose folder cover nothing points at is not used', (select used from fv_storage_check(array['photographers/p1/folders/pose-f2/cover-2.webp'])), false);
 select t_eq('the original count only counts photos that are still there', fv_storage_original_count(), 1::bigint);
 
 -- Only the worker's key can run it
