@@ -176,7 +176,8 @@ function buildHtml({ business, logoUrl, sessionName, openUrl, stopUrl, firstName
           <a href="${safeUrl(openUrl)}" style="display:block;background:#6366f1;color:#ffffff;border-radius:10px;padding:14px 20px;font-size:15px;font-weight:600;text-decoration:none;text-align:center;">Open the conversation</a>
         </td></tr>
         <tr><td style="padding:18px 40px;border-top:1px solid #f0f0f0;text-align:center;">
-          <p style="margin:0;color:#9ca3af;font-size:12px;">You're getting this because you're chatting with ${escapeHtml(business)}. <a href="${safeUrl(stopUrl)}" style="color:#9ca3af;">Stop these emails</a></p>
+          <p style="margin:0 0 10px;color:#6b7280;font-size:13px;line-height:1.5;">You're getting this because you're chatting with ${escapeHtml(business)}.</p>
+          <p style="margin:0;font-size:14px;font-weight:600;"><a href="${safeUrl(stopUrl)}" style="color:#4f46e5;text-decoration:underline;">Stop getting these emails</a></p>
           <p style="margin:6px 0 0;color:#c4c4c8;font-size:11px;">Sent via FinalVault</p>
         </td></tr>
       </table>
