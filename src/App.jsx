@@ -41,6 +41,7 @@ import ClientPortalQuestionnaires from './routes/ClientPortalQuestionnaires.jsx'
 import ClientPortalInvoices from './routes/ClientPortalInvoices.jsx'
 import ClientPortalInvoiceDetail from './routes/ClientPortalInvoiceDetail.jsx'
 import ClientPortalRedirect from './routes/ClientPortalRedirect.jsx'
+import ClientPortalMore from './routes/ClientPortalMore.jsx'
 import SignupBooking from './routes/SignupBooking.jsx'
 import AllSessionsBooking from './routes/AllSessionsBooking.jsx'
 import PageWrapper from './components/layout/PageWrapper.jsx'
@@ -228,6 +229,7 @@ export default function App() {
       <Route path="/client/:token/messages/:sessionId" element={<ClientPortalMessages />} />
       <Route path="/client/:token/invoices" element={<ClientPortalInvoices />} />
       <Route path="/client/:token/invoices/:invoiceId" element={<ClientPortalInvoiceDetail />} />
+      <Route path="/client/:token/more" element={<ClientPortalMore />} />
       <Route path="/clients" element={
         <ProtectedRoute session={session}>
           <PageWrapper session={session}><Clients /></PageWrapper>

@@ -1,33 +1,33 @@
-import { NavLink } from 'react-router-dom'
-import { Images, FileText, ClipboardList, Receipt, ListChecks, MessageSquare } from 'lucide-react'
+import { NavLink, useLocation } from 'react-router-dom'
+import { Images, MessageSquare, FileText, Receipt, ClipboardList, ListChecks, MoreHorizontal } from 'lucide-react'
+import PortalLogo from './PortalLogo.jsx'
+import PortalThemeToggle from './PortalThemeToggle.jsx'
 
-// Sibling to Sidebar.jsx, deliberately not shared/parameterized -- this nav
-// is anonymous and token-scoped, while Sidebar.jsx is authenticated and
-// wired to auth.uid(). See docs/CLIENT_PORTAL_SPEC.md for the reasoning.
+// The Client Portal's navigation: a sidebar on a computer, a top bar and a
+// bottom bar on a phone. Each link can carry a count of what is waiting
+// there (contracts to sign, invoices to pay, ...). Pages pass those counts in
+// as numbers; zero shows nothing.
 //
-// pendingContracts / pendingQuestionnaires drive the small badge dot so
-// outstanding items are visible from any section, not just when the
-// client happens to be looking at that tab.
-//
-// Header deliberately does NOT render the photographer's logo image --
-// after three rounds of trying to make a possibly-white, possibly-
-// transparent logo legible against this sidebar's background (a chip, a
-// dual-tone drop-shadow halo), a small solid-color initials square became
-// the reliable fallback: no color assumptions about the source asset,
-// works for any studio regardless of their logo's palette.
-//
-// The actual profile photo (avatar_r2_key, separate from logo_r2_key) is a
-// different asset with a different failure mode -- a normal headshot
-// photo doesn't have the transparent-background problem a logo wordmark
-// does, so it's safe to render directly when present. Initials stay as
-// the fallback for photographers who haven't set an avatar.
-const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
+// v1.7.2: the studio's logo sits at the top (see PortalLogo for how a logo of
+// any colour stays readable), the badges are numbers instead of dots, the
+// phone bar keeps its busiest sections and puts the rest under "More", and
+// there is an Auto / Light / Dark switch (Auto follows the device).
 
-function studioInitials(name) {
-  if (!name) return '?'
-  const words = name.trim().split(/\s+/).filter(Boolean)
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase()
-  return (words[0][0] + words[1][0]).toUpperCase()
+export function CountBadge({ n }) {
+  if (!n || n < 1) return null
+  return (
+    <span
+      data-testid="nav-count"
+      className="flex items-center justify-center"
+      style={{
+        minWidth: 20, height: 20, boxSizing: 'border-box', padding: '0 6px', borderRadius: 10,
+        background: 'var(--accent)', color: 'var(--accent-fg)',
+        fontSize: 11, fontWeight: 700, lineHeight: 1, flexShrink: 0,
+      }}
+    >
+      {n > 9 ? '9+' : n}
+    </span>
+  )
 }
 
 export default function ClientPortalSidebar({
@@ -38,146 +38,125 @@ export default function ClientPortalSidebar({
   pendingInvoices = 0,
   pendingShotLists = 0,
   pendingMessages = 0,
+  pendingGalleries = 0,
 }) {
+  const { pathname } = useLocation()
+
   const navItems = [
-    { to: `/client/${token}/galleries`, label: 'Galleries', icon: Images },
-    { to: `/client/${token}/messages`, label: 'Messages', icon: MessageSquare, badge: pendingMessages > 0 },
-    { to: `/client/${token}/contracts`, label: 'Contracts', icon: FileText, badge: pendingContracts > 0 },
-    { to: `/client/${token}/invoices`, label: 'Invoices', icon: Receipt, badge: pendingInvoices > 0 },
-    { to: `/client/${token}/questionnaires`, label: 'Questionnaires', icon: ClipboardList, badge: pendingQuestionnaires > 0 },
-    { to: `/client/${token}/shot-lists`, label: 'Shot lists', icon: ListChecks, badge: pendingShotLists > 0 },
+    { to: `/client/${token}/galleries`, label: 'Galleries', icon: Images, count: pendingGalleries },
+    { to: `/client/${token}/messages`, label: 'Messages', icon: MessageSquare, count: pendingMessages },
+    { to: `/client/${token}/contracts`, label: 'Contracts', icon: FileText, count: pendingContracts },
+    { to: `/client/${token}/invoices`, label: 'Invoices', icon: Receipt, count: pendingInvoices },
+    { to: `/client/${token}/questionnaires`, label: 'Questionnaires', icon: ClipboardList, count: pendingQuestionnaires },
+    { to: `/client/${token}/shot-lists`, label: 'Shot lists', icon: ListChecks, count: pendingShotLists },
   ]
 
-  const initials = studioInitials(branding?.name)
+  // The phone bar has room for a few sections. Everything else is behind
+  // "More", whose badge adds up what is waiting inside it.
+  const moreCount = pendingContracts + pendingInvoices + pendingQuestionnaires + pendingShotLists
+  const moreActive = /\/(more|contracts|invoices|questionnaires|shot-lists)(\/|$)/.test(pathname)
+
+  const phoneItems = [
+    { to: `/client/${token}/galleries`, label: 'Galleries', icon: Images, count: pendingGalleries },
+    { to: `/client/${token}/messages`, label: 'Messages', icon: MessageSquare, count: pendingMessages },
+  ]
 
   return (
     <>
-      {/* ── Desktop sidebar ── */}
-      <aside className="hidden md:flex w-52 flex-col py-5 px-3.5 shrink-0" style={{
+      {/* Desktop sidebar */}
+      <aside className="hidden md:flex w-[232px] flex-col py-6 px-3.5 shrink-0" style={{
         background: 'var(--surface)',
         borderRight: '1px solid var(--border)',
       }}>
-        <div className="flex items-center gap-2.5 px-1 pb-4 mb-3.5" style={{ borderBottom: '1px solid var(--border)', minHeight: 44 }}>
-          {branding && (
-            <>
-              {branding.avatarR2Key ? (
-                <img
-                  src={`${WORKER_URL}/avatar/${encodeURIComponent(branding.avatarR2Key)}`}
-                  alt=""
-                  className="w-7 h-7 rounded-lg flex-shrink-0"
-                  style={{ objectFit: 'cover' }}
-                  onError={e => { e.currentTarget.style.display = 'none' }}
-                />
-              ) : (
-                <div className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
-                  style={{ background: '#1a1a1a' }}>
-                  <span style={{ color: '#fff', fontSize: 11, fontWeight: 700 }}>{initials}</span>
-                </div>
-              )}
-              <p className="text-xs font-medium truncate" style={{ color: 'var(--text)' }}>
-                {branding.name || ''}
-              </p>
-            </>
-          )}
+        <div className="px-1 pb-4 mb-4" style={{ borderBottom: '1px solid var(--border)', minHeight: 44 }}>
+          <PortalLogo branding={branding} height={44} />
         </div>
         <nav className="flex flex-col gap-0.5">
-          {navItems.map(({ to, label, icon: Icon, badge }) => (
+          {navItems.map(({ to, label, icon: Icon, count }) => (
             <NavLink
               key={to}
               to={to}
-              className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors"
+              className="flex items-center gap-3 px-3 py-2.5 rounded-[10px] text-sm transition-colors"
               style={({ isActive }) => ({
-                background: isActive ? 'var(--surface-raised)' : 'transparent',
-                color: isActive ? 'var(--text)' : 'var(--text-secondary)',
-                fontWeight: isActive ? '500' : '400',
-                position: 'relative',
+                background: isActive ? 'var(--accent-soft)' : 'transparent',
+                color: isActive ? 'var(--link)' : 'var(--text-secondary)',
+                fontWeight: isActive ? 600 : 500,
               })}
             >
-              <Icon size={15} />
-              {label}
-              {badge && (
-                <span style={{
-                  width: 6, height: 6, borderRadius: '50%',
-                  background: '#d97706', marginLeft: 'auto', flexShrink: 0,
-                }} />
-              )}
+              <Icon size={18} />
+              <span className="flex-1">{label}</span>
+              <CountBadge n={count} />
             </NavLink>
           ))}
         </nav>
+        <div className="mt-auto pt-6">
+          <p className="text-xs font-semibold mb-1.5 px-1" style={{ color: 'var(--text-secondary)' }}>Appearance</p>
+          <PortalThemeToggle />
+        </div>
       </aside>
 
-      {/* ── Mobile top header ── */}
-      {/* Desktop gets the studio avatar/name in the sidebar header above
-          the nav; mobile's nav is a bottom bar with no room for a header
-          of its own, so this mirrors the same avatar+name block as a
-          fixed top bar instead -- otherwise mobile clients never see any
-          studio identity at all. ClientPortalLayout adds matching top
-          padding to its <main> so page content doesn't render underneath
-          this fixed bar. */}
+      {/* Mobile top header */}
+      {/* ClientPortalLayout adds matching top padding to its <main> so page
+          content does not render underneath this fixed bar. */}
       {branding && (
         <div
-          className="md:hidden fixed top-0 left-0 right-0 z-40 flex items-center gap-2.5 px-4"
+          className="md:hidden fixed top-0 left-0 right-0 z-40 flex items-center px-4"
           style={{
             background: 'var(--surface)',
             borderBottom: '1px solid var(--border)',
-            height: 52,
+            height: 56,
             paddingTop: 'env(safe-area-inset-top)',
           }}
         >
-          {branding.avatarR2Key ? (
-            <img
-              src={`${WORKER_URL}/avatar/${encodeURIComponent(branding.avatarR2Key)}`}
-              alt=""
-              className="w-7 h-7 rounded-lg flex-shrink-0"
-              style={{ objectFit: 'cover' }}
-              onError={e => { e.currentTarget.style.display = 'none' }}
-            />
-          ) : (
-            <div className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
-              style={{ background: '#1a1a1a' }}>
-              <span style={{ color: '#fff', fontSize: 11, fontWeight: 700 }}>{initials}</span>
-            </div>
-          )}
-          <p className="text-sm font-medium truncate" style={{ color: 'var(--text)' }}>
-            {branding.name || ''}
-          </p>
+          <PortalLogo branding={branding} height={34} width={132} />
         </div>
       )}
 
-      {/* ── Mobile bottom nav ── */}
+      {/* Mobile bottom nav */}
       <nav
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 flex items-center justify-evenly"
         style={{
           background: 'var(--surface)',
           borderTop: '1px solid var(--border)',
-          height: 60,
+          height: 72,
           paddingBottom: 'env(safe-area-inset-bottom)',
         }}
       >
-        {navItems.map(({ to, label, icon: Icon, badge }) => (
+        {phoneItems.map(({ to, label, icon: Icon, count }) => (
           <NavLink
             key={to}
             to={to}
-            className="flex flex-col items-center justify-center flex-1 min-w-0 px-0.5 h-full transition-colors"
+            className="flex flex-col items-center justify-center flex-1 min-w-0 px-0.5 h-full"
             style={({ isActive }) => ({
-              color: isActive ? 'var(--text)' : 'var(--text-muted)',
-              fontWeight: isActive ? '500' : '400',
-              gap: 3,
-              position: 'relative',
+              color: isActive ? 'var(--link)' : 'var(--text-secondary)',
+              fontWeight: isActive ? 600 : 500,
+              gap: 4,
             })}
           >
-            <span style={{ position: 'relative' }}>
-              <Icon size={18} />
-              {badge && (
-                <span style={{
-                  position: 'absolute', top: -2, right: -4,
-                  width: 5, height: 5, borderRadius: '50%', background: '#d97706',
-                }} />
-              )}
-            </span>
-            <span style={{ fontSize: 10, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
+            {({ isActive }) => (
+              <>
+                <span className="relative flex items-center justify-center"
+                  style={{ width: 48, height: 28, borderRadius: 14, background: isActive ? 'var(--accent-soft)' : 'transparent' }}>
+                  <Icon size={20} />
+                  {count > 0 && <span className="absolute" style={{ top: -4, left: '50%', marginLeft: 4 }}><CountBadge n={count} /></span>}
+                </span>
+                <span style={{ fontSize: 11 }}>{label}</span>
+              </>
+            )}
           </NavLink>
         ))}
+        <NavLink
+          to={`/client/${token}/more`}
+          className="flex flex-col items-center justify-center flex-1 min-w-0 px-0.5 h-full"
+          style={{ color: moreActive ? 'var(--link)' : 'var(--text-secondary)', fontWeight: moreActive ? 600 : 500, gap: 4 }}
+        >
+          <span className="relative flex items-center justify-center"
+            style={{ width: 48, height: 28, borderRadius: 14, background: moreActive ? 'var(--accent-soft)' : 'transparent' }}>
+            <MoreHorizontal size={20} />
+            {moreCount > 0 && <span className="absolute" style={{ top: -4, left: '50%', marginLeft: 4 }}><CountBadge n={moreCount} /></span>}
+          </span>
+          <span style={{ fontSize: 11 }}>More</span>
+        </NavLink>
       </nav>
     </>
   )
