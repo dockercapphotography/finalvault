@@ -588,12 +588,15 @@ function ProfileTab({ user, onSaveState }) {
   const logoInputRef = useRef(null)
   const [logoUrl, setLogoUrl] = useState(null)
   const [uploadingLogo, setUploadingLogo] = useState(false)
+  const darkLogoInputRef = useRef(null)
+  const [darkLogoUrl, setDarkLogoUrl] = useState(null)
+  const [uploadingDarkLogo, setUploadingDarkLogo] = useState(false)
   const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
   useEffect(() => {
     if (!user) return
     Promise.all([
-      supabase.from('photographers').select('display_name, business_name, business_address, business_city, business_state, business_zip, business_email, business_phone, governing_state, avatar_r2_key, logo_r2_key').eq('id', user.id).single(),
+      supabase.from('photographers').select('display_name, business_name, business_address, business_city, business_state, business_zip, business_email, business_phone, governing_state, avatar_r2_key, logo_r2_key, logo_dark_r2_key').eq('id', user.id).single(),
       supabase.from('photographer_storage').select('*, storage_tiers(name, storage_gb)').eq('photographer_id', user.id).single(),
       supabase.from('galleries').select('id').eq('photographer_id', user.id),
     ]).then(async ([{ data }, { data: storageRow }, { data: galleries }]) => {
@@ -625,6 +628,11 @@ function ProfileTab({ user, onSaveState }) {
           const { data: { session } } = await supabase.auth.getSession()
           const resp = await fetch(`${WORKER_URL}/watermark/${encodeURIComponent(data.logo_r2_key)}`, { headers: { Authorization: `Bearer ${session.access_token}` } })
           if (resp.ok) { const blob = await resp.blob(); setLogoUrl(URL.createObjectURL(blob)) }
+        }
+        if (data?.logo_dark_r2_key) {
+          const { data: { session } } = await supabase.auth.getSession()
+          const resp = await fetch(`${WORKER_URL}/watermark/${encodeURIComponent(data.logo_dark_r2_key)}`, { headers: { Authorization: `Bearer ${session.access_token}` } })
+          if (resp.ok) { const blob = await resp.blob(); setDarkLogoUrl(URL.createObjectURL(blob)) }
         }
         setLoaded(true)
     })
@@ -728,6 +736,58 @@ function ProfileTab({ user, onSaveState }) {
       console.error('Logo upload error:', err)
       onSaveState('error')
     } finally { setUploadingLogo(false) }
+  }
+
+  async function handleDarkLogoSelect(e) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    e.target.value = ''
+    setUploadingDarkLogo(true)
+    try {
+      let uploadFile = file
+      if (file.type === 'image/svg+xml' || file.name.endsWith('.svg')) {
+        const pngBlob = await convertSvgToPng(file)
+        uploadFile = new File([pngBlob], file.name.replace(/\.svg$/i, '.png'), { type: 'image/png' })
+      }
+      const { data: { session } } = await supabase.auth.getSession()
+      const { data: existing } = await supabase.from('photographers').select('logo_dark_r2_key').eq('id', user.id).single()
+      if (existing?.logo_dark_r2_key) {
+        await fetch(`${WORKER_URL}/delete/${encodeURIComponent(existing.logo_dark_r2_key)}`, {
+          method: 'DELETE', headers: { Authorization: `Bearer ${session.access_token}` }
+        }).catch(() => {})
+      }
+      const ext = uploadFile.name.split('.').pop()
+      const r2Key = `photographers/${user.id}/logos/logo-dark-${crypto.randomUUID()}.${ext}`
+      const formData = new FormData()
+      formData.append('file', uploadFile)
+      formData.append('key', r2Key)
+      const resp = await fetch(`${WORKER_URL}/watermark-upload`, { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}` }, body: formData })
+      const result = await resp.json()
+      if (!result.ok) throw new Error(result.error || 'Upload failed')
+      await supabase.from('photographers').update({ logo_dark_r2_key: r2Key, updated_at: new Date().toISOString() }).eq('id', user.id)
+      setDarkLogoUrl(URL.createObjectURL(uploadFile))
+      onSaveState('saved')
+    } catch (err) {
+      console.error('Dark logo upload error:', err)
+      onSaveState('error')
+    } finally { setUploadingDarkLogo(false) }
+  }
+
+  async function handleDarkLogoRemove() {
+    setUploadingDarkLogo(true)
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      const { data: existing } = await supabase.from('photographers').select('logo_dark_r2_key').eq('id', user.id).single()
+      if (existing?.logo_dark_r2_key) {
+        await fetch(`${WORKER_URL}/delete/${encodeURIComponent(existing.logo_dark_r2_key)}`, {
+          method: 'DELETE', headers: { Authorization: `Bearer ${session.access_token}` }
+        }).catch(() => {})
+      }
+      await supabase.from('photographers').update({ logo_dark_r2_key: null, updated_at: new Date().toISOString() }).eq('id', user.id)
+      setDarkLogoUrl(null)
+      onSaveState('saved')
+    } catch { onSaveState('error') }
+    finally { setUploadingDarkLogo(false) }
   }
 
   async function handleLogoRemove() {
@@ -875,6 +935,38 @@ function ProfileTab({ user, onSaveState }) {
               </div>
             </div>
             <input ref={logoInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" style={{ display: 'none' }} onChange={handleLogoSelect} />
+          </div>
+
+          {/* Dark logo (v1.7.2): for light backgrounds. The Client Portal and the website use it. */}
+          <div>
+            <label className="text-sm font-medium block mb-1.5" style={{ color: 'var(--text)' }}>Dark logo <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(optional)</span></label>
+            <div className="flex items-center gap-4">
+              <button onClick={() => darkLogoInputRef.current?.click()} disabled={uploadingDarkLogo} title="Upload dark logo" data-testid="profile-dark-logo-tile" style={{ width: 120, height: 56, flexShrink: 0, background: '#f3f4f6', border: '1px dashed #c7cbd3', borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', position: 'relative', overflow: 'hidden' }}>
+                {darkLogoUrl
+                  ? <img src={darkLogoUrl} alt="Dark studio logo" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', padding: 8 }} />
+                  : <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+                      <ImageIcon size={18} style={{ color: '#6b7280', opacity: 0.6 }} />
+                      <span style={{ fontSize: 10, color: '#6b7280' }}>Click to upload</span>
+                    </div>}
+                {uploadingDarkLogo && (
+                  <div className="absolute inset-0 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12 }}>
+                    <div className="w-4 h-4 border-2 rounded-full animate-spin" style={{ borderColor: '#fff', borderTopColor: 'transparent' }} />
+                  </div>
+                )}
+              </button>
+              <div className="space-y-1">
+                <button onClick={() => darkLogoInputRef.current?.click()} disabled={uploadingDarkLogo} className="text-sm font-medium block" style={{ color: 'var(--accent)', cursor: 'pointer', background: 'none', border: 'none', padding: 0 }}>
+                  {darkLogoUrl ? 'Replace dark logo' : 'Upload dark logo'}
+                </button>
+                {darkLogoUrl && (
+                  <button onClick={handleDarkLogoRemove} disabled={uploadingDarkLogo} className="text-sm block" style={{ color: 'var(--text-muted)', cursor: 'pointer', background: 'none', border: 'none', padding: 0 }}>
+                    Remove
+                  </button>
+                )}
+                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>A dark-colored version for light backgrounds. Your studio logo above is the light-colored one for dark backgrounds. Used by the Client Portal and your website.</p>
+              </div>
+            </div>
+            <input ref={darkLogoInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" style={{ display: 'none' }} onChange={handleDarkLogoSelect} />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { usePortalTheme } from '../../hooks/usePortalTheme.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -72,9 +73,33 @@ function Fallback({ branding }) {
 export default function PortalLogo({ branding, height = 44, width = '100%' }) {
   const [failed, setFailed] = useState(false)
   const [tile, setTile] = useState('#ffffff')
+  const { resolved } = usePortalTheme()
 
   if (!branding) return <div style={{ height }} />
   if (!branding.logoUrl || failed) return <Fallback branding={branding} />
+
+  // With both logos on the Profile, show the one that suits the theme
+  // straight on the page: the dark-colored logo on light, the light-colored
+  // logo (the main one) on dark. No tile needed.
+  if (branding.logoDarkUrl) {
+    const src = resolved === 'dark' ? branding.logoUrl : branding.logoDarkUrl
+    return (
+      <div
+        data-testid="portal-logo"
+        data-logo-variant={resolved === 'dark' ? 'main' : 'dark'}
+        className="flex items-center justify-start overflow-hidden"
+        style={{ width, height, boxSizing: 'border-box', padding: '2px 2px' }}
+      >
+        <img
+          key={src}
+          src={src}
+          alt={branding.name || 'Studio logo'}
+          onError={() => setFailed(true)}
+          style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', display: 'block' }}
+        />
+      </div>
+    )
+  }
 
   return (
     <div
