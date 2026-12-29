@@ -24,7 +24,7 @@ create table galleries (id uuid primary key, title text, event_name text, event_
 create table gallery_clients (gallery_id uuid, client_id uuid);
 create table gallery_viewers (gallery_id uuid, email text);
 create table session_galleries (session_id uuid, gallery_id uuid);
-create table contracts (id uuid, client_id uuid, title text, status text, sign_token text, sent_at timestamptz, signed_at timestamptz,
+create table contracts (id uuid, client_id uuid, session_id uuid, title text, status text, sign_token text, sent_at timestamptz, signed_at timestamptz,
   signed_name text, photographer_signed_at timestamptz, photographer_signed_name text, body_hash text, pdf_r2_key text);
 create table session_questionnaires (session_id uuid, questionnaire_id uuid);
 create table questionnaire_templates (id uuid, name text);
@@ -81,7 +81,7 @@ select get_client_portal_data('tok-ava', null) as d \gset
 reset role;
 select t_eq('two invoices, newest sent first', (select string_agg(x->>'invoice_number', ',') from json_array_elements(:'d'::json->'invoices') x), '1002,1001');
 select t_eq('existing keys still there', (select string_agg(k, ',' order by k) from json_object_keys(:'d'::json) k),
-  'client,contracts,galleries,invoices,password_required,pending_questionnaires,shot_lists');
+  'client,contracts,galleries,invoices,password_required,pending_questionnaires,sessions,shot_lists');
 
 select (select x from json_array_elements(:'d'::json->'invoices') x where x->>'invoice_number' = '1001') as inv \gset
 select t_eq('money', (:'inv'::json->>'subtotal') || ' ' || (:'inv'::json->>'discount_amount') || ' ' || (:'inv'::json->>'tax_amount') || ' ' || (:'inv'::json->>'total') || ' ' || (:'inv'::json->>'amount_paid') || ' ' || (:'inv'::json->>'balance_due'),
