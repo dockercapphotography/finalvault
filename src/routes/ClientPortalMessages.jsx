@@ -57,12 +57,12 @@ function SessionRow({ c, selected, onOpen }) {
     <button type="button" onClick={() => onOpen(c.session_id)} data-testid="portal-messages-row"
       data-unread={c.unread ? 'true' : 'false'} aria-current={selected ? 'true' : undefined}
       style={{
-        display: 'flex', flexDirection: 'column', gap: 3, width: '100%', textAlign: 'left', padding: '13px 16px',
+        display: 'flex', flexDirection: 'column', gap: 3, width: '100%', textAlign: 'left', padding: '14px 16px',
         cursor: 'pointer', border: 'none', borderBottom: '1px solid var(--border)', fontFamily: 'inherit', color: 'var(--text)',
         background: selected ? 'var(--accent-soft)' : 'var(--surface)',
       }}>
       <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
-        <span style={{ fontSize: 14, fontWeight: c.unread ? 600 : 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.session_name}</span>
+        <span style={{ fontSize: 14, fontWeight: c.unread || selected ? 700 : 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.session_name}</span>
         <span style={{ fontSize: 12, color: 'var(--text-muted)', flexShrink: 0 }}>{whenLabel(c.last_message_at)}</span>
       </span>
       <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -71,16 +71,14 @@ function SessionRow({ c, selected, onOpen }) {
         </span>
         {c.unread && (
           <span aria-label={`${Math.max(c.unread_count || 0, 1)} unread`} data-testid="portal-messages-row-count"
-            style={{ minWidth: 20, height: 20, padding: '0 6px', boxSizing: 'border-box', borderRadius: 999, background: 'var(--accent)', color: 'var(--accent-fg)', fontSize: 11, fontWeight: 700, lineHeight: '20px', textAlign: 'center', flexShrink: 0 }}>
-            {Math.min(Math.max(c.unread_count || 0, 1), 99)}
-          </span>
+            style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--accent)', flexShrink: 0 }} />
         )}
       </span>
     </button>
   )
 }
 
-function Thread({ token, conv, showBack, onBack, onChanged }) {
+function Thread({ token, conv, place, showBack, onBack, onChanged }) {
   const sessionId = conv.session_id
   const [state, setState] = useState({ messages: null, closed: false })
   const [error, setError] = useState('')
@@ -123,7 +121,7 @@ function Thread({ token, conv, showBack, onBack, onChanged }) {
 
   return (
     <div data-testid="portal-messages-thread" style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, background: 'var(--surface)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 20px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
         {showBack && (
           <button type="button" onClick={onBack} aria-label="Back to messages" data-testid="portal-messages-back"
             style={{ background: 'none', border: 'none', color: 'var(--text)', cursor: 'pointer', padding: 4, display: 'inline-flex' }}>
@@ -132,8 +130,14 @@ function Thread({ token, conv, showBack, onBack, onChanged }) {
         )}
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{conv.session_name}</div>
-          {conv.session_date && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{dateLabel(conv.session_date)}</div>}
+          {(conv.session_date || place) && (
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{[conv.session_date && dateLabel(conv.session_date), place].filter(Boolean).join(' \u00b7 ')}</div>
+          )}
         </div>
+        <Link to={`/client/${token}/sessions/${sessionId}`} data-testid="portal-messages-open-session"
+          style={{ marginLeft: 'auto', flexShrink: 0, fontSize: 13, fontWeight: 600, color: 'var(--link)', textDecoration: 'none' }}>
+          Open session
+        </Link>
       </div>
 
       <div style={{ ...CHAT_VARS, color: 'var(--text)', flex: 1, minHeight: 0, padding: '14px 16px' }}>
@@ -270,7 +274,7 @@ export default function ClientPortalMessages() {
       pendingGalleries={newGalleryCount(data)}
       pendingShotLists={pendingShotListCount(data)}
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, height: '100%', minHeight: 0, maxWidth: 960 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, height: '100%', minHeight: 0, maxWidth: 1080 }}>
         {!(isMobile && sessionId) && (
           <div>
             <h1 style={{ margin: 0, fontSize: 30, fontWeight: 700, letterSpacing: '-.02em', color: 'var(--text)' }}>Messages</h1>
@@ -296,7 +300,8 @@ export default function ClientPortalMessages() {
         ) : (
           <div style={{ display: 'flex', border: isMobile && sessionId ? 'none' : '1px solid var(--border)', borderRadius: isMobile && sessionId ? 0 : 16, overflow: 'hidden', flex: 1, minHeight: 0, margin: isMobile && sessionId ? '-1.75rem' : 0, background: 'var(--surface)' }}>
             {showList && (
-              <div data-testid="portal-messages-list" style={{ width: isMobile ? '100%' : 280, flexShrink: 0, borderRight: isMobile ? 'none' : '1px solid var(--border)', overflowY: 'auto', minHeight: 0 }}>
+              <div data-testid="portal-messages-list" style={{ width: isMobile ? '100%' : 300, flexShrink: 0, borderRight: isMobile ? 'none' : '1px solid var(--border)', overflowY: 'auto', minHeight: 0 }}>
+                <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--border)', fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Conversations</div>
                 {list.map(c => <SessionRow key={c.session_id} c={c} selected={c.session_id === activeId} onOpen={open} />)}
               </div>
             )}
@@ -304,6 +309,7 @@ export default function ClientPortalMessages() {
               <div style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
                 {active ? (
                   <Thread key={active.session_id} token={token} conv={active}
+                    place={(data.sessions || []).find(x => x.id === active.session_id)?.location || ''}
                     showBack={isMobile && !single} onBack={() => navigate(`/client/${token}/messages`)} onChanged={loadConvos} />
                 ) : (
                   <p data-testid="portal-messages-not-found" style={{ margin: 0, padding: 24, fontSize: 14, color: 'var(--text-muted)' }}>

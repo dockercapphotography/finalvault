@@ -2,12 +2,12 @@ import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { FileText, Receipt, ClipboardList, ListChecks, ChevronRight } from 'lucide-react'
 import { getPortalData } from '../utils/clientApi.js'
-import { pendingInvoiceCount } from '../utils/portalInvoices.js'
+import { pendingInvoiceCount, invoicesOf, needsPayment } from '../utils/portalInvoices.js'
+import { formatMoney } from '../utils/invoiceApi.js'
 import { pendingShotListCount } from '../utils/portalShotLists.js'
 import PortalPasswordGate from '../components/layout/PortalPasswordGate.jsx'
 import ClientPortalLayout from '../components/layout/ClientPortalLayout.jsx'
 import PortalThemeToggle from '../components/layout/PortalThemeToggle.jsx'
-import { CountBadge } from '../components/layout/ClientPortalSidebar.jsx'
 import { newGalleryCount, needsSignature } from '../utils/portalHome.js'
 import { PortalShell } from '../components/portal/PortalKit.jsx'
 
@@ -28,7 +28,9 @@ function Row({ to, Icon, label, sub, count, last }) {
         <p className="text-[15px] font-semibold" style={{ color: 'var(--text)' }}>{label}</p>
         <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>{sub}</p>
       </div>
-      <CountBadge n={count} />
+      {count > 0 && (
+        <span style={{ fontSize: 12, fontWeight: 600, lineHeight: 1, padding: '5px 9px', borderRadius: 999, background: 'var(--warning-subtle)', color: 'var(--warning)' }}>{count}</span>
+      )}
       <ChevronRight size={16} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
     </Link>
   )
@@ -110,6 +112,8 @@ export default function ClientPortalMore() {
   const shotLists = pendingShotListCount(data)
 
   const sub = (n, one, none) => (n > 0 ? one : none)
+  const owed = invoicesOf(data).filter(needsPayment).reduce((t, i) => t + Math.round(Number(i.balance_due) * 100), 0) / 100
+  const listCount = (data.shot_lists || []).length
 
   return (
     <ClientPortalLayout
@@ -126,13 +130,13 @@ export default function ClientPortalMore() {
 
         <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
           <Row to={`/client/${token}/contracts`} Icon={FileText} label="Contracts"
-            sub={sub(contracts, `${contracts} waiting`, 'Nothing waiting')} count={contracts} />
+            sub={sub(contracts, `${contracts} to sign`, 'Nothing to sign')} count={contracts} />
           <Row to={`/client/${token}/invoices`} Icon={Receipt} label="Invoices"
-            sub={sub(invoices, `${invoices} to pay`, 'Nothing to pay')} count={invoices} />
+            sub={sub(invoices, `${formatMoney(owed)} due`, 'Nothing to pay')} count={invoices} />
           <Row to={`/client/${token}/questionnaires`} Icon={ClipboardList} label="Questionnaires"
             sub={sub(forms, `${forms} to fill in`, 'Nothing to fill in')} count={forms} />
           <Row to={`/client/${token}/shot-lists`} Icon={ListChecks} label="Shot lists"
-            sub={sub(shotLists, `${shotLists} waiting`, 'Nothing waiting')} count={shotLists} last />
+            sub={listCount > 0 ? `${listCount} ${listCount === 1 ? 'list' : 'lists'}` : 'No lists yet'} count={0} last />
         </div>
 
         <div className="rounded-2xl p-4" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
