@@ -138,7 +138,7 @@ function Thread({ token, conv, showBack, onBack, onChanged }) {
 
       {state.closed && (
         <div data-testid="portal-messages-closed" style={{ padding: '12px 16px', borderTop: '1px solid var(--border)', background: 'var(--surface-raised)', fontSize: 13, color: 'var(--text-muted)', flexShrink: 0 }}>
-          This conversation has been closed. You can still read it.
+          This chat is locked. You can still read it, but you can't reply.
         </div>
       )}
       {error && <p role="alert" style={{ margin: 0, padding: '8px 16px', fontSize: 12, color: '#ef4444', flexShrink: 0 }}>{error}</p>}

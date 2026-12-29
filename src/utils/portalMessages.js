@@ -16,7 +16,7 @@ const FRIENDLY = {
   invalid_password: 'Please reload the page and enter your portal password.',
   locked: 'Too many password tries. Please wait a while and try again.',
   not_available: 'Messages are not available for this session.',
-  closed: 'This conversation has been closed.',
+  closed: 'This chat is locked, so you can\'t reply.',
   rate_limited: 'You are sending messages very quickly. Wait a moment and try again.',
   empty: 'Write a message first.',
   too_long: 'That message is too long (2000 characters at most).',

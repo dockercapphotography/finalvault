@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ChevronLeft, Eye, EyeOff, ExternalLink, Lock, MessageSquare, MoreHorizontal, Search } from 'lucide-react'
+import { ChevronLeft, Eye, EyeOff, ExternalLink, Lock, LockOpen, MessageSquare, MoreHorizontal, Search } from 'lucide-react'
 import Modal from '../components/ui/Modal.jsx'
 import PortalMenu from '../components/ui/PortalMenu.jsx'
 import Chat, { ChatAvatar } from '../components/chat/Chat.jsx'
@@ -40,7 +40,7 @@ const FILTERS = [
   { key: 'unread', label: 'Unread' },
   { key: 'portal', label: 'Portal' },
   { key: 'website', label: 'Website' },
-  { key: 'closed', label: 'Closed' },
+  { key: 'closed', label: 'Locked' },
 ]
 
 const SOURCE_LABEL = { portal: 'Portal', website: 'Website' }
@@ -183,7 +183,6 @@ function Thread({ conv, isMobile, onBack, onChanged }) {
           </div>
         </div>
         <PortalMenu
-          mobileList
           trigger={
             <button type="button" aria-label="Conversation options" data-testid="messages-menu"
               style={{ width: 34, height: 34, borderRadius: 8, border: 'none', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -192,10 +191,10 @@ function Thread({ conv, isMobile, onBack, onChanged }) {
           }
           items={[
             ...(conv.session_id ? [{ label: 'Open session', icon: <ExternalLink size={13} />, onClick: () => navigate(`/sessions/${conv.session_id}`), testId: 'messages-open-session' }] : []),
-            { label: showHidden ? 'Hide hidden messages' : 'Show hidden messages', icon: showHidden ? <EyeOff size={13} /> : <Eye size={13} />, onClick: () => setShowHidden(v => !v), testId: 'messages-toggle-hidden' },
+            { label: showHidden ? 'Hide hidden' : 'Show hidden', icon: showHidden ? <EyeOff size={13} /> : <Eye size={13} />, onClick: () => setShowHidden(v => !v), testId: 'messages-toggle-hidden' },
             closed
-              ? { label: 'Reopen conversation', icon: <MessageSquare size={13} />, onClick: toggleClosed, testId: 'messages-toggle-closed' }
-              : { label: 'Close conversation\u2026', icon: <Lock size={13} />, onClick: () => setConfirmClose(true), danger: true, testId: 'messages-toggle-closed' },
+              ? { label: 'Unlock chat', icon: <LockOpen size={13} />, onClick: toggleClosed, testId: 'messages-toggle-closed' }
+              : { label: 'Lock chat', icon: <Lock size={13} />, onClick: () => setConfirmClose(true), testId: 'messages-toggle-closed' },
           ]} />
       </div>
 
@@ -238,27 +237,27 @@ function Thread({ conv, isMobile, onBack, onChanged }) {
       )}
       {closed && (
         <div data-testid="messages-closed-bar" style={{ padding: '12px 16px', borderTop: '1px solid var(--border)', background: 'var(--surface-raised)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, color: 'var(--text-muted)', flexShrink: 0 }}>
-          <span>Closed. {name.split(' ')[0]} can read this but not reply.</span>
+          <span>Locked. {name.split(' ')[0]} can read this but not reply.</span>
           <button type="button" onClick={toggleClosed} disabled={busy}
             style={{ background: 'none', border: 'none', color: '#6366f1', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13 }}>
-            Reopen
+            Unlock
           </button>
         </div>
       )}
       {error && <p role="alert" style={{ margin: 0, padding: '8px 16px', fontSize: 12, color: '#ef4444', flexShrink: 0 }}>{error}</p>}
       {confirmClose && (
-        <Modal title="Close this conversation?" onClose={() => setConfirmClose(false)} size="sm">
+        <Modal title="Lock this chat?" onClose={() => setConfirmClose(false)} size="sm">
           <p data-testid="messages-close-confirm" style={{ margin: '0 0 16px', fontSize: 14, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
-            {name.split(' ')[0]} will still be able to read it, but won't be able to reply. You can reopen it any time.
+            {name.split(' ')[0]} will still be able to read it, but won't be able to reply. You can unlock it any time.
           </p>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <button type="button" onClick={() => setConfirmClose(false)} data-testid="messages-close-cancel"
               style={{ height: 36, padding: '0 14px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
-              Keep open
+              Cancel
             </button>
             <button type="button" onClick={toggleClosed} disabled={busy} data-testid="messages-close-confirm-button"
               style={{ height: 36, padding: '0 14px', borderRadius: 8, border: 'none', background: '#dc2626', color: '#fff', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>
-              Close conversation
+              Lock chat
             </button>
           </div>
         </Modal>
