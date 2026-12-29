@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ChevronLeft, Eye, EyeOff, ExternalLink, Lock, LockOpen, MessageSquare, MoreHorizontal, Search } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, Eye, EyeOff, ExternalLink, Globe, ListChecks, Lock, LockOpen, MessageSquare, MoreHorizontal, Search } from 'lucide-react'
 import Modal from '../components/ui/Modal.jsx'
 import PortalMenu from '../components/ui/PortalMenu.jsx'
 import Chat, { ChatAvatar } from '../components/chat/Chat.jsx'
@@ -40,14 +40,26 @@ const APP_CHAT_VARS = {
   '--bk-accent-button-text': '#ffffff',
 }
 
-const FILTERS = [
-  { key: 'all', label: 'All' },
-  { key: 'unread', label: 'Unread' },
-  { key: 'portal', label: 'Portal' },
-  { key: 'shot_list', label: 'Shot lists' },
-  { key: 'website', label: 'Website' },
-  { key: 'closed', label: 'Locked' },
+// All and Unread are pills; the rest are in the Source menu.
+const SOURCE_FILTERS = [
+  { key: 'portal', label: 'Portal', Icon: MessageSquare },
+  { key: 'shot_list', label: 'Shot lists', Icon: ListChecks },
+  { key: 'website', label: 'Website', Icon: Globe },
+  { key: 'closed', label: 'Locked', Icon: Lock },
 ]
+
+// Below this width the list and the conversation take turns (one column).
+const SINGLE_COLUMN_QUERY = '(max-width: 999px)'
+
+function pillStyle(on) {
+  return {
+    padding: '5px 12px', borderRadius: 999, fontSize: 13, fontWeight: 500, cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'inherit',
+    display: 'inline-flex', alignItems: 'center', gap: 4,
+    border: '1px solid var(--border)',
+    background: on ? 'var(--text)' : 'var(--surface)',
+    color: on ? 'var(--surface)' : 'var(--text-secondary)',
+  }
+}
 
 const SOURCE_LABEL = { portal: 'Portal', website: 'Website', shot_list: 'Shot list' }
 const SOURCE_STYLE = {
@@ -305,6 +317,7 @@ export default function Messages() {
   const { id } = useParams()
   const navigate = useNavigate()
   const isMobile = useMediaQuery('(max-width: 767px)')
+  const singleColumn = useMediaQuery(SINGLE_COLUMN_QUERY)
 
   const [convos, setConvos] = useState(null)
   const [extra, setExtra] = useState(null)
@@ -382,8 +395,10 @@ export default function Messages() {
     navigate(`/messages/${c.id}`)
   }, [navigate, load])
 
-  const showList = !isMobile || !id
-  const showThread = !isMobile || !!id
+  const showList = !singleColumn || !id
+  const showThread = !singleColumn || !!id
+  const fullBleed = isMobile && !!id
+  const sourceFilter = SOURCE_FILTERS.find(s => s.key === filter) || null
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, height: '100%', minHeight: 0 }}>
@@ -403,21 +418,35 @@ export default function Messages() {
         </div>
       )}
 
-      <div style={{ display: 'flex', border: isMobile && id ? 'none' : '1px solid var(--border)', borderRadius: isMobile && id ? 0 : 12, overflow: 'hidden', flex: 1, minHeight: 0, margin: isMobile && id ? '-1rem -1rem -1rem' : 0, background: 'var(--surface)' }}>
+      <div style={{ display: 'flex', border: fullBleed ? 'none' : '1px solid var(--border)', borderRadius: fullBleed ? 0 : 12, overflow: 'hidden', flex: 1, minHeight: 0, margin: fullBleed ? '-1rem -1rem -1rem' : 0, background: 'var(--surface)' }}>
         {showList && (
-          <div style={{ width: isMobile ? '100%' : 400, flexShrink: 0, borderRight: isMobile ? 'none' : '1px solid var(--border)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-            <div role="tablist" aria-label="Filter messages" style={{ display: 'flex', gap: 6, padding: '10px 16px', borderBottom: '1px solid var(--border)', overflowX: 'auto', flexShrink: 0 }}>
-              {FILTERS.map(f => (
-                <button key={f.key} type="button" role="tab" aria-selected={filter === f.key} onClick={() => setFilter(f.key)} data-testid={`messages-filter-${f.key}`}
-                  style={{
-                    padding: '5px 12px', borderRadius: 999, fontSize: 13, fontWeight: 500, cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'inherit',
-                    border: '1px solid var(--border)',
-                    background: filter === f.key ? 'var(--text)' : 'var(--surface)',
-                    color: filter === f.key ? 'var(--surface)' : 'var(--text-secondary)',
-                  }}>
-                  {f.label}{f.key === 'unread' && unreadTotal > 0 ? ` · ${unreadTotal}` : ''}
-                </button>
-              ))}
+          <div style={{ width: singleColumn ? '100%' : 'clamp(280px, 40%, 400px)', flexShrink: 0, borderRight: singleColumn ? 'none' : '1px solid var(--border)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+            <div role="tablist" aria-label="Filter messages" style={{ display: 'flex', gap: 6, padding: '10px 16px', borderBottom: '1px solid var(--border)', alignItems: 'center', flexShrink: 0 }}>
+              <button type="button" role="tab" aria-selected={filter === 'all'} onClick={() => setFilter('all')} data-testid="messages-filter-all" style={pillStyle(filter === 'all')}>All</button>
+              <button type="button" role="tab" aria-selected={filter === 'unread'} onClick={() => setFilter('unread')} data-testid="messages-filter-unread" style={pillStyle(filter === 'unread')}>
+                Unread{unreadTotal > 0 ? ` \u00b7 ${unreadTotal}` : ''}
+              </button>
+              <PortalMenu
+                mobileList
+                triggerTestId="messages-filter-source"
+                triggerLabel={sourceFilter ? `Source: ${sourceFilter.label}` : 'Filter by source'}
+                trigger={
+                  <button type="button" tabIndex={-1} style={pillStyle(!!sourceFilter)}>
+                    {sourceFilter ? sourceFilter.label : 'Source'}
+                    <ChevronDown size={13} />
+                  </button>
+                }
+                items={SOURCE_FILTERS.map(s => ({
+                  label: s.label,
+                  testId: `messages-filter-${s.key}`,
+                  selected: s.key === filter,
+                  // Computer: a check beside the current source. Phone: the source's icon, and the list adds the check.
+                  icon: isMobile
+                    ? <s.Icon size={16} />
+                    : s.key === filter ? <Check size={13} /> : <span style={{ width: 13, display: 'inline-block' }} />,
+                  onClick: () => setFilter(s.key === filter ? 'all' : s.key),
+                }))}
+              />
             </div>
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }} data-testid="messages-list">
               {convos === null ? (
@@ -445,7 +474,7 @@ export default function Messages() {
         {showThread && (
           <div style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
             {selected ? (
-              <Thread key={selected.id} conv={selected} isMobile={isMobile} onBack={() => navigate('/messages')} onChanged={load} />
+              <Thread key={selected.id} conv={selected} isMobile={singleColumn} onBack={() => navigate('/messages')} onChanged={load} />
             ) : id && convos ? (
               <p data-testid="messages-not-found" style={{ margin: 0, padding: 24, fontSize: 14, color: 'var(--text-muted)' }}>
                 This conversation isn’t available. <Link to="/messages" style={{ color: '#6366f1' }}>Back to messages</Link>
