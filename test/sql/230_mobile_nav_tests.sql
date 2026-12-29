@@ -20,6 +20,7 @@ insert into r values
   ('5 rejected', not pg_temp.try(array['galleries','sessions','clients','financials','account'])),
   ('unknown key rejected', not pg_temp.try(array['galleries','invoices'])),
   ('poses allowed (127)', pg_temp.try(array['galleries','poses'])),
+  ('messages allowed (158)', pg_temp.try(array['galleries','messages'])),
   ('null element rejected', not pg_temp.try(array['galleries',null]));
 
 select case when ok then 'PASS ' else 'FAIL ' end || name from r;

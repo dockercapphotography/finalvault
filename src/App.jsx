@@ -10,6 +10,7 @@ import GalleryActivity from './routes/GalleryActivity.jsx'
 import Account from './routes/Account.jsx'
 import Bookmarked from './routes/Bookmarked.jsx'
 import PoseLibrary from './routes/PoseLibrary.jsx'
+import Messages from './routes/Messages.jsx'
 import PosePinReset, { AFTER_LOGIN_KEY } from './routes/PosePinReset.jsx'
 import Clients from './routes/Clients.jsx'
 import ClientDetail from './routes/ClientDetail.jsx'
@@ -162,6 +163,16 @@ export default function App() {
       <Route path="/galleries/:id/activity" element={
         <ProtectedRoute session={session}>
           <PageWrapper session={session}><GalleryActivity /></PageWrapper>
+        </ProtectedRoute>
+      } />
+      <Route path="/messages" element={
+        <ProtectedRoute session={session}>
+          <PageWrapper session={session}><Messages /></PageWrapper>
+        </ProtectedRoute>
+      } />
+      <Route path="/messages/:id" element={
+        <ProtectedRoute session={session}>
+          <PageWrapper session={session}><Messages /></PageWrapper>
         </ProtectedRoute>
       } />
       <Route path="/pose-library" element={
