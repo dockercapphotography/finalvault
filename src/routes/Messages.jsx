@@ -13,7 +13,7 @@ import { useLiveTopic, usePhotographerTopic } from '../hooks/useLiveTopic.js'
 import { LIVE_POLL_MS } from '../utils/liveBus.js'
 import {
   listConversations, getConversation, getMessages, getAllMessages, sendMessage, markRead, setClosed, hideMessage, unhideMessage,
-  conversationName, isUnread,
+  conversationName, isUnread, setViewingConversation,
 } from '../utils/messagesApi.js'
 
 // ── Messages (v1.7.2) ────────────────────────────────────────────────────
@@ -70,7 +70,7 @@ function subjectOf(c) {
 }
 
 function ConversationRow({ c, selected, onOpen }) {
-  const unread = isUnread(c)
+  const unread = isUnread(c) && !selected
   const count = Math.max(c.unread_count || 0, 1)
   const name = conversationName(c)
   const youPrefix = c.last_message_from_photographer ? 'You: ' : ''
@@ -340,6 +340,13 @@ export default function Messages() {
 
   const selected = inList || (extra && extra.id === id ? extra : null)
 
+  // The open conversation does not count as unread while you are looking at it.
+  const viewingId = selected?.id || null
+  useEffect(() => {
+    setViewingConversation(viewingId)
+    return () => setViewingConversation(null)
+  }, [viewingId])
+
   // Opening a conversation reads it (and again when a new client message lands while it is open).
   const readKey = selected && isUnread(selected) ? `${selected.id}:${selected.last_client_message_at}` : ''
   useEffect(() => {
@@ -348,7 +355,7 @@ export default function Messages() {
     markRead(selected.id).then(load).catch(() => { marked.current = '' })
   }, [readKey, selected, load])
 
-  const unreadTotal = useMemo(() => (convos || []).reduce((n, c) => n + (isUnread(c) ? Math.max(c.unread_count || 0, 1) : 0), 0), [convos])
+  const unreadTotal = useMemo(() => (convos || []).reduce((n, c) => n + (isUnread(c) && c.id !== viewingId ? Math.max(c.unread_count || 0, 1) : 0), 0), [convos, viewingId])
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase()

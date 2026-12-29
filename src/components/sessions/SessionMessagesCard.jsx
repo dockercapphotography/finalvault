@@ -7,7 +7,7 @@ import { updateSession } from '../../utils/sessionApi.js'
 import { useLiveTopic, usePhotographerTopic } from '../../hooks/useLiveTopic.js'
 import { LIVE_POLL_MS } from '../../utils/liveBus.js'
 import {
-  getSessionConversation, getMessages, sendMessage, markRead, startConversation, isUnread, MESSAGES_CHANGED,
+  getSessionConversation, getMessages, sendMessage, markRead, startConversation, isUnread, MESSAGES_CHANGED, setViewingConversation,
 } from '../../utils/messagesApi.js'
 
 // Session Detail -> Messages (v1.7.2).
@@ -57,6 +57,10 @@ function Note({ children, testId }) {
 function CardChat({ conv, firstName, onChanged }) {
   const id = conv.id
   const closed = !!conv.closed_at
+  useEffect(() => {
+    setViewingConversation(id)
+    return () => setViewingConversation(null)
+  }, [id])
   const [messages, setMessages] = useState(null)
   const [error, setError] = useState('')
   const marked = useRef('')

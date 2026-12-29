@@ -133,7 +133,19 @@ export async function startConversation(sessionId) {
   return data
 }
 
+// The conversation on screen right now (set by the Messages page and the Session
+// card). It is left out of the badge count while the tab is visible, so a message
+// that arrives in the chat you are reading does not flash as unread.
+let viewingConversation = null
+export function setViewingConversation(id) {
+  viewingConversation = id || null
+}
+
 export async function getUnreadCount() {
+  if (viewingConversation && document.visibilityState === 'visible') {
+    const counts = await getUnreadCounts()
+    if (counts) return Object.entries(counts).reduce((n, [id, c]) => (id === viewingConversation ? n : n + c), 0)
+  }
   const { data, error } = await supabase.rpc('photographer_unread_count')
   if (error) throw error
   return data || 0
