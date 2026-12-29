@@ -57,8 +57,91 @@ export const cardStyle = { background: 'var(--surface)', border: '1px solid var(
 
 export const primaryButton = {
   background: 'var(--accent)', color: 'var(--accent-fg)', textDecoration: 'none',
-  fontSize: 14, fontWeight: 600, padding: '8px 15px', borderRadius: 8, border: 'none',
+  fontSize: 13, fontWeight: 600, padding: '9px 18px', borderRadius: 10, border: 'none',
   cursor: 'pointer', whiteSpace: 'nowrap', display: 'inline-block',
+}
+
+export const ghostButton = {
+  background: 'transparent', color: 'var(--text)', textDecoration: 'none',
+  fontSize: 13, fontWeight: 600, padding: '8px 14px', borderRadius: 10,
+  border: '1px solid var(--border)', cursor: 'pointer', whiteSpace: 'nowrap', display: 'inline-block',
+}
+
+// The grey session name tag used in rows and tables.
+export function SessionTag({ children }) {
+  return (
+    <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-secondary)', background: 'var(--surface-raised)', borderRadius: 6, padding: '3px 8px', whiteSpace: 'nowrap' }}>
+      {children}
+    </span>
+  )
+}
+
+// A white card holding one group: a heading (with an optional count chip)
+// and divided rows. Use <ListRow> for the rows.
+export function GroupCard({ title, count, testid, children }) {
+  return (
+    <section data-testid={testid} style={{ ...cardStyle, padding: '20px 22px 8px' }}>
+      <div className="flex items-center gap-2.5" style={{ marginBottom: 2 }}>
+        <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>{title}</h2>
+        {count != null && (
+          <span style={{ fontSize: 12, fontWeight: 600, padding: '4px 9px', borderRadius: 999, background: 'var(--warning-subtle)', color: 'var(--warning)' }}>{count}</span>
+        )}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+export function ListRow({ icon: Icon, iconColor = 'var(--text-secondary)', title, meta, action, first = false, testid }) {
+  return (
+    <div data-testid={testid} className="flex items-center gap-3.5 flex-wrap"
+      style={{ padding: '14px 0', borderTop: first ? 'none' : '1px solid var(--border)' }}>
+      {Icon && <span style={{ color: iconColor, display: 'flex' }}><Icon size={18} /></span>}
+      <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+        <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--text)', overflowWrap: 'anywhere' }}>{title}</p>
+        {meta && <div className="flex items-center flex-wrap gap-2" style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--text-secondary)' }}>{meta}</div>}
+      </div>
+      {action && <div className="flex items-center gap-2">{action}</div>}
+    </div>
+  )
+}
+
+export function StatTile({ label, value, chip, tone = 'neutral' }) {
+  const [bg, fg] = TONES[tone]
+  return (
+    <div style={{ ...cardStyle, padding: '18px 20px' }}>
+      <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>{label}</p>
+      <p style={{ margin: '6px 0 0', fontSize: 26, fontWeight: 700, letterSpacing: '-.01em', color: 'var(--text)' }}>{value}</p>
+      {chip && (
+        <p style={{ margin: '8px 0 0' }}>
+          <span style={{ display: 'inline-block', fontSize: 12, fontWeight: 600, lineHeight: 1, padding: '5px 9px', borderRadius: 999, background: bg, color: fg, whiteSpace: 'nowrap' }}>{chip}</span>
+        </p>
+      )}
+    </div>
+  )
+}
+
+export function StatusPill({ tone = 'neutral', children }) {
+  const [bg, fg] = TONES[tone]
+  return <span style={{ display: 'inline-block', fontSize: 12, fontWeight: 600, lineHeight: 1, padding: '5px 9px', borderRadius: 999, background: bg, color: fg, whiteSpace: 'nowrap' }}>{children}</span>
+}
+
+export function FilterPills({ options, value, onChange }) {
+  return (
+    <div className="flex gap-2 flex-wrap" role="tablist">
+      {options.map(o => {
+        const on = o.id === value
+        return (
+          <button key={o.id} type="button" role="tab" aria-selected={on} onClick={() => onChange(o.id)}
+            style={{ fontSize: 13, fontWeight: 600, padding: '7px 14px', borderRadius: 999, whiteSpace: 'nowrap', cursor: 'pointer',
+              background: on ? 'var(--accent-soft)' : 'transparent', color: on ? 'var(--link)' : 'var(--text-secondary)',
+              border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}` }}>
+            {o.label} {o.count}
+          </button>
+        )
+      })}
+    </div>
+  )
 }
 
 // One row card. Give it `to` (in-app link) or `href` (plain link) to make the

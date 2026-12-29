@@ -119,56 +119,6 @@ export function PayAction({ inv, compact = false }) {
   )
 }
 
-function dueLine(inv) {
-  const parts = [`Invoice #${inv.invoice_number}`]
-  if (needsPayment(inv) && inv.next_due_date) {
-    parts.push(`${inv.is_overdue ? 'Was due' : 'Due'} ${shortDate(inv.next_due_date)}`)
-  }
-  return parts.join(' · ')
-}
-
-// "Needs payment" card: the amount due and the Pay action.
-export function DueInvoiceCard({ inv, token }) {
-  const partOfSchedule = (inv.schedule || []).length > 1 && Number(inv.next_amount) < Number(inv.balance_due)
-  return (
-    <div data-testid="portal-invoice-due" style={{ ...cardStyle, padding: 16, borderColor: inv.is_overdue ? 'var(--danger)' : 'var(--border)' }}>
-      <Link to={`/client/${token}/invoices/${inv.id}`} className="flex items-start gap-3.5" style={{ textDecoration: 'none' }}>
-        <IconTile icon={Receipt} tone={inv.is_overdue ? 'bad' : 'warn'} />
-        <div className="flex-1 min-w-0">
-          <p style={{ margin: 0, fontSize: 15, fontWeight: 600, color: 'var(--text)', overflowWrap: 'anywhere' }}>{invoiceTitle(inv)}</p>
-          <p style={{ margin: '3px 0 0', fontSize: 13, color: inv.is_overdue ? 'var(--danger)' : 'var(--text-muted)' }}>{dueLine(inv)}</p>
-        </div>
-        <div className="text-right shrink-0">
-          <p style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>{nextAmountText(inv)} due</p>
-          <p style={{ margin: '3px 0 0', fontSize: 12, color: 'var(--text-muted)' }}>
-            {partOfSchedule ? `of ${formatMoney(inv.balance_due)} left` : <StatusText inv={inv} />}
-          </p>
-        </div>
-        <ChevronRight size={16} className="shrink-0 mt-0.5" style={{ color: 'var(--text-muted)' }} />
-      </Link>
-      <div className="mt-3.5"><PayAction inv={inv} compact /></div>
-    </div>
-  )
-}
-
-export function PaidInvoiceRow({ inv, token }) {
-  const lastPaid = (inv.payments || []).map(p => p.paid_date).sort().pop()
-  return (
-    <Link to={`/client/${token}/invoices/${inv.id}`} data-testid="portal-invoice-paid"
-      className="flex items-center gap-3.5" style={{ ...cardStyle, padding: '14px 16px', textDecoration: 'none' }}>
-      <IconTile icon={CheckCircle} tone="ok" />
-      <div className="flex-1 min-w-0">
-        <p style={{ margin: 0, fontSize: 15, fontWeight: 600, color: 'var(--text)', overflowWrap: 'anywhere' }}>{invoiceTitle(inv)}</p>
-        <p style={{ margin: '3px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
-          Invoice #{inv.invoice_number}{lastPaid ? ` \u00b7 Paid ${shortDate(lastPaid)}` : ''}
-        </p>
-      </div>
-      <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)' }} className="shrink-0">{formatMoney(inv.total)}</span>
-      <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--text-muted)' }} />
-    </Link>
-  )
-}
-
 export function EmptyInvoices() {
   return (
     <div className="flex flex-col items-center justify-center py-16 text-center">
