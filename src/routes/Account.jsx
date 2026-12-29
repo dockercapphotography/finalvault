@@ -10,6 +10,7 @@ import CustomDomainSection from '../components/account/CustomDomainSection.jsx'
 import MicrositeSection from '../components/account/MicrositeSection.jsx'
 import WebImageBackfillSection from '../components/account/WebImageBackfillSection.jsx'
 import ZipJobMonitorSection from '../components/account/ZipJobMonitorSection.jsx'
+import StorageCheckSection from '../components/account/StorageCheckSection.jsx'
 import PosePinSection from '../components/account/PosePinSection.jsx'
 import InvoiceCatalogSection from '../components/account/InvoiceCatalogSection.jsx'
 import DefaultInvoicePlatformSection from '../components/account/DefaultInvoicePlatformSection.jsx'
@@ -2623,6 +2624,7 @@ export default function Account() {
       {activeTab === 'maintenance' && isAdmin && (
         <div className="space-y-6">
           <WebImageBackfillSection user={user} />
+          <StorageCheckSection />
           <ZipJobMonitorSection />
         </div>
       )}
