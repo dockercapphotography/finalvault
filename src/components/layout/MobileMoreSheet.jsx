@@ -190,7 +190,7 @@ function SheetContent({ picked, onClose, onPickedChange, badges }) {
   return <MoreMenu picked={picked} onNavigate={onClose} onCustomize={() => setView('customize')} badges={badges} />
 }
 
-export default function MobileMoreSheet({ open, onClose, picked, onPickedChange }) {
+export default function MobileMoreSheet({ open, onClose, picked, onPickedChange, badges }) {
   return (
     <BottomSheet open={open} onClose={onClose}>
       <SheetContent picked={picked} onClose={onClose} onPickedChange={onPickedChange} badges={badges} />
