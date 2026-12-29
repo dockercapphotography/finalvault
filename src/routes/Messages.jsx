@@ -9,6 +9,8 @@ import { supabase } from '../supabaseClient.js'
 import { getClientAvatarUrl } from '../utils/crmApi.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
+import { useLiveTopic, usePhotographerTopic } from '../hooks/useLiveTopic.js'
+import { LIVE_POLL_MS } from '../utils/liveBus.js'
 import {
   listConversations, getConversation, getMessages, getAllMessages, sendMessage, markRead, setClosed, hideMessage, unhideMessage,
   conversationName, isUnread,
@@ -139,11 +141,13 @@ function Thread({ conv, isMobile, onBack, onChanged }) {
     }
   }, [id, showHidden])
 
+  const liveTopic = usePhotographerTopic()
+  const live = useLiveTopic(liveTopic, load)
   useEffect(() => {
     load()
-    const t = setInterval(() => { if (document.visibilityState === 'visible') load() }, POLL_MS)
+    const t = setInterval(() => { if (document.visibilityState === 'visible') load() }, live ? LIVE_POLL_MS : POLL_MS)
     return () => clearInterval(t)
-  }, [load])
+  }, [load, live])
 
   async function handlePost(text) {
     await sendMessage(id, text)
@@ -317,11 +321,13 @@ export default function Messages() {
     }
   }, [])
 
+  const liveTopic = usePhotographerTopic()
+  const live = useLiveTopic(liveTopic, load)
   useEffect(() => {
     load()
-    const t = setInterval(() => { if (document.visibilityState === 'visible') load() }, POLL_MS)
+    const t = setInterval(() => { if (document.visibilityState === 'visible') load() }, live ? LIVE_POLL_MS : POLL_MS)
     return () => clearInterval(t)
-  }, [load])
+  }, [load, live])
 
   // A conversation opened by link that is not in the list yet (just started).
   const inList = convos && id ? convos.find(c => c.id === id) : null

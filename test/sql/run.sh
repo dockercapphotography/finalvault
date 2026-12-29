@@ -75,8 +75,9 @@ fresh_db fvtest_zh && run_check fvtest_zh 319_no_test_emails_tests.sql
 fresh_db fvtest_zi && run_check fvtest_zi 320_messages_core_tests.sql
 fresh_db fvtest_zj && run_check fvtest_zj 321_messages_unhide_tests.sql
 fresh_db fvtest_zk && run_check fvtest_zk 322_messages_unread_counts_tests.sql
+fresh_db fvtest_zl && run_check fvtest_zl 323_messages_realtime_tests.sql
 
-for db in fvtest_a fvtest_b fvtest_c fvtest_d fvtest_e fvtest_f fvtest_g fvtest_h fvtest_i fvtest_j fvtest_k fvtest_l fvtest_m fvtest_n fvtest_o fvtest_p fvtest_q fvtest_r fvtest_s fvtest_t fvtest_u fvtest_v fvtest_w fvtest_x fvtest_y fvtest_z fvtest_za fvtest_zb fvtest_zc fvtest_zd fvtest_ze fvtest_zf fvtest_zg fvtest_zh fvtest_zi fvtest_zj fvtest_zk; do dropdb --if-exists "$db" >/dev/null 2>&1; done
+for db in fvtest_a fvtest_b fvtest_c fvtest_d fvtest_e fvtest_f fvtest_g fvtest_h fvtest_i fvtest_j fvtest_k fvtest_l fvtest_m fvtest_n fvtest_o fvtest_p fvtest_q fvtest_r fvtest_s fvtest_t fvtest_u fvtest_v fvtest_w fvtest_x fvtest_y fvtest_z fvtest_za fvtest_zb fvtest_zc fvtest_zd fvtest_ze fvtest_zf fvtest_zg fvtest_zh fvtest_zi fvtest_zj fvtest_zk fvtest_zl; do dropdb --if-exists "$db" >/dev/null 2>&1; done
 
 if [ "$failures" -gt 0 ]; then echo "$failures test file(s) failed"; exit 1; fi
 echo "All database checks passed"

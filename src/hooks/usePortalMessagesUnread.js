@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { listPortalConversations, unreadConversationCount, PORTAL_MESSAGES_CHANGED } from '../utils/portalMessages.js'
+import { subscribeTopic } from '../utils/liveBus.js'
 
 // How many of the client's conversations have a reply they have not read,
 // for the dot on the portal's Messages link. Every portal page builds its own
@@ -30,7 +31,8 @@ export function usePortalMessagesUnread(token) {
     look(false)
     const onChanged = () => look(true)
     window.addEventListener(PORTAL_MESSAGES_CHANGED, onChanged)
-    return () => { cancelled = true; window.removeEventListener(PORTAL_MESSAGES_CHANGED, onChanged) }
+    const offLive = subscribeTopic(`portal:${token}`, onChanged, null)
+    return () => { cancelled = true; offLive(); window.removeEventListener(PORTAL_MESSAGES_CHANGED, onChanged) }
   }, [token])
 
   return n

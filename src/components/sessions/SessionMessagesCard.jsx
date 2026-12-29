@@ -4,6 +4,8 @@ import { MessageSquare } from 'lucide-react'
 import SessionSection from './SessionSection.jsx'
 import Chat from '../chat/Chat.jsx'
 import { updateSession } from '../../utils/sessionApi.js'
+import { useLiveTopic, usePhotographerTopic } from '../../hooks/useLiveTopic.js'
+import { LIVE_POLL_MS } from '../../utils/liveBus.js'
 import {
   getSessionConversation, getMessages, sendMessage, markRead, startConversation, isUnread, MESSAGES_CHANGED,
 } from '../../utils/messagesApi.js'
@@ -68,11 +70,13 @@ function CardChat({ conv, firstName, onChanged }) {
     }
   }, [id])
 
+  const topic = usePhotographerTopic()
+  const live = useLiveTopic(topic, load)
   useEffect(() => {
     load()
-    const t = setInterval(() => { if (document.visibilityState === 'visible') load() }, POLL_MS)
+    const t = setInterval(() => { if (document.visibilityState === 'visible') load() }, live ? LIVE_POLL_MS : POLL_MS)
     return () => clearInterval(t)
-  }, [load])
+  }, [load, live])
 
   // Seeing the chat reads it (and again when a new client message lands while it is open).
   const readKey = isUnread(conv) ? `${id}:${conv.last_client_message_at}` : ''
@@ -128,13 +132,15 @@ export default function SessionMessagesCard({ session, onSessionChange, onToast 
     }
   }, [sessionId])
 
+  const topic = usePhotographerTopic()
+  const live = useLiveTopic(hasClient && chatOn ? topic : null, loadConv)
   useEffect(() => {
     if (!hasClient || !chatOn) return undefined
     loadConv()
-    const t = setInterval(() => { if (document.visibilityState === 'visible') loadConv() }, POLL_MS)
+    const t = setInterval(() => { if (document.visibilityState === 'visible') loadConv() }, live ? LIVE_POLL_MS : POLL_MS)
     window.addEventListener(MESSAGES_CHANGED, loadConv)
     return () => { clearInterval(t); window.removeEventListener(MESSAGES_CHANGED, loadConv) }
-  }, [hasClient, chatOn, loadConv])
+  }, [hasClient, chatOn, loadConv, live])
 
   async function toggle() {
     setBusy(true)

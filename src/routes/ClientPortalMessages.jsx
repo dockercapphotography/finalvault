@@ -19,6 +19,9 @@ import ClientPortalLayout from '../components/layout/ClientPortalLayout.jsx'
 // a full-screen conversation on a phone (/client/:token/messages/:sessionId).
 // Messages are text only. It looks again every 8 seconds while open.
 
+import { useLiveTopic } from '../hooks/useLiveTopic.js'
+import { LIVE_POLL_MS } from '../utils/liveBus.js'
+
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 const POLL_MS = 8000
 
@@ -90,11 +93,12 @@ function Thread({ token, conv, showBack, onBack, onChanged }) {
     }
   }, [token, sessionId])
 
+  const live = useLiveTopic(token ? `portal:${token}` : null, load)
   useEffect(() => {
     load()
-    const t = setInterval(() => { if (document.visibilityState === 'visible') load() }, POLL_MS)
+    const t = setInterval(() => { if (document.visibilityState === 'visible') load() }, live ? LIVE_POLL_MS : POLL_MS)
     return () => clearInterval(t)
-  }, [load])
+  }, [load, live])
 
   // Opening the conversation reads it (and again when a reply lands while it is open).
   const readKey = conv.unread ? `${sessionId}:${conv.last_message_at}` : ''
@@ -196,12 +200,13 @@ export default function ClientPortalMessages() {
     }
   }, [token])
 
+  const live = useLiveTopic(ready && token ? `portal:${token}` : null, loadConvos)
   useEffect(() => {
     if (!ready) return undefined
     loadConvos()
-    const t = setInterval(() => { if (document.visibilityState === 'visible') loadConvos() }, POLL_MS)
+    const t = setInterval(() => { if (document.visibilityState === 'visible') loadConvos() }, live ? LIVE_POLL_MS : POLL_MS)
     return () => clearInterval(t)
-  }, [ready, loadConvos])
+  }, [ready, loadConvos, live])
 
   if (notFound) {
     return (

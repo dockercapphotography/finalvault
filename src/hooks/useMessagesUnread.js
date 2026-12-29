@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { supabase } from '../supabaseClient.js'
 import { getUnreadCount, MESSAGES_CHANGED } from '../utils/messagesApi.js'
+import { subscribeTopic } from '../utils/liveBus.js'
 
 // How many conversations have a client message you have not read, for the
 // badge on the Messages page link (sidebar and phone bar). One shared count
@@ -9,6 +11,10 @@ import { getUnreadCount, MESSAGES_CHANGED } from '../utils/messagesApi.js'
 
 let count = 0
 let started = false
+let live = false
+let liveId = null
+let unsubLive = null
+let tick = 0
 const listeners = new Set()
 
 function publish(n) {
@@ -24,7 +30,21 @@ function start() {
   if (started) return
   started = true
   refresh()
-  setInterval(() => { if (document.visibilityState === 'visible') refresh() }, 20000)
+  // Live pings (sql/161) keep the badge current; the timer is the safety net
+  // (every 20 seconds, or every minute while the live socket is healthy).
+  setInterval(() => {
+    tick += 1
+    if (document.visibilityState === 'visible' && (!live || tick % 3 === 0)) refresh()
+  }, 20000)
+  supabase.auth.onAuthStateChange((_event, authSession) => {
+    const id = authSession?.user?.id || null
+    if (id === liveId) return
+    liveId = id
+    if (unsubLive) { unsubLive(); unsubLive = null }
+    live = false
+    // Out of the auth callback, so the subscribe cannot wait on the auth lock.
+    if (id) setTimeout(() => { if (liveId === id) unsubLive = subscribeTopic(`photographer:${id}`, refresh, v => { live = v }) }, 0)
+  })
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh() })
   window.addEventListener(MESSAGES_CHANGED, refresh)
 }
