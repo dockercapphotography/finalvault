@@ -21,6 +21,7 @@ import ClientPortalLayout from '../components/layout/ClientPortalLayout.jsx'
 
 import { useLiveTopic } from '../hooks/useLiveTopic.js'
 import { LIVE_POLL_MS } from '../utils/liveBus.js'
+import { newGalleryCount } from '../utils/portalHome.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 const POLL_MS = 8000
@@ -263,6 +264,7 @@ export default function ClientPortalMessages() {
       pendingContracts={(data.contracts || []).filter(c => c.status !== 'signed').length}
       pendingQuestionnaires={(data.pending_questionnaires || []).length}
       pendingInvoices={pendingInvoiceCount(data)}
+      pendingGalleries={newGalleryCount(data)}
       pendingShotLists={pendingShotListCount(data)}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, height: '100%', minHeight: 0, maxWidth: 960 }}>

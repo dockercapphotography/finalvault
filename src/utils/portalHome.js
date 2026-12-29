@@ -59,6 +59,11 @@ export function newGallery(data) {
   return (data?.galleries || []).find(g => isGalleryOpen(g) && g.viewed === false) || null
 }
 
+// Open galleries the client has never opened: the Galleries badge.
+export function newGalleryCount(data) {
+  return (data?.galleries || []).filter(g => isGalleryOpen(g) && g.viewed === false).length
+}
+
 export function latestGallery(data) {
   return (data?.galleries || []).find(isGalleryOpen) || null
 }

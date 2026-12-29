@@ -8,6 +8,7 @@ import PortalPasswordGate from '../components/layout/PortalPasswordGate.jsx'
 import ClientPortalLayout from '../components/layout/ClientPortalLayout.jsx'
 import PortalThemeToggle from '../components/layout/PortalThemeToggle.jsx'
 import { CountBadge } from '../components/layout/ClientPortalSidebar.jsx'
+import { newGalleryCount } from '../utils/portalHome.js'
 
 // The phone's "More" screen (v1.7.2): the sections that do not fit the
 // bottom bar, each with what is waiting in it, and the Appearance switch.
@@ -114,6 +115,7 @@ export default function ClientPortalMore() {
       pendingContracts={contracts}
       pendingQuestionnaires={forms}
       pendingInvoices={invoices}
+      pendingGalleries={newGalleryCount(data)}
       pendingShotLists={shotLists}
     >
       <div className="space-y-5" style={{ maxWidth: 560 }}>

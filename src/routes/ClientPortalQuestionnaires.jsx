@@ -6,6 +6,7 @@ import { pendingInvoiceCount } from '../utils/portalInvoices.js'
 import { pendingShotListCount } from '../utils/portalShotLists.js'
 import PortalPasswordGate from '../components/layout/PortalPasswordGate.jsx'
 import ClientPortalLayout from '../components/layout/ClientPortalLayout.jsx'
+import { newGalleryCount } from '../utils/portalHome.js'
 
 function QuestionnaireRow({ questionnaire }) {
   return (
@@ -103,6 +104,7 @@ export default function ClientPortalQuestionnaires() {
       pendingContracts={pendingContracts.length}
       pendingQuestionnaires={questionnaires.length}
       pendingInvoices={pendingInvoiceCount(data)}
+      pendingGalleries={newGalleryCount(data)}
       pendingShotLists={pendingShotListCount(data)}
     >
       <div className="space-y-5" style={{ maxWidth: 560 }}>

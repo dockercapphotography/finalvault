@@ -7,6 +7,7 @@ import { listPortalConversations, PORTAL_MESSAGES_CHANGED } from '../utils/porta
 import { buildHome, clientFirstName, isPendingSession, lastMessageLine } from '../utils/portalHome.js'
 import { btnPrimary, Chip, DateTile, SessionWhen, coverUrl } from '../components/portal/PortalBits.jsx'
 import CopyCode from '../components/portal/CopyCode.jsx'
+import OpenGalleryLink from '../components/portal/OpenGalleryLink.jsx'
 
 // -- Client Portal Home (v1.7.2) ---------------------------------------------
 // The first screen a client sees: a big card for a gallery they have not
@@ -14,7 +15,7 @@ import CopyCode from '../components/portal/CopyCode.jsx'
 // its to-dos right there. When nothing is waiting it says so and shows the
 // latest gallery instead. See utils/portalHome.js for what counts.
 
-function Hero({ gallery }) {
+function Hero({ gallery, client }) {
   const hasCodes = gallery.require_password || gallery.require_download_pin
   return (
     <section data-testid="portal-home-hero" className="relative overflow-hidden"
@@ -37,10 +38,10 @@ function Hero({ gallery }) {
             </div>
           )}
         </div>
-        <a href={`/g/${gallery.share_token}`} target="_blank" rel="noopener noreferrer"
+        <OpenGalleryLink gallery={gallery} client={client}
           style={{ textDecoration: 'none', fontSize: 14, fontWeight: 600, background: '#fff', color: '#101828', padding: '11px 20px', borderRadius: 10, whiteSpace: 'nowrap' }}>
           Open gallery
-        </a>
+        </OpenGalleryLink>
       </div>
     </section>
   )
@@ -152,7 +153,7 @@ function MessagesCard({ token, home }) {
   )
 }
 
-function AllSet({ latest }) {
+function AllSet({ latest, client }) {
   return (
     <>
       <section data-testid="home-all-set" className="flex items-center gap-4 flex-wrap"
@@ -179,7 +180,7 @@ function AllSet({ latest }) {
             <p style={{ margin: 0, fontSize: 12, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Latest gallery</p>
             <p style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--text)' }}>{latest.title}</p>
             <div>
-              <a href={`/g/${latest.share_token}`} target="_blank" rel="noopener noreferrer" style={btnPrimary}>Open gallery</a>
+              <OpenGalleryLink gallery={latest} client={client} style={btnPrimary}>Open gallery</OpenGalleryLink>
             </div>
           </div>
         </section>
@@ -221,10 +222,10 @@ function HomeBody({ token, data }) {
 
       <div className="grid gap-6 items-start lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="flex flex-col gap-5 min-w-0">
-          {home.hero && <Hero gallery={home.hero} />}
+          {home.hero && <Hero gallery={home.hero} client={data.client} />}
 
           {home.allSet ? (
-            <AllSet latest={home.hero ? null : home.latest} />
+            <AllSet latest={home.hero ? null : home.latest} client={data.client} />
           ) : (
             <>
               <div className="flex items-baseline justify-between">

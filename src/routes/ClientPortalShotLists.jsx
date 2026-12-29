@@ -6,6 +6,7 @@ import { pendingInvoiceCount } from '../utils/portalInvoices.js'
 import { pendingShotListCount, portalShotListUrl } from '../utils/portalShotLists.js'
 import PortalPasswordGate from '../components/layout/PortalPasswordGate.jsx'
 import ClientPortalLayout from '../components/layout/ClientPortalLayout.jsx'
+import { newGalleryCount } from '../utils/portalHome.js'
 
 // Client portal: the client's shot lists (v1.7.0 step 9, sql/143). One card
 // per list whose link is on: the session and date, how many poses, the
@@ -151,6 +152,7 @@ export default function ClientPortalShotLists() {
       pendingContracts={(data.contracts || []).filter(c => c.status !== 'signed').length}
       pendingQuestionnaires={(data.pending_questionnaires || []).length}
       pendingInvoices={pendingInvoiceCount(data)}
+      pendingGalleries={newGalleryCount(data)}
       pendingShotLists={pendingShotListCount(data)}
     >
       <div className="space-y-5" style={{ maxWidth: 560 }}>

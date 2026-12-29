@@ -15,6 +15,7 @@ import {
   queueZip, shouldQueueZip, getGalleryPhotographerEmail
 } from '../utils/clientApi.js'
 import { getTheme } from '../utils/themes.js'
+import { getStoredDownloadPin, clearStoredDownloadPin } from '../utils/portalGalleryAccess.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -628,7 +629,7 @@ export default function ClientGalleryView() {
   function handleDownloadSingle(image, hires = false) {
     if (!gallery.allow_downloads || image.allow_downloads === false) return
     if (gallery.require_download_pin) {
-      setPendingDownload({ type: 'single', image, hires }); setShowPinGate(true)
+      requestPin({ type: 'single', image, hires })
     } else {
       if (hires) downloadHiRes(image.original_r2_key, image.file_name, token, null)
       else downloadWebSize(image.original_r2_key, image.file_name.replace(/\.[^.]+$/, '_web.jpg'), token, null, image.watermark_id, image.web_r2_key || null)
@@ -646,7 +647,7 @@ export default function ClientGalleryView() {
   function handleDownloadZip(hires = false, which = 'all') {
     const list = which === 'favorites' ? downloadableFavorites : downloadableImages
     if (!gallery.allow_downloads || !list.length) return
-    if (gallery.require_download_pin) { setPendingDownload({ type: 'zip', hires, which }); setShowPinGate(true) }
+    if (gallery.require_download_pin) requestPin({ type: 'zip', hires, which })
     else doZipDownload(null, hires, which)
   }
 
@@ -721,6 +722,35 @@ export default function ClientGalleryView() {
       await new Promise(r => setTimeout(r, 1200))
     } catch (err) { console.error(err) }
     finally { setDownloadingZip(false); setZipProgress(null) }
+  }
+
+  // Runs the download a PIN was needed for.
+  async function runPinned(pending, pin) {
+    if (pending?.type === 'single') {
+      if (pending.hires) await downloadHiRes(pending.image.original_r2_key, pending.image.file_name, token, pin)
+      else await downloadWebSize(pending.image.original_r2_key, pending.image.file_name.replace(/\.[^.]+$/, '_web.jpg'), token, pin, pending.image.watermark_id, pending.image.web_r2_key || null)
+      if (!isPreview) logActivity(gallery.id, viewer?.id, 'download_single', pending.image.id)
+    } else {
+      await doZipDownload(pin, pending?.hires || false, pending?.which || 'all')
+    }
+  }
+
+  // v1.7.2: a client who opened this gallery from their portal has the PIN
+  // saved on this device. Try it first (the database still checks it); only
+  // ask when there is none or it is out of date.
+  async function requestPin(pending) {
+    const saved = getStoredDownloadPin(gallery.id)
+    if (saved) {
+      let valid = false
+      try { valid = await verifyDownloadPin(gallery.id, saved) } catch { valid = false }
+      if (valid) {
+        try { await runPinned(pending, saved) } catch (err) { console.error(err) }
+        return
+      }
+      clearStoredDownloadPin(gallery.id)
+    }
+    setPendingDownload(pending)
+    setShowPinGate(true)
   }
 
   async function handlePinSubmit(pin) {

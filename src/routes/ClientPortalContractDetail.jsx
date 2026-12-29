@@ -6,6 +6,7 @@ import { pendingInvoiceCount } from '../utils/portalInvoices.js'
 import { pendingShotListCount } from '../utils/portalShotLists.js'
 import PortalPasswordGate from '../components/layout/PortalPasswordGate.jsx'
 import ClientPortalLayout from '../components/layout/ClientPortalLayout.jsx'
+import { newGalleryCount } from '../utils/portalHome.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -116,6 +117,7 @@ export default function ClientPortalContractDetail() {
         pendingContracts={pending.length}
         pendingQuestionnaires={(data.pending_questionnaires || []).length}
         pendingInvoices={pendingInvoiceCount(data)}
+        pendingGalleries={newGalleryCount(data)}
         pendingShotLists={pendingShotListCount(data)}
       >
         <div className="flex flex-col items-center justify-center py-16 text-center">
@@ -135,6 +137,7 @@ export default function ClientPortalContractDetail() {
       pendingContracts={pending.length}
       pendingQuestionnaires={(data.pending_questionnaires || []).length}
       pendingInvoices={pendingInvoiceCount(data)}
+        pendingGalleries={newGalleryCount(data)}
       pendingShotLists={pendingShotListCount(data)}
     >
       <div className="space-y-4" style={{ maxWidth: 560 }}>

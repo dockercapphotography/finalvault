@@ -6,6 +6,7 @@ import { pendingInvoiceCount } from '../utils/portalInvoices.js'
 import { pendingShotListCount } from '../utils/portalShotLists.js'
 import PortalPasswordGate from '../components/layout/PortalPasswordGate.jsx'
 import ClientPortalLayout from '../components/layout/ClientPortalLayout.jsx'
+import { newGalleryCount } from '../utils/portalHome.js'
 
 // Client genuinely still has something to do: review and sign.
 function NeedsSignatureRow({ contract }) {
@@ -163,6 +164,7 @@ export default function ClientPortalContracts() {
       pendingContracts={needsSignature.length}
       pendingQuestionnaires={(data.pending_questionnaires || []).length}
       pendingInvoices={pendingInvoiceCount(data)}
+      pendingGalleries={newGalleryCount(data)}
       pendingShotLists={pendingShotListCount(data)}
     >
       <div className="space-y-5" style={{ maxWidth: 560 }}>

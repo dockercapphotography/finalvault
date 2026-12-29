@@ -8,6 +8,7 @@ import { lastMessageLine, needsSignature, sessionItems, sessionProgress, session
 import { portalShotListUrl } from '../utils/portalShotLists.js'
 import { btnPrimary, Chip, coverUrl, SessionWhen } from '../components/portal/PortalBits.jsx'
 import CopyCode from '../components/portal/CopyCode.jsx'
+import OpenGalleryLink from '../components/portal/OpenGalleryLink.jsx'
 
 // -- Client Portal Session page (v1.7.2) -------------------------------------
 // Everything for one shoot: how ready the client is, the paperwork, the shot
@@ -106,7 +107,7 @@ function ShotLists({ items, data }) {
   )
 }
 
-function Photos({ items }) {
+function Photos({ items, client }) {
   if (!items.galleries.length) return null
   return (
     <section data-testid="session-photos" style={card}>
@@ -124,7 +125,7 @@ function Photos({ items }) {
                 {g.require_download_pin && g.plain_download_pin && <CopyCode label="Download PIN" value={g.plain_download_pin} />}
               </div>
             </div>
-            <a href={`/g/${g.share_token}`} target="_blank" rel="noopener noreferrer" style={btnPrimary}>Open gallery</a>
+            <OpenGalleryLink gallery={g} client={client} style={btnPrimary}>Open gallery</OpenGalleryLink>
           </div>
         ))}
       </div>
@@ -204,7 +205,7 @@ function SessionBody({ token, data, sessionId }) {
       <div className={`grid gap-5 items-start${conversation ? ' lg:grid-cols-[minmax(0,1fr)_320px]' : ''}`}>
         <div className="flex flex-col gap-5 min-w-0">
           <Progress progress={progress} todos={todos} />
-          <Photos items={items} />
+          <Photos items={items} client={data.client} />
           <Paperwork items={items} token={token} />
           <ShotLists items={items} data={data} />
         </div>
