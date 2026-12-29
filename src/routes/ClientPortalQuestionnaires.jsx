@@ -23,7 +23,7 @@ export default function ClientPortalQuestionnaires() {
                   text="You're all caught up -- completed questionnaires don't stay listed here." />
               ) : (
                 <>
-                  <h2 style={{ margin: '0 0 -8px', fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>To do</h2>
+                  <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>To do</h2>
                   {questionnaires.map(q => (
                     <a key={q.session_id} href={`/submit/${q.submit_token}?q=${q.questionnaire_id}`}
                       className="flex items-center gap-4 flex-wrap" style={{ ...cardStyle, padding: 22, textDecoration: 'none' }}>
