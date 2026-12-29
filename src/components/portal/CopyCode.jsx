@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 
 // A gallery password, download PIN or shot-list code the client can tap to
-// copy (v1.7.2). `dark` is for use on top of a photo.
+// copy (v1.7.2). Small on purpose: it reads as text with a copy icon, not a
+// button, so it does not cover the photo. `dark` is for use on top of a photo.
 async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text)
@@ -33,23 +34,23 @@ export default function CopyCode({ label, value, dark = false }) {
     e.stopPropagation()
     const ok = await copyText(String(value))
     setState(ok ? 'copied' : 'failed')
-    setTimeout(() => setState('idle'), 1600)
+    setTimeout(() => setState('idle'), 1500)
   }
 
   const colors = dark
-    ? { background: 'rgba(255,255,255,.16)', color: '#fff', border: '1px solid rgba(255,255,255,.28)' }
-    : { background: 'var(--surface-raised)', color: 'var(--text)', border: '1px solid var(--border)' }
+    ? { background: 'rgba(255,255,255,.14)', color: '#fff' }
+    : { background: 'var(--surface-raised)', color: 'var(--text)' }
 
   return (
     <button type="button" onClick={onClick} data-testid="copy-code" aria-label={`Copy ${label} ${value}`}
-      className="inline-flex items-center gap-2"
-      style={{ ...colors, borderRadius: 999, padding: '6px 12px', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>
-      <span style={{ opacity: .85 }}>{label}</span>
-      <span className="font-mono" style={{ fontWeight: 700, fontSize: 13 }}>{value}</span>
-      {state === 'copied' ? <Check size={14} /> : <Copy size={14} style={{ opacity: .8 }} />}
-      <span aria-live="polite" style={{ fontSize: 11, fontWeight: 600, minWidth: 0 }}>
-        {state === 'copied' ? 'Copied' : state === 'failed' ? 'Press and hold to copy' : ''}
+      className="inline-flex items-center gap-1.5"
+      style={{ ...colors, border: 'none', borderRadius: 6, padding: '3px 8px', fontSize: 11, lineHeight: 1.3, cursor: 'pointer', fontFamily: 'inherit' }}>
+      <span style={{ opacity: .8 }}>{label}</span>
+      <span className="font-mono" style={{ fontWeight: 700, fontSize: 12 }}>
+        {state === 'copied' ? 'Copied' : state === 'failed' ? 'Hold to copy' : value}
       </span>
+      {state === 'copied' ? <Check size={12} /> : <Copy size={12} style={{ opacity: .75 }} />}
+      <span aria-live="polite" className="sr-only">{state === 'copied' ? 'Copied' : ''}</span>
     </button>
   )
 }

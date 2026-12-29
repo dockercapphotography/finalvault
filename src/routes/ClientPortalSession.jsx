@@ -84,7 +84,7 @@ function Paperwork({ items, token }) {
         )
       })}
       {questionnaires.map(q => (
-        <Line key={`q${q.questionnaire_id}`} title={q.questionnaire_name || 'Questionnaire'} chip={<Chip tone="warn">To fill in</Chip>}
+        <Line key={`q${q.questionnaire_id}`} title="Complete your Questionnaire" detail={q.questionnaire_name || ''} chip={<Chip tone="warn">To fill in</Chip>}
           action={<a href={`/submit/${q.submit_token}?q=${q.questionnaire_id}`} style={linkStyle}>Fill in</a>} />
       ))}
     </section>
@@ -216,14 +216,14 @@ function SessionBody({ token, data, sessionId }) {
         {pending && <p style={{ margin: '8px 0 0', fontSize: 14, color: 'var(--text-muted)' }}>Waiting for your photographer to confirm this one.</p>}
       </header>
 
-      <div className="flex flex-wrap gap-5 items-start">
-        <div className="flex flex-col gap-5 min-w-0" style={{ flex: '999 1 480px' }}>
+      <div className="grid gap-5 items-start lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="flex flex-col gap-5 min-w-0">
           <Progress progress={progress} todos={todos} />
           <Photos items={items} />
           <Paperwork items={items} token={token} />
           <ShotLists items={items} data={data} />
         </div>
-        <aside className="flex flex-col gap-5 min-w-0" style={{ flex: '1 1 280px', maxWidth: 360 }}>
+        <aside className="grid gap-5 min-w-0 items-start sm:grid-cols-2 lg:grid-cols-1">
           <Details session={session} />
           <Messages token={token} session={session} conversation={conversation} />
         </aside>

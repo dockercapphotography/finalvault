@@ -31,7 +31,7 @@ function Hero({ gallery }) {
           <p style={{ margin: '0 0 6px', fontSize: 12, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase' }}>New gallery</p>
           <p style={{ margin: 0, fontSize: 26, fontWeight: 700, letterSpacing: '-.01em', lineHeight: 1.15 }}>{gallery.title}</p>
           {hasCodes && (
-            <div className="flex flex-wrap gap-2" style={{ marginTop: 10 }}>
+            <div className="flex flex-wrap gap-1.5" style={{ marginTop: 10 }}>
               {gallery.require_password && gallery.plain_password && <CopyCode label="Password" value={gallery.plain_password} dark />}
               {gallery.require_download_pin && gallery.plain_download_pin && <CopyCode label="Download PIN" value={gallery.plain_download_pin} dark />}
             </div>
@@ -216,8 +216,8 @@ function HomeBody({ token, data }) {
         <p style={{ margin: '6px 0 0', fontSize: 15, color: 'var(--text-muted)' }}>Here is what is happening with your sessions.</p>
       </header>
 
-      <div className="flex flex-wrap gap-6 items-start">
-        <div className="flex flex-col gap-5 min-w-0" style={{ flex: '999 1 520px' }}>
+      <div className="grid gap-6 items-start lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="flex flex-col gap-5 min-w-0">
           {home.hero && <Hero gallery={home.hero} />}
 
           {home.allSet ? (
@@ -242,7 +242,7 @@ function HomeBody({ token, data }) {
         </div>
 
         {showRail && (
-          <aside className="flex flex-col gap-4 min-w-0" style={{ flex: '1 1 280px', maxWidth: 340 }}>
+          <aside className="grid gap-4 min-w-0 items-start sm:grid-cols-2 lg:grid-cols-1">
             {home.nextShoot && <NextShoot session={home.nextShoot} token={token} />}
             {hasChat && <MessagesCard token={token} home={home} />}
           </aside>

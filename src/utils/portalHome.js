@@ -102,7 +102,7 @@ export function todosFor(data, sessionId, token) {
     if (!same(q.session_id)) continue
     out.push({
       key: `form-${q.session_id}-${q.questionnaire_id}`, kind: 'questionnaire',
-      title: q.questionnaire_name ? `Fill in ${q.questionnaire_name}` : 'Fill in your questionnaire', detail: '',
+      title: 'Complete your Questionnaire', detail: q.questionnaire_name || '',
       action: 'Fill in', href: `/submit/${q.submit_token}?q=${q.questionnaire_id}`,
     })
   }
