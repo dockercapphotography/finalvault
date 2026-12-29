@@ -1,17 +1,25 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { Search } from 'lucide-react'
+import { MapPin, Search } from 'lucide-react'
 import { usePortalData } from '../hooks/usePortalData.js'
 import { PortalScreens, InvoicePortalLayout } from '../components/invoices/PortalInvoiceParts.jsx'
 import { listPortalConversations, PORTAL_MESSAGES_CHANGED } from '../utils/portalMessages.js'
-import { buildSessionsList, SESSION_FILTERS } from '../utils/portalHome.js'
-import { Chip, DateTile, SessionMeta } from '../components/portal/PortalBits.jsx'
+import { buildSessionsList, dayOf, formatClock, SESSION_FILTERS } from '../utils/portalHome.js'
+import { Chip, DateTile } from '../components/portal/PortalBits.jsx'
 
 // -- Client Portal Sessions (v1.7.2) -----------------------------------------
 // Every session the client has, newest work first, with a filter and search.
 // A row shows what is waiting on the client; tapping it opens the session.
 
 const FILTER_LABEL = { all: 'All', upcoming: 'Upcoming', delivered: 'Delivered', past: 'Past' }
+
+// "Friday, Jan 29 - 10:00 AM to 1:00 PM"
+function whenLine(s) {
+  const d = dayOf(s.session_date)
+  const day = d ? d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) : 'No date yet'
+  const time = s.start_time ? `${formatClock(s.start_time)}${s.end_time ? ` to ${formatClock(s.end_time)}` : ''}` : ''
+  return [day, time].filter(Boolean).join(' \u00b7 ')
+}
 
 function Row({ row, token }) {
   const { session, status, open, galleries } = row
@@ -24,8 +32,13 @@ function Row({ row, token }) {
         : <div style={{ width: 48, height: 48, borderRadius: 12, background: 'var(--surface-raised)', flexShrink: 0 }} />}
       <div className="flex-1 min-w-0" style={{ flexBasis: 180 }}>
         <p style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>{session.name}</p>
-        <SessionMeta s={{ ...session, location: null }} style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--text-muted)' }} />
-        {!session.session_date && <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>No date yet</p>}
+        <p data-testid="sessions-row-when" style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--text-secondary)' }}>{whenLine(session)}</p>
+        {session.location && (
+          <p data-testid="sessions-row-place" className="flex items-start gap-1.5" style={{ margin: '3px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
+            <MapPin size={14} style={{ flexShrink: 0, marginTop: 2 }} />
+            <span style={{ minWidth: 0 }}>{session.location}</span>
+          </p>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         <Chip tone={status.tone}>{status.label}</Chip>
