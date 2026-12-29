@@ -4,81 +4,15 @@ import { Check, MessageSquare } from 'lucide-react'
 import { usePortalData } from '../hooks/usePortalData.js'
 import { PortalScreens, InvoicePortalLayout } from '../components/invoices/PortalInvoiceParts.jsx'
 import { listPortalConversations, PORTAL_MESSAGES_CHANGED } from '../utils/portalMessages.js'
-import { buildHome, clientFirstName, dayOf, formatClock, isPendingSession, mapsUrl } from '../utils/portalHome.js'
-
-const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
+import { buildHome, clientFirstName, formatClock, isPendingSession } from '../utils/portalHome.js'
+import { btnPrimary, Chip, DateTile, SessionMeta, Place, coverUrl } from '../components/portal/PortalBits.jsx'
+import CopyCode from '../components/portal/CopyCode.jsx'
 
 // -- Client Portal Home (v1.7.2) ---------------------------------------------
 // The first screen a client sees: a big card for a gallery they have not
 // opened yet, then only the sessions that need something from them, each with
 // its to-dos right there. When nothing is waiting it says so and shows the
 // latest gallery instead. See utils/portalHome.js for what counts.
-
-const btnPrimary = {
-  background: 'var(--accent)', color: 'var(--accent-fg)', textDecoration: 'none',
-  fontSize: 14, fontWeight: 600, padding: '8px 15px', borderRadius: 8, border: 'none',
-  cursor: 'pointer', whiteSpace: 'nowrap', display: 'inline-block',
-}
-
-function Chip({ tone = 'accent', children }) {
-  const tones = {
-    accent: ['var(--accent-soft)', 'var(--link)'],
-    warn: ['var(--warning-subtle)', 'var(--warning)'],
-    ok: ['var(--success-subtle)', 'var(--success)'],
-    neutral: ['var(--surface-raised)', 'var(--text-secondary)'],
-    bad: ['var(--danger-subtle)', 'var(--danger)'],
-  }
-  const [bg, fg] = tones[tone]
-  return (
-    <span style={{ background: bg, color: fg, fontSize: 12, fontWeight: 600, padding: '3px 9px', borderRadius: 999, whiteSpace: 'nowrap' }}>
-      {children}
-    </span>
-  )
-}
-
-function DateTile({ dateStr, size = 56 }) {
-  const d = dayOf(dateStr)
-  if (!d) return null
-  return (
-    <div className="flex flex-col items-center justify-center flex-shrink-0"
-      style={{ width: size, height: size, borderRadius: 12, background: 'var(--accent-soft)', color: 'var(--link)' }}>
-      <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase' }}>
-        {d.toLocaleDateString('en-US', { month: 'short' })}
-      </span>
-      <span style={{ fontSize: size > 50 ? 22 : 18, fontWeight: 700, lineHeight: 1.1 }}>{d.getDate()}</span>
-    </div>
-  )
-}
-
-// "Sun, Jan 17 - 10:00 AM - Riverside Park" with the place as a map link.
-function SessionMeta({ s, style }) {
-  const d = dayOf(s.session_date)
-  const parts = []
-  if (d) parts.push(<span key="d">{d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</span>)
-  if (s.start_time) parts.push(<span key="t">{formatClock(s.start_time)}</span>)
-  if (s.location) parts.push(<Place key="l" location={s.location} />)
-  if (!parts.length) return null
-  return (
-    <p style={style}>
-      {parts.map((p, i) => <span key={i}>{i > 0 && ' \u00b7 '}{p}</span>)}
-    </p>
-  )
-}
-
-function Place({ location }) {
-  const href = mapsUrl(location)
-  if (!href) return <span>{location}</span>
-  return (
-    <a href={href} target="_blank" rel="noopener noreferrer" data-testid="session-place-link"
-      style={{ color: 'var(--link)', textDecoration: 'underline', textUnderlineOffset: 2 }}>
-      {location}
-    </a>
-  )
-}
-
-function coverUrl(g) {
-  return `${WORKER_URL}/preview/${encodeURIComponent(g.cover_r2_key)}?share_token=${g.share_token}`
-}
 
 function Hero({ gallery }) {
   const hasCodes = gallery.require_password || gallery.require_download_pin
@@ -97,11 +31,10 @@ function Hero({ gallery }) {
           <p style={{ margin: '0 0 6px', fontSize: 12, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase' }}>New gallery</p>
           <p style={{ margin: 0, fontSize: 26, fontWeight: 700, letterSpacing: '-.01em', lineHeight: 1.15 }}>{gallery.title}</p>
           {hasCodes && (
-            <p style={{ margin: '8px 0 0', fontSize: 12, opacity: .9 }}>
-              {gallery.require_password && gallery.plain_password && <>Password <span className="font-mono font-semibold">{gallery.plain_password}</span></>}
-              {gallery.require_password && gallery.require_download_pin && gallery.plain_password && gallery.plain_download_pin && ' \u00b7 '}
-              {gallery.require_download_pin && gallery.plain_download_pin && <>Download PIN <span className="font-mono font-semibold">{gallery.plain_download_pin}</span></>}
-            </p>
+            <div className="flex flex-wrap gap-2" style={{ marginTop: 10 }}>
+              {gallery.require_password && gallery.plain_password && <CopyCode label="Password" value={gallery.plain_password} dark />}
+              {gallery.require_download_pin && gallery.plain_download_pin && <CopyCode label="Download PIN" value={gallery.plain_download_pin} dark />}
+            </div>
           )}
         </div>
         <a href={`/g/${gallery.share_token}`} target="_blank" rel="noopener noreferrer"
@@ -153,7 +86,9 @@ function AttentionCard({ group, token }) {
             {unread && <Chip tone="accent">New message</Chip>}
             {session && isPendingSession(session) && <Chip tone="neutral">Pending</Chip>}
           </div>
-          <p style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--text)' }}>{name}</p>
+          {session
+            ? <Link to={`/client/${token}/sessions/${session.id}`} data-testid="home-session-link" style={{ fontSize: 18, fontWeight: 700, color: 'var(--text)', textDecoration: 'none' }}>{name}</Link>
+            : <p style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--text)' }}>{name}</p>}
           {session
             ? <SessionMeta s={session} style={{ margin: '3px 0 0', fontSize: 13, color: 'var(--text-muted)' }} />
             : <p style={{ margin: '3px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>Not tied to a session</p>}
@@ -166,7 +101,7 @@ function AttentionCard({ group, token }) {
   )
 }
 
-function NextShoot({ session }) {
+function NextShoot({ session, token }) {
   const pending = isPendingSession(session)
   const place = [session.start_time && formatClock(session.start_time)].filter(Boolean)
   return (
@@ -178,7 +113,7 @@ function NextShoot({ session }) {
       <div className="flex items-center gap-3.5">
         <DateTile dateStr={session.session_date} size={60} />
         <div className="min-w-0">
-          <p style={{ margin: 0, fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>{session.name}</p>
+          <Link to={`/client/${token}/sessions/${session.id}`} style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)', textDecoration: 'none' }}>{session.name}</Link>
           <p style={{ margin: '3px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
             {place.join('')}{place.length > 0 && session.location ? ' \u00b7 ' : ''}{session.location && <Place location={session.location} />}
           </p>
@@ -298,7 +233,8 @@ function HomeBody({ token, data }) {
               {home.groups.map(g => <AttentionCard key={g.session?.id || 'other'} group={g} token={token} />)}
               {home.quietSessions > 0 && (
                 <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>
-                  {home.quietSessions === 1 ? '1 other session is all done.' : `${home.quietSessions} other sessions are all done.`}
+                  {home.quietSessions === 1 ? '1 other session is all done.' : `${home.quietSessions} other sessions are all done.`}{' '}
+                  <Link to={`/client/${token}/sessions`} style={{ color: 'var(--link)', fontWeight: 600, textDecoration: 'none' }}>View all sessions</Link>
                 </p>
               )}
             </>
@@ -307,7 +243,7 @@ function HomeBody({ token, data }) {
 
         {showRail && (
           <aside className="flex flex-col gap-4 min-w-0" style={{ flex: '1 1 280px', maxWidth: 340 }}>
-            {home.nextShoot && <NextShoot session={home.nextShoot} />}
+            {home.nextShoot && <NextShoot session={home.nextShoot} token={token} />}
             {hasChat && <MessagesCard token={token} home={home} />}
           </aside>
         )}

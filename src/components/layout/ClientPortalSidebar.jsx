@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom'
-import { House, Images, MessageSquare, FileText, Receipt, ClipboardList, ListChecks, MoreHorizontal } from 'lucide-react'
+import { House, CalendarDays, Images, MessageSquare, FileText, Receipt, ClipboardList, ListChecks, MoreHorizontal } from 'lucide-react'
 import PortalLogo from './PortalLogo.jsx'
 import PortalThemeToggle from './PortalThemeToggle.jsx'
 
@@ -44,6 +44,7 @@ export default function ClientPortalSidebar({
 
   const navItems = [
     { to: `/client/${token}/home`, label: 'Home', icon: House, count: 0 },
+    { to: `/client/${token}/sessions`, label: 'Sessions', icon: CalendarDays, count: 0 },
     { to: `/client/${token}/galleries`, label: 'Galleries', icon: Images, count: pendingGalleries },
     { to: `/client/${token}/messages`, label: 'Messages', icon: MessageSquare, count: pendingMessages },
     { to: `/client/${token}/contracts`, label: 'Contracts', icon: FileText, count: pendingContracts },
@@ -59,6 +60,7 @@ export default function ClientPortalSidebar({
 
   const phoneItems = [
     { to: `/client/${token}/home`, label: 'Home', icon: House, count: 0 },
+    { to: `/client/${token}/sessions`, label: 'Sessions', icon: CalendarDays, count: 0 },
     { to: `/client/${token}/galleries`, label: 'Galleries', icon: Images, count: pendingGalleries },
     { to: `/client/${token}/messages`, label: 'Messages', icon: MessageSquare, count: pendingMessages },
   ]

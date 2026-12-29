@@ -162,3 +162,80 @@ export function buildHome(data, token, conversations = [], now = new Date()) {
     allSet: groups.length === 0,
   }
 }
+
+// -- Sessions list and Session page (v1.7.2) ---------------------------------
+
+// 'upcoming', 'delivered' or 'past'. Pending inquiries count as upcoming.
+export function sessionBucket(s, now = new Date()) {
+  if (!s) return 'past'
+  if (s.status === 'delivered') return 'delivered'
+  if (s.status === 'completed' || s.status === 'archived') return 'past'
+  if (s.session_date && s.session_date < todayKey(now)) return 'past'
+  return 'upcoming'
+}
+
+// What the status chip says: { label, tone }.
+export function sessionStatus(s, now = new Date()) {
+  if (s?.status === 'inquiry') return { label: 'Pending', tone: 'neutral' }
+  const b = sessionBucket(s, now)
+  if (b === 'delivered') return { label: 'Delivered', tone: 'ok' }
+  if (b === 'past') return { label: 'Past', tone: 'neutral' }
+  return { label: 'Booked', tone: 'accent' }
+}
+
+// Everything the portal holds for one session.
+export function sessionItems(data, sessionId) {
+  return {
+    contracts: (data?.contracts || []).filter(c => c.session_id === sessionId),
+    invoices: (data?.invoices || []).filter(i => i.session_id === sessionId),
+    questionnaires: (data?.pending_questionnaires || []).filter(q => q.session_id === sessionId),
+    shotLists: (data?.shot_lists || []).filter(l => l.session_id === sessionId),
+    galleries: (data?.galleries || []).filter(g => g.session_id === sessionId && isGalleryOpen(g)),
+  }
+}
+
+// "Getting ready: n of m done". Counts the agreements, invoices, questionnaires
+// and shot lists the session has. null when it has none.
+export function sessionProgress(data, sessionId) {
+  const it = sessionItems(data, sessionId)
+  const parts = [
+    ...it.contracts.map(c => !needsSignature(c)),
+    ...it.invoices.map(i => !(Number(i.balance_due) > 0)),
+    ...it.questionnaires.map(() => false),
+    ...it.shotLists.map(l => !!l.joined),
+  ]
+  if (!parts.length) return null
+  return { done: parts.filter(Boolean).length, total: parts.length }
+}
+
+export const SESSION_FILTERS = ['all', 'upcoming', 'delivered', 'past']
+
+// The Sessions list: rows in order (upcoming soonest first, then the rest
+// newest first), each with its open items, plus the count for every filter.
+export function buildSessionsList(data, token, conversations = [], { filter = 'all', query = '' } = {}, now = new Date()) {
+  const unread = new Set((conversations || []).filter(c => c.unread).map(c => c.session_id))
+  const q = query.trim().toLowerCase()
+  const rows = (data?.sessions || []).map(s => {
+    const todos = todosFor(data, s.id, token)
+    const open = todos.length + (unread.has(s.id) ? 1 : 0)
+    return { session: s, bucket: sessionBucket(s, now), status: sessionStatus(s, now), open, galleries: sessionItems(data, s.id).galleries.length }
+  })
+  const counts = { all: rows.length, upcoming: 0, delivered: 0, past: 0 }
+  for (const r of rows) counts[r.bucket] += 1
+
+  const date = r => r.session.session_date || ''
+  rows.sort((a, b) => {
+    const au = a.bucket === 'upcoming', bu = b.bucket === 'upcoming'
+    if (au !== bu) return au ? -1 : 1
+    if (au) {
+      if (!date(a) !== !date(b)) return date(a) ? -1 : 1
+      return date(a).localeCompare(date(b))
+    }
+    return date(b).localeCompare(date(a))
+  })
+
+  const shown = rows.filter(r =>
+    (filter === 'all' || r.bucket === filter) &&
+    (!q || `${r.session.name || ''} ${r.session.location || ''}`.toLowerCase().includes(q)))
+  return { rows: shown, counts }
+}
