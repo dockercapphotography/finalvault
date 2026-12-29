@@ -5,10 +5,11 @@ import { formatMoney } from '../utils/invoiceApi.js'
 import {
   PortalScreens, InvoicePortalLayout, DueInvoiceCard, PaidInvoiceRow, EmptyInvoices,
 } from '../components/invoices/PortalInvoiceParts.jsx'
+import { PortalPage, SectionLabel } from '../components/portal/PortalKit.jsx'
 
-// ── Client Portal: Invoices list (v1.6.0) ────────────────────────────────
-// Sent invoices only (drafts and voids never reach the portal). Grouped
-// like Contracts: what still needs paying first, then what's paid.
+// -- Client Portal: Invoices list (v1.6.0, restyled v1.7.2) -------------------
+// Sent invoices only (drafts and voids never reach the portal). What still
+// needs paying comes first, then what's paid.
 
 export default function ClientPortalInvoices() {
   const { token } = useParams()
@@ -22,40 +23,34 @@ export default function ClientPortalInvoices() {
           .sort((a, b) => (a.next_due_date || '9999') < (b.next_due_date || '9999') ? -1 : 1)
         const paid = invoices.filter(i => !needsPayment(i))
         const owed = due.reduce((sum, i) => sum + Math.round(Number(i.balance_due) * 100), 0) / 100
+        const subtitle = due.length > 0
+          ? `${formatMoney(owed)} left to pay across ${due.length} ${due.length === 1 ? 'invoice' : 'invoices'}`
+          : invoices.length > 0 ? 'Everything is paid. Thank you!' : null
 
         return (
           <InvoicePortalLayout token={token} data={data}>
-            <div className="space-y-5" style={{ maxWidth: 560 }} data-testid="portal-invoices">
-              <div>
-                <h1 className="text-lg font-semibold" style={{ color: 'var(--text)' }}>Invoices</h1>
-                {due.length > 0 && (
-                  <p className="text-sm mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                    {formatMoney(owed)} left to pay across {due.length} {due.length === 1 ? 'invoice' : 'invoices'}
-                  </p>
-                )}
-              </div>
-
+            <PortalPage title="Invoices" subtitle={subtitle} testid="portal-invoices">
               {invoices.length === 0 ? <EmptyInvoices /> : (
                 <>
                   {due.length > 0 && (
-                    <div>
-                      <p className="text-xs font-medium mb-2" style={{ color: '#d97706' }}>Needs payment</p>
-                      <div className="space-y-2">
+                    <section>
+                      <SectionLabel tone="warn">Needs payment</SectionLabel>
+                      <div className="space-y-3">
                         {due.map(inv => <DueInvoiceCard key={inv.id} inv={inv} token={token} />)}
                       </div>
-                    </div>
+                    </section>
                   )}
                   {paid.length > 0 && (
-                    <div>
-                      <p className="text-xs font-medium mb-2" style={{ color: 'var(--text-muted)' }}>Paid</p>
-                      <div className="space-y-2">
+                    <section>
+                      <SectionLabel>Paid</SectionLabel>
+                      <div className="space-y-3">
                         {paid.map(inv => <PaidInvoiceRow key={inv.id} inv={inv} token={token} />)}
                       </div>
-                    </div>
+                    </section>
                   )}
                 </>
               )}
-            </div>
+            </PortalPage>
           </InvoicePortalLayout>
         )
       }}

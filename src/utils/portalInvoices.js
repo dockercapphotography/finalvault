@@ -20,10 +20,10 @@ export function pendingInvoiceCount(data) {
 
 // Client-facing wording (agreed: "Partly paid", "Due", "Paid in full").
 export function clientPaymentLabel(inv) {
-  if (!needsPayment(inv)) return { label: 'Paid in full', color: '#15803d' }
-  if (inv.is_overdue) return { label: 'Overdue', color: '#dc2626' }
-  if (Number(inv.amount_paid) > 0) return { label: 'Partly paid', color: '#c2410c' }
-  return { label: 'Due', color: '#d97706' }
+  if (!needsPayment(inv)) return { label: 'Paid in full', color: 'var(--success)' }
+  if (inv.is_overdue) return { label: 'Overdue', color: 'var(--danger)' }
+  if (Number(inv.amount_paid) > 0) return { label: 'Partly paid', color: 'var(--warning)' }
+  return { label: 'Due', color: 'var(--warning)' }
 }
 
 export function invoiceTitle(inv) {

@@ -94,6 +94,7 @@ body {
   --text-secondary: #475467;
   --text-muted: #667085;
   --accent: #4f46e5;
+  --accent-rgb: 79, 70, 229;
   --accent-fg: #ffffff;
   --accent-soft: #eef0ff;
   --link: #4338ca;
@@ -117,6 +118,7 @@ body {
   --text-secondary: #a4adbd;
   --text-muted: #8a94a8;
   --accent: #818cf8;
+  --accent-rgb: 129, 140, 248;
   --accent-fg: #0b0e14;
   --accent-soft: #1f2347;
   --link: #a5b4fc;

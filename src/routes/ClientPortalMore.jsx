@@ -8,7 +8,8 @@ import PortalPasswordGate from '../components/layout/PortalPasswordGate.jsx'
 import ClientPortalLayout from '../components/layout/ClientPortalLayout.jsx'
 import PortalThemeToggle from '../components/layout/PortalThemeToggle.jsx'
 import { CountBadge } from '../components/layout/ClientPortalSidebar.jsx'
-import { newGalleryCount } from '../utils/portalHome.js'
+import { newGalleryCount, needsSignature } from '../utils/portalHome.js'
+import { PortalShell } from '../components/portal/PortalKit.jsx'
 
 // The phone's "More" screen (v1.7.2): the sections that do not fit the
 // bottom bar, each with what is waiting in it, and the Appearance switch.
@@ -69,14 +70,16 @@ export default function ClientPortalMore() {
 
   if (notFound) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-4" style={{ background: 'var(--bg)' }}>
-        <div className="text-center max-w-sm">
-          <p className="text-base font-medium" style={{ color: 'var(--text)' }}>This link isn't valid</p>
-          <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
-            The link may have been regenerated. Contact your photographer for an updated link.
-          </p>
+      <PortalShell>
+        <div className="min-h-screen flex items-center justify-center px-4">
+          <div className="text-center max-w-sm">
+            <p className="text-base font-medium" style={{ color: 'var(--text)' }}>This link isn't valid</p>
+            <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
+              The link may have been regenerated. Contact your photographer for an updated link.
+            </p>
+          </div>
         </div>
-      </div>
+      </PortalShell>
     )
   }
 
@@ -101,7 +104,7 @@ export default function ClientPortalMore() {
     )
   }
 
-  const contracts = (data.contracts || []).filter(c => c.status !== 'signed').length
+  const contracts = (data.contracts || []).filter(needsSignature).length
   const invoices = pendingInvoiceCount(data)
   const forms = (data.pending_questionnaires || []).length
   const shotLists = pendingShotListCount(data)

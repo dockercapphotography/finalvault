@@ -21,7 +21,8 @@ import ClientPortalLayout from '../components/layout/ClientPortalLayout.jsx'
 
 import { useLiveTopic } from '../hooks/useLiveTopic.js'
 import { LIVE_POLL_MS } from '../utils/liveBus.js'
-import { newGalleryCount } from '../utils/portalHome.js'
+import { newGalleryCount, needsSignature } from '../utils/portalHome.js'
+import { PortalShell } from '../components/portal/PortalKit.jsx'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 const POLL_MS = 8000
@@ -33,9 +34,9 @@ const CHAT_VARS = {
   '--bk-muted': 'var(--text-muted)',
   '--bk-border': 'var(--border)',
   '--bk-bg-subtle': 'var(--surface-raised)',
-  '--bk-accent': '#6366f1',
-  '--bk-accent-rgb': '99, 102, 241',
-  '--bk-accent-button-text': '#ffffff',
+  '--bk-accent': 'var(--accent)',
+  '--bk-accent-rgb': 'var(--accent-rgb, 79, 70, 229)',
+  '--bk-accent-button-text': 'var(--accent-fg)',
 }
 
 function dateLabel(d) {
@@ -58,7 +59,7 @@ function SessionRow({ c, selected, onOpen }) {
       style={{
         display: 'flex', flexDirection: 'column', gap: 3, width: '100%', textAlign: 'left', padding: '13px 16px',
         cursor: 'pointer', border: 'none', borderBottom: '1px solid var(--border)', fontFamily: 'inherit', color: 'var(--text)',
-        background: selected ? 'rgba(99,102,241,0.08)' : 'var(--surface)',
+        background: selected ? 'var(--accent-soft)' : 'var(--surface)',
       }}>
       <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
         <span style={{ fontSize: 14, fontWeight: c.unread ? 600 : 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.session_name}</span>
@@ -70,7 +71,7 @@ function SessionRow({ c, selected, onOpen }) {
         </span>
         {c.unread && (
           <span aria-label={`${Math.max(c.unread_count || 0, 1)} unread`} data-testid="portal-messages-row-count"
-            style={{ minWidth: 20, height: 20, padding: '0 6px', boxSizing: 'border-box', borderRadius: 999, background: '#6366f1', color: '#fff', fontSize: 11, fontWeight: 700, lineHeight: '20px', textAlign: 'center', flexShrink: 0 }}>
+            style={{ minWidth: 20, height: 20, padding: '0 6px', boxSizing: 'border-box', borderRadius: 999, background: 'var(--accent)', color: 'var(--accent-fg)', fontSize: 11, fontWeight: 700, lineHeight: '20px', textAlign: 'center', flexShrink: 0 }}>
             {Math.min(Math.max(c.unread_count || 0, 1), 99)}
           </span>
         )}
@@ -151,7 +152,7 @@ function Thread({ token, conv, showBack, onBack, onChanged }) {
           This chat is locked. You can still read it, but you can't reply.
         </div>
       )}
-      {error && <p role="alert" style={{ margin: 0, padding: '8px 16px', fontSize: 12, color: '#ef4444', flexShrink: 0 }}>{error}</p>}
+      {error && <p role="alert" style={{ margin: 0, padding: '8px 16px', fontSize: 12, color: 'var(--danger)', flexShrink: 0 }}>{error}</p>}
     </div>
   )
 }
@@ -211,14 +212,16 @@ export default function ClientPortalMessages() {
 
   if (notFound) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-4" style={{ background: 'var(--bg)' }}>
-        <div className="text-center max-w-sm">
-          <p className="text-base font-medium" style={{ color: 'var(--text)' }}>This link isn't valid</p>
-          <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
-            The link may have been regenerated. Contact your photographer for an updated link.
-          </p>
+      <PortalShell>
+        <div className="min-h-screen flex items-center justify-center px-4">
+          <div className="text-center max-w-sm">
+            <p className="text-base font-medium" style={{ color: 'var(--text)' }}>This link isn't valid</p>
+            <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
+              The link may have been regenerated. Contact your photographer for an updated link.
+            </p>
+          </div>
         </div>
-      </div>
+      </PortalShell>
     )
   }
 
@@ -234,7 +237,7 @@ export default function ClientPortalMessages() {
       <ClientPortalLayout token={token} pendingContracts={0} pendingQuestionnaires={0}>
         <div className="flex items-center justify-center py-24">
           <div className="w-5 h-5 border-2 border-t-transparent rounded-full animate-spin"
-            style={{ borderColor: '#6366f1', borderTopColor: 'transparent' }} />
+            style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }} />
         </div>
       </ClientPortalLayout>
     )
@@ -261,7 +264,7 @@ export default function ClientPortalMessages() {
       fill
       token={token}
       photographerId={data.client?.photographer_id}
-      pendingContracts={(data.contracts || []).filter(c => c.status !== 'signed').length}
+      pendingContracts={(data.contracts || []).filter(needsSignature).length}
       pendingQuestionnaires={(data.pending_questionnaires || []).length}
       pendingInvoices={pendingInvoiceCount(data)}
       pendingGalleries={newGalleryCount(data)}
@@ -270,9 +273,9 @@ export default function ClientPortalMessages() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, height: '100%', minHeight: 0, maxWidth: 960 }}>
         {!(isMobile && sessionId) && (
           <div>
-            <h1 className="text-lg font-semibold" style={{ color: 'var(--text)', margin: 0 }}>Messages</h1>
+            <h1 style={{ margin: 0, fontSize: 30, fontWeight: 700, letterSpacing: '-.02em', color: 'var(--text)' }}>Messages</h1>
             {list.length > 0 && (
-              <p className="text-sm" style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}>
+              <p style={{ color: 'var(--text-muted)', margin: '6px 0 0', fontSize: 15 }}>
                 Write to your photographer about your session.
               </p>
             )}
@@ -288,10 +291,10 @@ export default function ClientPortalMessages() {
             <p className="text-xs" style={{ color: 'var(--text-muted)', margin: '4px 0 0', maxWidth: 320 }}>
               When your photographer has a session with you, you can write to them here.
             </p>
-            {error && <p role="alert" style={{ margin: '12px 0 0', fontSize: 12, color: '#ef4444' }}>{error}</p>}
+            {error && <p role="alert" style={{ margin: '12px 0 0', fontSize: 12, color: 'var(--danger)' }}>{error}</p>}
           </div>
         ) : (
-          <div style={{ display: 'flex', border: isMobile && sessionId ? 'none' : '1px solid var(--border)', borderRadius: isMobile && sessionId ? 0 : 12, overflow: 'hidden', flex: 1, minHeight: 0, margin: isMobile && sessionId ? '-1.75rem' : 0, background: 'var(--surface)' }}>
+          <div style={{ display: 'flex', border: isMobile && sessionId ? 'none' : '1px solid var(--border)', borderRadius: isMobile && sessionId ? 0 : 16, overflow: 'hidden', flex: 1, minHeight: 0, margin: isMobile && sessionId ? '-1.75rem' : 0, background: 'var(--surface)' }}>
             {showList && (
               <div data-testid="portal-messages-list" style={{ width: isMobile ? '100%' : 280, flexShrink: 0, borderRight: isMobile ? 'none' : '1px solid var(--border)', overflowY: 'auto', minHeight: 0 }}>
                 {list.map(c => <SessionRow key={c.session_id} c={c} selected={c.session_id === activeId} onOpen={open} />)}
@@ -304,7 +307,7 @@ export default function ClientPortalMessages() {
                     showBack={isMobile && !single} onBack={() => navigate(`/client/${token}/messages`)} onChanged={loadConvos} />
                 ) : (
                   <p data-testid="portal-messages-not-found" style={{ margin: 0, padding: 24, fontSize: 14, color: 'var(--text-muted)' }}>
-                    This conversation is not available. <Link to={`/client/${token}/messages`} style={{ color: '#6366f1' }}>Back to messages</Link>
+                    This conversation is not available. <Link to={`/client/${token}/messages`} style={{ color: 'var(--link)' }}>Back to messages</Link>
                   </p>
                 )}
               </div>
