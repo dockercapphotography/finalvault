@@ -85,11 +85,18 @@ function Bubble({ c, first, dark, studioName, studioTag, avatarUrl, testId, acti
   const when = timeLabel(new Date(c.created_at))
   const meta = { fontSize: 11, color: dark ? 'rgba(255,255,255,0.5)' : 'var(--bk-muted)', marginTop: 3 }
   const text = { padding: '9px 13px', fontSize: 14, lineHeight: 1.45, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }
+  // A message the studio hid from the client (only listed under "Show hidden").
+  const hid = !!c.hidden
+  const hiddenBubble = hid ? { opacity: 0.6, border: '1.5px dashed var(--bk-muted)' } : null
+  const hiddenTag = hid ? (
+    <span data-testid="chat-hidden-label" style={{ alignSelf: 'flex-start', fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '1px 7px', borderRadius: 999, marginBottom: 4, background: 'rgba(245, 158, 11, 0.16)', color: '#b45309' }}>Hidden from client</span>
+  ) : null
 
   if (c.mine) {
     return (
-      <div data-testid={testId} data-from="me" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-        <div style={{ ...text, maxWidth: '80%', borderRadius: '18px 18px 4px 18px', background: 'var(--bk-accent)', color: 'var(--bk-accent-button-text, #fff)' }}>{c.body}</div>
+      <div data-testid={testId} data-from="me" data-hidden={hid ? 'true' : undefined} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+        {hid && <span data-testid="chat-hidden-label" style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '1px 7px', borderRadius: 999, marginBottom: 4, background: 'rgba(245, 158, 11, 0.16)', color: '#b45309' }}>Hidden from client</span>}
+        <div style={{ ...text, maxWidth: '80%', borderRadius: '18px 18px 4px 18px', background: 'var(--bk-accent)', color: 'var(--bk-accent-button-text, #fff)', ...hiddenBubble }}>{c.body}</div>
         <span style={meta}>You · {when}{actions?.(c)}</span>
       </div>
     )
@@ -103,7 +110,7 @@ function Bubble({ c, first, dark, studioName, studioTag, avatarUrl, testId, acti
       ? { background: 'rgba(255,255,255,0.12)', color: '#fff' }
       : { background: 'color-mix(in srgb, var(--bk-ink) 6%, var(--bk-surface))', color: 'var(--bk-ink)' })
   return (
-    <div data-testid={testId} data-from={studio ? 'photographer' : 'other'} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+    <div data-testid={testId} data-from={studio ? 'photographer' : 'other'} data-hidden={hid ? 'true' : undefined} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
       {first ? <ChatAvatar name={name} url={avatarUrl(c.avatar_key)} /> : <span style={{ width: 30, flexShrink: 0 }} />}
       <div style={{ maxWidth: '80%', minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
         {first && (
@@ -114,7 +121,8 @@ function Bubble({ c, first, dark, studioName, studioTag, avatarUrl, testId, acti
             )}
           </span>
         )}
-        <div style={{ ...text, borderRadius: '18px 18px 18px 4px', ...bubble }}>{c.body}</div>
+        {hiddenTag}
+        <div style={{ ...text, borderRadius: '18px 18px 18px 4px', ...bubble, ...hiddenBubble }}>{c.body}</div>
         <span style={meta}>{when}{actions?.(c)}</span>
       </div>
     </div>

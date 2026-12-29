@@ -103,7 +103,7 @@ set role authenticated;
 set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
 select t_eq('A sees their conversations', (select count(*) from conversations), 2::bigint);
 select t_eq('A sees their messages', (select count(*) from messages) >= 2, true);
-select t_eq('A has unread: the client wrote after A read', photographer_unread_count(), 2);
+select t_eq('A has unread: counted by message (11 + 1, since 160)', photographer_unread_count(), 12);
 select photographer_mark_read((select id from conversations where client_id = 'c1000000-0000-0000-0000-000000000001'));
 select t_eq('marking one read leaves the other', photographer_unread_count(), 1);
 select t_eq('A reads a thread as the studio: client messages are not "mine"',

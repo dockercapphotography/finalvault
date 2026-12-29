@@ -64,7 +64,12 @@ function SessionRow({ c, selected, onOpen }) {
         <span style={{ fontSize: 13, color: c.unread ? 'var(--text)' : 'var(--text-muted)', fontWeight: c.unread ? 600 : 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {c.last_message_preview || dateLabel(c.session_date) || 'Say hello'}
         </span>
-        {c.unread && <span aria-label="Unread" style={{ width: 9, height: 9, borderRadius: 999, background: '#6366f1', flexShrink: 0 }} />}
+        {c.unread && (
+          <span aria-label={`${Math.max(c.unread_count || 0, 1)} unread`} data-testid="portal-messages-row-count"
+            style={{ minWidth: 20, height: 20, padding: '0 6px', boxSizing: 'border-box', borderRadius: 999, background: '#6366f1', color: '#fff', fontSize: 11, fontWeight: 700, lineHeight: '20px', textAlign: 'center', flexShrink: 0 }}>
+            {Math.min(Math.max(c.unread_count || 0, 1), 99)}
+          </span>
+        )}
       </span>
     </button>
   )

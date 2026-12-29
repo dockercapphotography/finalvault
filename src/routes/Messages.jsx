@@ -4,6 +4,9 @@ import { ChevronLeft, Eye, EyeOff, ExternalLink, Lock, LockOpen, MessageSquare, 
 import Modal from '../components/ui/Modal.jsx'
 import PortalMenu from '../components/ui/PortalMenu.jsx'
 import Chat, { ChatAvatar } from '../components/chat/Chat.jsx'
+import ClientAvatarCircle from '../components/ui/ClientAvatarCircle.jsx'
+import { supabase } from '../supabaseClient.js'
+import { getClientAvatarUrl } from '../utils/crmApi.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import {
@@ -66,6 +69,7 @@ function subjectOf(c) {
 
 function ConversationRow({ c, selected, onOpen }) {
   const unread = isUnread(c)
+  const count = Math.max(c.unread_count || 0, 1)
   const name = conversationName(c)
   const youPrefix = c.last_message_from_photographer ? 'You: ' : ''
   return (
@@ -76,7 +80,7 @@ function ConversationRow({ c, selected, onOpen }) {
         border: 'none', borderBottom: '1px solid var(--border)', fontFamily: 'inherit', color: 'var(--text)',
         background: selected ? 'rgba(99,102,241,0.08)' : 'var(--surface)',
       }}>
-      <ChatAvatar name={name} url={null} size={40} />
+      {c.client ? <ClientAvatarCircle client={c.client} size={40} /> : <ChatAvatar name={name} url={null} size={40} />}
       <span style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 3 }}>
         <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
           <span style={{ fontSize: 14, fontWeight: unread ? 600 : 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
@@ -90,7 +94,12 @@ function ConversationRow({ c, selected, onOpen }) {
           <span style={{ fontSize: 13, color: unread ? 'var(--text)' : 'var(--text-muted)', fontWeight: unread ? 600 : 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {youPrefix}{c.last_message_preview}
           </span>
-          {unread && <span aria-label="Unread" style={{ width: 9, height: 9, borderRadius: 999, background: '#6366f1', flexShrink: 0 }} />}
+          {unread && (
+            <span aria-label={`${count} unread`} data-testid="messages-row-count"
+              style={{ minWidth: 20, height: 20, padding: '0 6px', boxSizing: 'border-box', borderRadius: 999, background: '#6366f1', color: '#fff', fontSize: 11, fontWeight: 700, lineHeight: '20px', textAlign: 'center', flexShrink: 0 }}>
+              {count > 99 ? '99+' : count}
+            </span>
+          )}
         </span>
       </span>
     </button>
@@ -107,6 +116,19 @@ function Thread({ conv, isMobile, onBack, onChanged }) {
   const navigate = useNavigate()
   const id = conv.id
   const closed = !!conv.closed_at
+  const [avatarSrc, setAvatarSrc] = useState(null)
+  const avatarKey = conv.client?.avatar_r2_key || null
+
+  useEffect(() => {
+    setAvatarSrc(null)
+    if (!avatarKey) return undefined
+    let cancelled = false
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (cancelled || !session?.access_token) return
+      getClientAvatarUrl(avatarKey, session.access_token).then(u => { if (!cancelled) setAvatarSrc(u) })
+    })
+    return () => { cancelled = true }
+  }, [avatarKey])
 
   const load = useCallback(async () => {
     try {
@@ -175,7 +197,7 @@ function Thread({ conv, isMobile, onBack, onChanged }) {
             <ChevronLeft size={22} />
           </button>
         )}
-        <ChatAvatar name={name} url={null} size={36} />
+        <ChatAvatar name={name} url={avatarSrc} size={36} />
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -205,10 +227,10 @@ function Thread({ conv, isMobile, onBack, onChanged }) {
           <Chat testId="messages-chat" itemTestId="messages-message" comments={chat}
             canComment={!closed} onPost={handlePost} placeholder="Write a reply…"
             emptyText="No messages yet. Say hello." studioName="You"
-            avatarUrl={() => null} fill
+            avatarUrl={() => avatarSrc} fill
             actions={m => (
               <>
-                {m.hidden ? ' \u00b7 Hidden from client \u00b7 ' : ' \u00b7 '}
+                {' \u00b7 '}
                 <button type="button" onClick={() => (m.hidden ? handleUnhide(m) : handleHide(m))}
                   aria-label={`${m.hidden ? 'Unhide' : 'Hide'} message from ${m.mine ? 'you' : m.author}`}
                   data-testid={m.hidden ? 'messages-unhide' : 'messages-hide'}
@@ -314,7 +336,7 @@ export default function Messages() {
     markRead(selected.id).then(load).catch(() => { marked.current = '' })
   }, [readKey, selected, load])
 
-  const unreadTotal = useMemo(() => (convos || []).filter(isUnread).length, [convos])
+  const unreadTotal = useMemo(() => (convos || []).reduce((n, c) => n + (isUnread(c) ? Math.max(c.unread_count || 0, 1) : 0), 0), [convos])
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase()

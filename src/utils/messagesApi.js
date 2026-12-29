@@ -6,7 +6,7 @@ import { supabase } from '../supabaseClient.js'
 // functions, which check ownership. Clients use the portal_* functions
 // (see portalMessages.js) -- never these.
 
-const CONVERSATION_FIELDS = 'id, source, session_id, client_id, visitor_name, visitor_email, last_message_at, last_message_preview, last_message_from_photographer, last_client_message_at, photographer_read_at, closed_at, client:clients(first_name, last_name), session:sessions!conversations_session_fk(name, session_date)'
+const CONVERSATION_FIELDS = 'id, source, session_id, client_id, visitor_name, visitor_email, last_message_at, last_message_preview, last_message_from_photographer, last_client_message_at, photographer_read_at, closed_at, client:clients(first_name, last_name, email, avatar_r2_key), session:sessions!conversations_session_fk(name, session_date)'
 
 // Tells the sidebar badge (useMessagesUnread) to look again.
 export const MESSAGES_CHANGED = 'fv-messages-changed'
@@ -36,7 +36,26 @@ export async function listConversations() {
     .order('last_message_at', { ascending: false })
     .limit(300)
   if (error) throw error
-  return data || []
+  const counts = await getUnreadCounts()
+  return (data || []).map(c => withUnreadCount(c, counts))
+}
+
+// Unread messages per conversation ({ conversationId: n }), or null if the
+// database does not have it yet (migration 160).
+async function getUnreadCounts() {
+  try {
+    const { data, error } = await supabase.rpc('photographer_unread_counts')
+    if (error) return null
+    const out = {}
+    for (const r of data || []) out[r.conversation_id] = r.unread
+    return out
+  } catch {
+    return null
+  }
+}
+
+function withUnreadCount(c, counts) {
+  return { ...c, unread_count: counts ? (counts[c.id] || 0) : (isUnread(c) ? 1 : 0) }
 }
 
 export async function getConversation(id) {
@@ -46,7 +65,7 @@ export async function getConversation(id) {
     .eq('id', id)
     .maybeSingle()
   if (error) throw error
-  return data
+  return data ? withUnreadCount(data, await getUnreadCounts()) : data
 }
 
 // The messages in the shape the Chat component wants (mine = the studio's).
