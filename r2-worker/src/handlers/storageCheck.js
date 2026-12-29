@@ -14,6 +14,7 @@ import { isCheckedKey, summarizeBatch } from '../utils/storageCheck.js'
 
 const PAGES = 5
 const PAGE_SIZE = 1000
+const RPC_CHUNK = 500
 
 export async function handleStorageCheck(request, env, corsHeaders) {
   const auth = await verifyJWT(request, env)
@@ -37,11 +38,13 @@ export async function handleStorageCheck(request, env, corsHeaders) {
   }
 
   const keys = objects.filter(o => isCheckedKey(o.key)).map(o => o.key)
+  // Ask the database a few hundred names at a time: its API cuts an answer off
+  // at 1,000 rows, and a cut-off answer would look like "no answer" for the rest.
   let answers = []
-  if (keys.length > 0) {
-    const res = await rpc(env, 'fv_storage_check', { p_keys: keys })
+  for (let i = 0; i < keys.length; i += RPC_CHUNK) {
+    const res = await rpc(env, 'fv_storage_check', { p_keys: keys.slice(i, i + RPC_CHUNK) })
     if (!res.ok) return json({ ok: false, error: `Database check failed: ${res.error}` }, 502, corsHeaders)
-    answers = res.data || []
+    answers = answers.concat(res.data || [])
   }
   const total = await rpc(env, 'fv_storage_original_count', {})
   if (!total.ok) return json({ ok: false, error: `Database check failed: ${total.error}` }, 502, corsHeaders)

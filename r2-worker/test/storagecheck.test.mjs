@@ -156,6 +156,19 @@ test('route: hands back a cursor when there is more, and continues from the one 
   assert.equal(b.listed[5].cursor, 'c5')
 })
 
+test('route: asks the database a few hundred names at a time, so a 1,000-row answer cap cannot cut it off', async () => {
+  const many = Array.from({ length: 2500 }, (_, i) => obj(gal(ADMIN, G1, 'preview', `f${i}.webp`), 1))
+  pages = [{ objects: many, truncated: false }]
+  rpcAnswers.fv_storage_check = ({ p_keys }) => ({ data: p_keys.map(k => answer(k)).slice(0, 1000) }) // the API's row cap
+  rpcAnswers.fv_storage_original_count = { data: 1 }
+  const res = await handleStorageCheck(request(), env(bucket()), CORS)
+  const body = await res.json()
+  assert.equal(res.status, 200)
+  assert.equal(body.byAccount[ADMIN].other.files, 2500)
+  const sent = calls.filter(c => c.url.endsWith('/rpc/fv_storage_check')).map(c => c.body.p_keys.length)
+  assert.deepEqual(sent, [500, 500, 500, 500, 500])
+})
+
 test('route: a database error stops the check with an error, no numbers', async () => {
   pages = [{ objects: [obj(gal(ADMIN, G1, 'preview', 'a.webp'))], truncated: false }]
   rpcAnswers.fv_storage_check = { error: 'column does not exist' }
