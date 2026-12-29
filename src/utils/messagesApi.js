@@ -70,6 +70,18 @@ export async function getConversation(id) {
   return data ? withUnreadCount(data, await getUnreadCounts()) : data
 }
 
+// The portal conversation for one session (null until someone writes or you start it).
+export async function getSessionConversation(sessionId) {
+  const { data, error } = await supabase
+    .from('conversations')
+    .select(CONVERSATION_FIELDS)
+    .eq('session_id', sessionId)
+    .eq('source', 'portal')
+    .maybeSingle()
+  if (error) throw error
+  return data ? withUnreadCount(data, await getUnreadCounts()) : null
+}
+
 // The messages in the shape the Chat component wants (mine = the studio's).
 export async function getMessages(conversationId) {
   const { data, error } = await supabase.rpc('photographer_get_messages', { p_conversation_id: conversationId })
