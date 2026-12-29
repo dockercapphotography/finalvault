@@ -117,7 +117,7 @@ test('Settings asks for the PIN, then shows the code switch fixed on', async ({ 
   await expect(page.getByText('This list uses locked poses, so it always needs a code.')).toBeVisible({ timeout: 15000 })
 })
 
-test('the client portal says the photographer will send the code, and does not show it', async ({ page }) => {
+test('the client portal shows the list as Locked, asks for the photographer's code, and does not show it', async ({ page }) => {
   const uid = crypto.randomUUID().slice(0, 8)
   const { data: client, error } = await sb().from('clients').insert({
     photographer_id: pid, first_name: 'PWLocked', last_name: `Portal ${uid}`, email: `pw-locked-${uid}@example.com`,
@@ -131,7 +131,9 @@ test('the client portal says the photographer will send the code, and does not s
   await page.goto(`/client/${client.portal_token}/shot-lists`)
   const cards = page.getByTestId('portal-shot-list')
   await expect(cards).toHaveCount(1, { timeout: 15000 })
-  await expect(page.getByTestId('portal-shot-list-code-withheld')).toContainText('Your photographer will send you the access code')
+  await expect(page.getByTestId('portal-shot-list-code-withheld')).toContainText('Enter the code from your photographer')
   await expect(page.getByTestId('portal-shot-list-code')).toHaveCount(0)
+  await expect(page.getByTestId('portal-shot-list-unlock')).toBeVisible()
+  await expect(page.getByTestId('portal-shot-list-poses')).toHaveCount(0)
   await expect(page.locator('body')).not.toContainText('PWHIDE9')
 })

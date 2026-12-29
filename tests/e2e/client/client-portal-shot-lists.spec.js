@@ -93,4 +93,7 @@ test('the client sees their shot list, opens it with the form filled in, and the
   await page.goto(`/client/${client.portal_token}/shot-lists`)
   await expect(page.getByTestId('portal-shot-list').first()).toContainText('Open shot list', { timeout: 15000 })
   await expect(page.getByTestId('portal-shot-list').first()).not.toContainText('New')
+  await expect(page.getByTestId('portal-shot-list').first()).toContainText('1 pose · 0 picked · 0 comments')
+  await expect(page.getByTestId('portal-shot-list-progress')).toBeVisible()
+  await expect(page.getByTestId('portal-shot-list-poses').getByTestId('portal-shot-list-pose')).toHaveCount(1)
 })
