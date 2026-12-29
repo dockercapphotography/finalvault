@@ -239,3 +239,20 @@ export function buildSessionsList(data, token, conversations = [], { filter = 'a
     (!q || `${r.session.name || ''} ${r.session.location || ''}`.toLowerCase().includes(q)))
   return { rows: shown, counts }
 }
+
+// "Friday, Jan 29 - 10:00 AM to 1:00 PM" (or "No date yet").
+export function whenLine(s) {
+  const d = dayOf(s?.session_date)
+  const day = d ? d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) : 'No date yet'
+  const time = s?.start_time ? `${formatClock(s.start_time)}${s.end_time ? ` to ${formatClock(s.end_time)}` : ''}` : ''
+  return [day, time].filter(Boolean).join(' \u00b7 ')
+}
+
+// Who wrote the last message in a conversation, and what it said:
+// { who, text }. who is the studio's name, "You", or null when unknown.
+export function lastMessageLine(conv) {
+  if (!conv) return { who: null, text: '' }
+  const from = conv.last_message_from_photographer
+  const who = from === true ? (conv.last_message_author || 'Your photographer') : from === false ? 'You' : null
+  return { who, text: conv.last_message_preview || '' }
+}

@@ -4,9 +4,9 @@ import { ArrowLeft, MessageSquare } from 'lucide-react'
 import { usePortalData } from '../hooks/usePortalData.js'
 import { PortalScreens, InvoicePortalLayout } from '../components/invoices/PortalInvoiceParts.jsx'
 import { listPortalConversations, PORTAL_MESSAGES_CHANGED } from '../utils/portalMessages.js'
-import { dayOf, formatClock, needsSignature, sessionItems, sessionProgress, sessionStatus, todosFor } from '../utils/portalHome.js'
+import { lastMessageLine, needsSignature, sessionItems, sessionProgress, sessionStatus, todosFor } from '../utils/portalHome.js'
 import { portalShotListUrl } from '../utils/portalShotLists.js'
-import { btnPrimary, Chip, coverUrl, Place } from '../components/portal/PortalBits.jsx'
+import { btnPrimary, Chip, coverUrl, SessionWhen } from '../components/portal/PortalBits.jsx'
 import CopyCode from '../components/portal/CopyCode.jsx'
 
 // -- Client Portal Session page (v1.7.2) -------------------------------------
@@ -132,28 +132,6 @@ function Photos({ items }) {
   )
 }
 
-function Details({ session }) {
-  const d = dayOf(session.session_date)
-  const when = d ? d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : 'Not set yet'
-  const time = session.start_time
-    ? `${formatClock(session.start_time)}${session.end_time ? ` to ${formatClock(session.end_time)}` : ''}`
-    : null
-  const rows = [['Date', when], time && ['Time', time], session.location && ['Place', <Place key="p" location={session.location} />]].filter(Boolean)
-  return (
-    <section data-testid="session-details" style={card}>
-      <h2 style={cardTitle}>Details</h2>
-      <dl style={{ margin: 0 }}>
-        {rows.map(([k, v]) => (
-          <div key={k} className="flex gap-3" style={{ padding: '7px 0', borderTop: '1px solid var(--border)', fontSize: 14 }}>
-            <dt style={{ width: 64, color: 'var(--text-muted)', flexShrink: 0 }}>{k}</dt>
-            <dd style={{ margin: 0, color: 'var(--text)' }}>{v}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  )
-}
-
 function Messages({ token, session, conversation }) {
   if (!conversation) return null
   return (
@@ -163,9 +141,15 @@ function Messages({ token, session, conversation }) {
         <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--text)', flex: 1 }}>Messages</h2>
         {conversation.unread ? <Chip tone="accent">New</Chip> : null}
       </div>
-      {conversation.last_message_preview && (
-        <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.5, color: 'var(--text-secondary)' }}>{conversation.last_message_preview}</p>
-      )}
+      {conversation.last_message_preview && (() => {
+        const m = lastMessageLine(conversation)
+        return (
+          <div style={{ margin: '0 0 12px' }}>
+            {m.who && <p data-testid="session-messages-who" style={{ margin: 0, fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{m.who}</p>}
+            <p style={{ margin: m.who ? '3px 0 0' : 0, fontSize: 13, lineHeight: 1.5, color: 'var(--text-secondary)' }}>{m.text}</p>
+          </div>
+        )
+      })()}
       <Link to={`/client/${token}/messages/${session.id}`} style={linkStyle}>{conversation.unread ? 'Read and reply' : 'Open messages'}</Link>
     </section>
   )
@@ -213,20 +197,22 @@ function SessionBody({ token, data, sessionId }) {
           <h1 style={{ margin: 0, fontSize: 30, fontWeight: 700, letterSpacing: '-.02em', color: 'var(--text)' }}>{session.name}</h1>
           <Chip tone={status.tone}>{status.label}</Chip>
         </div>
+        <div data-testid="session-details" style={{ marginTop: 10 }}><SessionWhen s={session} /></div>
         {pending && <p style={{ margin: '8px 0 0', fontSize: 14, color: 'var(--text-muted)' }}>Waiting for your photographer to confirm this one.</p>}
       </header>
 
-      <div className="grid gap-5 items-start lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className={`grid gap-5 items-start${conversation ? ' lg:grid-cols-[minmax(0,1fr)_320px]' : ''}`}>
         <div className="flex flex-col gap-5 min-w-0">
           <Progress progress={progress} todos={todos} />
           <Photos items={items} />
           <Paperwork items={items} token={token} />
           <ShotLists items={items} data={data} />
         </div>
-        <aside className="grid gap-5 min-w-0 items-start sm:grid-cols-2 lg:grid-cols-1">
-          <Details session={session} />
-          <Messages token={token} session={session} conversation={conversation} />
-        </aside>
+        {conversation && (
+          <aside className="min-w-0">
+            <Messages token={token} session={session} conversation={conversation} />
+          </aside>
+        )}
       </div>
     </div>
   )

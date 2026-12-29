@@ -4,7 +4,7 @@ import { MapPin, Search } from 'lucide-react'
 import { usePortalData } from '../hooks/usePortalData.js'
 import { PortalScreens, InvoicePortalLayout } from '../components/invoices/PortalInvoiceParts.jsx'
 import { listPortalConversations, PORTAL_MESSAGES_CHANGED } from '../utils/portalMessages.js'
-import { buildSessionsList, dayOf, formatClock, SESSION_FILTERS } from '../utils/portalHome.js'
+import { buildSessionsList, SESSION_FILTERS, whenLine } from '../utils/portalHome.js'
 import { Chip, DateTile } from '../components/portal/PortalBits.jsx'
 
 // -- Client Portal Sessions (v1.7.2) -----------------------------------------
@@ -12,14 +12,6 @@ import { Chip, DateTile } from '../components/portal/PortalBits.jsx'
 // A row shows what is waiting on the client; tapping it opens the session.
 
 const FILTER_LABEL = { all: 'All', upcoming: 'Upcoming', delivered: 'Delivered', past: 'Past' }
-
-// "Friday, Jan 29 - 10:00 AM to 1:00 PM"
-function whenLine(s) {
-  const d = dayOf(s.session_date)
-  const day = d ? d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) : 'No date yet'
-  const time = s.start_time ? `${formatClock(s.start_time)}${s.end_time ? ` to ${formatClock(s.end_time)}` : ''}` : ''
-  return [day, time].filter(Boolean).join(' \u00b7 ')
-}
 
 function Row({ row, token }) {
   const { session, status, open, galleries } = row

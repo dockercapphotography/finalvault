@@ -4,8 +4,8 @@ import { Check, MessageSquare } from 'lucide-react'
 import { usePortalData } from '../hooks/usePortalData.js'
 import { PortalScreens, InvoicePortalLayout } from '../components/invoices/PortalInvoiceParts.jsx'
 import { listPortalConversations, PORTAL_MESSAGES_CHANGED } from '../utils/portalMessages.js'
-import { buildHome, clientFirstName, formatClock, isPendingSession } from '../utils/portalHome.js'
-import { btnPrimary, Chip, DateTile, SessionMeta, Place, coverUrl } from '../components/portal/PortalBits.jsx'
+import { buildHome, clientFirstName, isPendingSession, lastMessageLine } from '../utils/portalHome.js'
+import { btnPrimary, Chip, DateTile, SessionWhen, coverUrl } from '../components/portal/PortalBits.jsx'
 import CopyCode from '../components/portal/CopyCode.jsx'
 
 // -- Client Portal Home (v1.7.2) ---------------------------------------------
@@ -72,7 +72,7 @@ function AttentionCard({ group, token }) {
   if (unread) {
     rows.push({
       key: `msg-${session.id}`, kind: 'message', title: 'You have a new message',
-      detail: unread.last_message_preview || '', action: 'Read', to: `/client/${token}/messages/${session.id}`,
+      detail: (m => (m.who ? `${m.who}: ${m.text}` : m.text))(lastMessageLine(unread)), action: 'Read', to: `/client/${token}/messages/${session.id}`,
     })
   }
   return (
@@ -90,7 +90,7 @@ function AttentionCard({ group, token }) {
             ? <Link to={`/client/${token}/sessions/${session.id}`} data-testid="home-session-link" style={{ fontSize: 18, fontWeight: 700, color: 'var(--text)', textDecoration: 'none' }}>{name}</Link>
             : <p style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--text)' }}>{name}</p>}
           {session
-            ? <SessionMeta s={session} style={{ margin: '3px 0 0', fontSize: 13, color: 'var(--text-muted)' }} />
+            ? <SessionWhen s={session} style={{ marginTop: 3 }} />
             : <p style={{ margin: '3px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>Not tied to a session</p>}
         </div>
       </div>
@@ -103,20 +103,17 @@ function AttentionCard({ group, token }) {
 
 function NextShoot({ session, token }) {
   const pending = isPendingSession(session)
-  const place = [session.start_time && formatClock(session.start_time)].filter(Boolean)
   return (
     <section data-testid="home-next-shoot" style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 16, padding: 20 }}>
       <div className="flex items-center justify-between gap-2" style={{ marginBottom: 12 }}>
         <p style={{ margin: 0, fontSize: 12, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Next shoot</p>
         {pending && <Chip tone="neutral">Pending</Chip>}
       </div>
-      <div className="flex items-center gap-3.5">
+      <div className="flex items-start gap-3.5">
         <DateTile dateStr={session.session_date} size={60} />
         <div className="min-w-0">
           <Link to={`/client/${token}/sessions/${session.id}`} style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)', textDecoration: 'none' }}>{session.name}</Link>
-          <p style={{ margin: '3px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
-            {place.join('')}{place.length > 0 && session.location ? ' \u00b7 ' : ''}{session.location && <Place location={session.location} />}
-          </p>
+          <SessionWhen s={session} style={{ marginTop: 3 }} />
         </div>
       </div>
       {pending && (
@@ -137,11 +134,17 @@ function MessagesCard({ token, home }) {
         <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--text)', flex: 1 }}>Messages</h2>
         {home.unreadCount > 0 ? <Chip tone="accent">{home.unreadCount} new</Chip> : <Chip tone="ok">Up to date</Chip>}
       </div>
-      {home.latestUnread?.last_message_preview && (
-        <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
-          {home.latestUnread.session_name}: {home.latestUnread.last_message_preview}
-        </p>
-      )}
+      {home.latestUnread?.last_message_preview && (() => {
+        const m = lastMessageLine(home.latestUnread)
+        return (
+          <div style={{ margin: '0 0 12px' }} data-testid="home-messages-preview">
+            <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>
+              {m.who ? `${m.who} ` : ''}<span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>{m.who ? '\u00b7 ' : ''}{home.latestUnread.session_name}</span>
+            </p>
+            <p style={{ margin: '3px 0 0', fontSize: 13, lineHeight: 1.5, color: 'var(--text-secondary)' }}>{m.text}</p>
+          </div>
+        )
+      })()}
       <Link to={target} style={{ fontSize: 13, fontWeight: 600, color: 'var(--link)', textDecoration: 'none' }}>
         {home.unreadCount > 0 ? 'Read and reply' : 'Open messages'}
       </Link>

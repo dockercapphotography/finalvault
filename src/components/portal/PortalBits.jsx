@@ -1,5 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
-import { dayOf, formatClock, mapsUrl } from '../../utils/portalHome.js'
+import { MapPin } from 'lucide-react'
+import { dayOf, mapsUrl, whenLine } from '../../utils/portalHome.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -42,18 +43,19 @@ export function DateTile({ dateStr, size = 56 }) {
   )
 }
 
-// "Sun, Jan 17 - 10:00 AM - Riverside Park" with the place as a map link.
-export function SessionMeta({ s, style }) {
-  const d = dayOf(s.session_date)
-  const parts = []
-  if (d) parts.push(<span key="d">{d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</span>)
-  if (s.start_time) parts.push(<span key="t">{formatClock(s.start_time)}</span>)
-  if (s.location) parts.push(<Place key="l" location={s.location} />)
-  if (!parts.length) return null
+// The date and time, then the address with a pin. The address is a map link
+// unless `link` is false (inside something that is already a link).
+export function SessionWhen({ s, link = true, style }) {
   return (
-    <p style={style}>
-      {parts.map((p, i) => <span key={i}>{i > 0 && ' \u00b7 '}{p}</span>)}
-    </p>
+    <div data-testid="session-when" style={style}>
+      <p data-testid="session-when-line" style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>{whenLine(s)}</p>
+      {s.location && (
+        <p className="flex items-start gap-1.5" style={{ margin: '3px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
+          <MapPin size={14} style={{ flexShrink: 0, marginTop: 2 }} />
+          <span style={{ minWidth: 0 }}>{link ? <Place location={s.location} /> : s.location}</span>
+        </p>
+      )}
+    </div>
   )
 }
 
