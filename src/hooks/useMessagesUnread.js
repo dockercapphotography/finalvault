@@ -24,7 +24,7 @@ function start() {
   if (started) return
   started = true
   refresh()
-  setInterval(() => { if (document.visibilityState === 'visible') refresh() }, 60000)
+  setInterval(() => { if (document.visibilityState === 'visible') refresh() }, 20000)
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh() })
   window.addEventListener(MESSAGES_CHANGED, refresh)
 }

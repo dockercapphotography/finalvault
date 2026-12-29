@@ -279,7 +279,7 @@ export default function ClientPortalMessages() {
             {error && <p role="alert" style={{ margin: '12px 0 0', fontSize: 12, color: '#ef4444' }}>{error}</p>}
           </div>
         ) : (
-          <div style={{ display: 'flex', border: isMobile && sessionId ? 'none' : '1px solid var(--border)', borderRadius: isMobile && sessionId ? 0 : 12, overflow: 'hidden', flex: 1, minHeight: 0, background: 'var(--surface)' }}>
+          <div style={{ display: 'flex', border: isMobile && sessionId ? 'none' : '1px solid var(--border)', borderRadius: isMobile && sessionId ? 0 : 12, overflow: 'hidden', flex: 1, minHeight: 0, margin: isMobile && sessionId ? '-1.75rem' : 0, background: 'var(--surface)' }}>
             {showList && (
               <div data-testid="portal-messages-list" style={{ width: isMobile ? '100%' : 280, flexShrink: 0, borderRight: isMobile ? 'none' : '1px solid var(--border)', overflowY: 'auto', minHeight: 0 }}>
                 {list.map(c => <SessionRow key={c.session_id} c={c} selected={c.session_id === activeId} onOpen={open} />)}

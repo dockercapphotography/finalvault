@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ChevronLeft, MessageSquare, Search } from 'lucide-react'
+import { ChevronLeft, ExternalLink, Lock, MessageSquare, MoreHorizontal, Search } from 'lucide-react'
+import Modal from '../components/ui/Modal.jsx'
+import PortalMenu from '../components/ui/PortalMenu.jsx'
 import Chat, { ChatAvatar } from '../components/chat/Chat.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
@@ -99,6 +101,8 @@ function Thread({ conv, isMobile, onBack, onChanged }) {
   const [messages, setMessages] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [confirmClose, setConfirmClose] = useState(false)
+  const navigate = useNavigate()
   const id = conv.id
   const closed = !!conv.closed_at
 
@@ -137,6 +141,7 @@ function Thread({ conv, isMobile, onBack, onChanged }) {
     setBusy(true)
     try {
       await setClosed(id, !closed)
+      setConfirmClose(false)
       onChanged()
     } catch (e) {
       setError(e.message || 'Couldn’t change the conversation.')
@@ -147,8 +152,6 @@ function Thread({ conv, isMobile, onBack, onChanged }) {
 
   const chat = (messages || []).map(m => ({ ...m, from_photographer: false }))
   const name = conversationName(conv)
-  const buttonStyle = { height: 34, padding: '0 12px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', textDecoration: 'none', whiteSpace: 'nowrap' }
-
   return (
     <div data-testid="messages-thread" style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, background: 'var(--surface)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
@@ -165,12 +168,19 @@ function Thread({ conv, isMobile, onBack, onChanged }) {
             {[subjectOf(conv), SOURCE_LABEL[conv.source]].filter(Boolean).join(' · ')}
           </div>
         </div>
-        {conv.session_id && !isMobile && (
-          <Link to={`/sessions/${conv.session_id}`} style={buttonStyle} data-testid="messages-open-session">Open session</Link>
-        )}
-        <button type="button" onClick={toggleClosed} disabled={busy} style={buttonStyle} data-testid="messages-toggle-closed">
-          {closed ? 'Reopen' : 'Close'}
-        </button>
+        <PortalMenu
+          trigger={
+            <button type="button" aria-label="Conversation options" data-testid="messages-menu"
+              style={{ width: 34, height: 34, borderRadius: 8, border: 'none', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <MoreHorizontal size={18} />
+            </button>
+          }
+          items={[
+            ...(conv.session_id ? [{ label: 'Open session', icon: <ExternalLink size={13} />, onClick: () => navigate(`/sessions/${conv.session_id}`), testId: 'messages-open-session' }] : []),
+            closed
+              ? { label: 'Reopen conversation', icon: <MessageSquare size={13} />, onClick: toggleClosed, testId: 'messages-toggle-closed' }
+              : { label: 'Close conversation\u2026', icon: <Lock size={13} />, onClick: () => setConfirmClose(true), danger: true, testId: 'messages-toggle-closed' },
+          ]} />
       </div>
 
       <div style={{ ...APP_CHAT_VARS, color: 'var(--text)', flex: 1, minHeight: 0, padding: '14px 16px' }}>
@@ -203,6 +213,23 @@ function Thread({ conv, isMobile, onBack, onChanged }) {
         </div>
       )}
       {error && <p role="alert" style={{ margin: 0, padding: '8px 16px', fontSize: 12, color: '#ef4444', flexShrink: 0 }}>{error}</p>}
+      {confirmClose && (
+        <Modal title="Close this conversation?" onClose={() => setConfirmClose(false)} size="sm">
+          <p data-testid="messages-close-confirm" style={{ margin: '0 0 16px', fontSize: 14, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
+            {name.split(' ')[0]} will still be able to read it, but won't be able to reply. You can reopen it any time.
+          </p>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <button type="button" onClick={() => setConfirmClose(false)} data-testid="messages-close-cancel"
+              style={{ height: 36, padding: '0 14px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
+              Keep open
+            </button>
+            <button type="button" onClick={toggleClosed} disabled={busy} data-testid="messages-close-confirm-button"
+              style={{ height: 36, padding: '0 14px', borderRadius: 8, border: 'none', background: '#dc2626', color: '#fff', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>
+              Close conversation
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }
@@ -293,7 +320,7 @@ export default function Messages() {
         </div>
       )}
 
-      <div style={{ display: 'flex', border: isMobile && id ? 'none' : '1px solid var(--border)', borderRadius: isMobile && id ? 0 : 12, overflow: 'hidden', flex: 1, minHeight: 0, background: 'var(--surface)' }}>
+      <div style={{ display: 'flex', border: isMobile && id ? 'none' : '1px solid var(--border)', borderRadius: isMobile && id ? 0 : 12, overflow: 'hidden', flex: 1, minHeight: 0, margin: isMobile && id ? '-1rem -1rem -1rem' : 0, background: 'var(--surface)' }}>
         {showList && (
           <div style={{ width: isMobile ? '100%' : 400, flexShrink: 0, borderRight: isMobile ? 'none' : '1px solid var(--border)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
             <div role="tablist" aria-label="Filter messages" style={{ display: 'flex', gap: 6, padding: '10px 16px', borderBottom: '1px solid var(--border)', overflowX: 'auto', flexShrink: 0 }}>
