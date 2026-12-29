@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import ClientPortalSidebar from './ClientPortalSidebar.jsx'
 import { getPhotographerBranding } from '../../utils/clientApi.js'
+import { usePortalMessagesUnread } from '../../hooks/usePortalMessagesUnread.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -22,7 +23,8 @@ const brandingCache = new Map()
 // Analogous to PageWrapper.jsx, but PageWrapper hardcodes the authenticated
 // Sidebar directly rather than accepting it as a prop -- so this is a
 // parallel wrapper rather than a parameterized version of that one.
-export default function ClientPortalLayout({ token, photographerId, pendingContracts, pendingQuestionnaires, pendingInvoices, pendingShotLists, children }) {
+export default function ClientPortalLayout({ token, photographerId, pendingContracts, pendingQuestionnaires, pendingInvoices, pendingShotLists, fill = false, children }) {
+  const unreadMessages = usePortalMessagesUnread(token)
   const [branding, setBranding] = useState(() =>
     photographerId ? (brandingCache.get(photographerId) || null) : null
   )
@@ -46,7 +48,7 @@ export default function ClientPortalLayout({ token, photographerId, pendingContr
   }, [photographerId])
 
   return (
-    <div className="min-h-screen flex" style={{ background: 'var(--bg)' }}>
+    <div className={`${fill ? 'h-dvh' : 'min-h-screen'} flex`} style={{ background: 'var(--bg)' }}>
       <ClientPortalSidebar
         token={token}
         branding={branding}
@@ -54,10 +56,11 @@ export default function ClientPortalLayout({ token, photographerId, pendingContr
         pendingQuestionnaires={pendingQuestionnaires}
         pendingInvoices={pendingInvoices}
         pendingShotLists={pendingShotLists}
+        pendingMessages={unreadMessages}
       />
       <div className="flex-1 flex flex-col min-w-0">
-        <main className="flex-1 p-7 pt-[calc(1.75rem+52px)] md:pt-7 overflow-auto" style={{ paddingBottom: 'calc(1.75rem + 60px)' }}>
-          {children}
+        <main className={`flex-1 p-7 pt-[calc(1.75rem+52px)] md:pt-7 ${fill ? 'min-h-0 overflow-hidden flex flex-col' : 'overflow-auto'}`} style={{ paddingBottom: 'calc(1.75rem + 60px)' }}>
+          {fill ? <div className="flex-1 min-h-0">{children}</div> : children}
         </main>
       </div>
     </div>

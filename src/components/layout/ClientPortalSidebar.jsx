@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { Images, FileText, ClipboardList, Receipt, ListChecks } from 'lucide-react'
+import { Images, FileText, ClipboardList, Receipt, ListChecks, MessageSquare } from 'lucide-react'
 
 // Sibling to Sidebar.jsx, deliberately not shared/parameterized -- this nav
 // is anonymous and token-scoped, while Sidebar.jsx is authenticated and
@@ -37,9 +37,11 @@ export default function ClientPortalSidebar({
   pendingQuestionnaires = 0,
   pendingInvoices = 0,
   pendingShotLists = 0,
+  pendingMessages = 0,
 }) {
   const navItems = [
     { to: `/client/${token}/galleries`, label: 'Galleries', icon: Images },
+    { to: `/client/${token}/messages`, label: 'Messages', icon: MessageSquare, badge: pendingMessages > 0 },
     { to: `/client/${token}/contracts`, label: 'Contracts', icon: FileText, badge: pendingContracts > 0 },
     { to: `/client/${token}/invoices`, label: 'Invoices', icon: Receipt, badge: pendingInvoices > 0 },
     { to: `/client/${token}/questionnaires`, label: 'Questionnaires', icon: ClipboardList, badge: pendingQuestionnaires > 0 },
@@ -156,7 +158,7 @@ export default function ClientPortalSidebar({
           <NavLink
             key={to}
             to={to}
-            className="flex flex-col items-center justify-center flex-1 h-full transition-colors"
+            className="flex flex-col items-center justify-center flex-1 min-w-0 px-0.5 h-full transition-colors"
             style={({ isActive }) => ({
               color: isActive ? 'var(--text)' : 'var(--text-muted)',
               fontWeight: isActive ? '500' : '400',
@@ -173,7 +175,7 @@ export default function ClientPortalSidebar({
                 }} />
               )}
             </span>
-            <span style={{ fontSize: 10 }}>{label}</span>
+            <span style={{ fontSize: 10, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
           </NavLink>
         ))}
       </nav>
