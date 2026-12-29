@@ -30,13 +30,15 @@ export function isUnread(c) {
 // Newest first. Conversations that were started but never written in are
 // included; the page leaves them out of the list.
 export async function listConversations() {
-  const { data, error } = await supabase
-    .from('conversations')
-    .select(CONVERSATION_FIELDS)
-    .order('last_message_at', { ascending: false })
-    .limit(300)
+  const [{ data, error }, counts] = await Promise.all([
+    supabase
+      .from('conversations')
+      .select(CONVERSATION_FIELDS)
+      .order('last_message_at', { ascending: false })
+      .limit(300),
+    getUnreadCounts(),
+  ])
   if (error) throw error
-  const counts = await getUnreadCounts()
   return (data || []).map(c => withUnreadCount(c, counts))
 }
 

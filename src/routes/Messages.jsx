@@ -231,6 +231,12 @@ function Thread({ conv, isMobile, onBack, onChanged }) {
             actions={m => (
               <>
                 {' \u00b7 '}
+                {m.hidden && (
+                  <>
+                    <span data-testid="chat-hidden-label" style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '1px 6px', borderRadius: 999, background: 'rgba(245, 158, 11, 0.16)', color: '#b45309' }}>Hidden from client</span>
+                    {' \u00b7 '}
+                  </>
+                )}
                 <button type="button" onClick={() => (m.hidden ? handleUnhide(m) : handleHide(m))}
                   aria-label={`${m.hidden ? 'Unhide' : 'Hide'} message from ${m.mine ? 'you' : m.author}`}
                   data-testid={m.hidden ? 'messages-unhide' : 'messages-hide'}

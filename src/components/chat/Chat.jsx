@@ -88,14 +88,10 @@ function Bubble({ c, first, dark, studioName, studioTag, avatarUrl, testId, acti
   // A message the studio hid from the client (only listed under "Show hidden").
   const hid = !!c.hidden
   const hiddenBubble = hid ? { opacity: 0.6, border: '1.5px dashed var(--bk-muted)' } : null
-  const hiddenTag = hid ? (
-    <span data-testid="chat-hidden-label" style={{ alignSelf: 'flex-start', fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '1px 7px', borderRadius: 999, marginBottom: 4, background: 'rgba(245, 158, 11, 0.16)', color: '#b45309' }}>Hidden from client</span>
-  ) : null
 
   if (c.mine) {
     return (
       <div data-testid={testId} data-from="me" data-hidden={hid ? 'true' : undefined} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-        {hid && <span data-testid="chat-hidden-label" style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '1px 7px', borderRadius: 999, marginBottom: 4, background: 'rgba(245, 158, 11, 0.16)', color: '#b45309' }}>Hidden from client</span>}
         <div style={{ ...text, maxWidth: '80%', borderRadius: '18px 18px 4px 18px', background: 'var(--bk-accent)', color: 'var(--bk-accent-button-text, #fff)', ...hiddenBubble }}>{c.body}</div>
         <span style={meta}>You · {when}{actions?.(c)}</span>
       </div>
@@ -121,7 +117,6 @@ function Bubble({ c, first, dark, studioName, studioTag, avatarUrl, testId, acti
             )}
           </span>
         )}
-        {hiddenTag}
         <div style={{ ...text, borderRadius: '18px 18px 18px 4px', ...bubble, ...hiddenBubble }}>{c.body}</div>
         <span style={meta}>{when}{actions?.(c)}</span>
       </div>
