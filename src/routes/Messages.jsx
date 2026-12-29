@@ -274,10 +274,9 @@ export default function Messages() {
 
   const showList = !isMobile || !id
   const showThread = !isMobile || !!id
-  const frameHeight = isMobile ? 'calc(100dvh - 5.5rem)' : 'calc(100dvh - 11rem)'
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, height: '100%', minHeight: 0 }}>
       {showList && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
           <div>
@@ -294,7 +293,7 @@ export default function Messages() {
         </div>
       )}
 
-      <div style={{ display: 'flex', border: isMobile && id ? 'none' : '1px solid var(--border)', borderRadius: isMobile && id ? 0 : 12, overflow: 'hidden', height: frameHeight, background: 'var(--surface)' }}>
+      <div style={{ display: 'flex', border: isMobile && id ? 'none' : '1px solid var(--border)', borderRadius: isMobile && id ? 0 : 12, overflow: 'hidden', flex: 1, minHeight: 0, background: 'var(--surface)' }}>
         {showList && (
           <div style={{ width: isMobile ? '100%' : 400, flexShrink: 0, borderRight: isMobile ? 'none' : '1px solid var(--border)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
             <div role="tablist" aria-label="Filter messages" style={{ display: 'flex', gap: 6, padding: '10px 16px', borderBottom: '1px solid var(--border)', overflowX: 'auto', flexShrink: 0 }}>

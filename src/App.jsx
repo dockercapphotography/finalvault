@@ -167,12 +167,12 @@ export default function App() {
       } />
       <Route path="/messages" element={
         <ProtectedRoute session={session}>
-          <PageWrapper session={session}><Messages /></PageWrapper>
+          <PageWrapper session={session} fill><Messages /></PageWrapper>
         </ProtectedRoute>
       } />
       <Route path="/messages/:id" element={
         <ProtectedRoute session={session}>
-          <PageWrapper session={session}><Messages /></PageWrapper>
+          <PageWrapper session={session} fill><Messages /></PageWrapper>
         </ProtectedRoute>
       } />
       <Route path="/pose-library" element={

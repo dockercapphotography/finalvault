@@ -13,7 +13,7 @@ const BUILD_DATE = new Date(__BUILD_DATE__).toLocaleDateString('en-US', {
   year: 'numeric', month: '2-digit', day: '2-digit'
 })
 
-export default function PageWrapper({ session, children }) {
+export default function PageWrapper({ session, children, fill = false }) {
   const [showChangelog, setShowChangelog] = useState(false)
   const mainRef = useRef(null)
   const location = useLocation()
@@ -40,8 +40,8 @@ export default function PageWrapper({ session, children }) {
       <Sidebar />
       <div className="flex-1 flex flex-col min-w-0">
         <Header session={session} />
-        <main ref={mainRef} className="flex-1 min-h-0 p-4 md:p-6 overflow-auto pb-20 md:pb-6">
-          <div className="max-w-7xl w-full">
+        <main ref={mainRef} className={`flex-1 min-h-0 p-4 md:p-6 pb-20 md:pb-6 ${fill ? 'overflow-hidden flex flex-col' : 'overflow-auto'}`}>
+          <div className={`max-w-7xl w-full ${fill ? 'flex-1 min-h-0' : ''}`}>
             {children}
           </div>
         </main>
