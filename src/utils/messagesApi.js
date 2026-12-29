@@ -76,6 +76,18 @@ export async function setClosed(conversationId, closed) {
   if (error) throw error
 }
 
+// Every message including hidden ones (each has hidden: true/false), for "Show hidden messages".
+export async function getAllMessages(conversationId) {
+  const { data, error } = await supabase.rpc('photographer_get_all_messages', { p_conversation_id: conversationId })
+  if (error) throw error
+  return data || []
+}
+
+export async function unhideMessage(messageId) {
+  const { error } = await supabase.rpc('photographer_unhide_message', { p_message_id: messageId })
+  if (error) throw error
+}
+
 export async function hideMessage(messageId) {
   const { error } = await supabase.rpc('photographer_hide_message', { p_message_id: messageId })
   if (error) throw error

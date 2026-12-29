@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ChevronLeft, ExternalLink, Lock, MessageSquare, MoreHorizontal, Search } from 'lucide-react'
+import { ChevronLeft, Eye, EyeOff, ExternalLink, Lock, MessageSquare, MoreHorizontal, Search } from 'lucide-react'
 import Modal from '../components/ui/Modal.jsx'
 import PortalMenu from '../components/ui/PortalMenu.jsx'
 import Chat, { ChatAvatar } from '../components/chat/Chat.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import {
-  listConversations, getConversation, getMessages, sendMessage, markRead, setClosed, hideMessage,
+  listConversations, getConversation, getMessages, getAllMessages, sendMessage, markRead, setClosed, hideMessage, unhideMessage,
   conversationName, isUnread,
 } from '../utils/messagesApi.js'
 
@@ -102,18 +102,20 @@ function Thread({ conv, isMobile, onBack, onChanged }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirmClose, setConfirmClose] = useState(false)
+  const [showHidden, setShowHidden] = useState(false)
+  const [notice, setNotice] = useState(null)
   const navigate = useNavigate()
   const id = conv.id
   const closed = !!conv.closed_at
 
   const load = useCallback(async () => {
     try {
-      setMessages(await getMessages(id))
+      setMessages(await (showHidden ? getAllMessages(id) : getMessages(id)))
       setError('')
     } catch (e) {
       setError(e.message || 'Couldn’t load the messages.')
     }
-  }, [id])
+  }, [id, showHidden])
 
   useEffect(() => {
     load()
@@ -130,10 +132,22 @@ function Thread({ conv, isMobile, onBack, onChanged }) {
   async function handleHide(m) {
     try {
       await hideMessage(m.id)
+      setNotice(m.id)
       await load()
       onChanged()
     } catch (e) {
       setError(e.message || 'Couldn’t hide that message.')
+    }
+  }
+
+  async function handleUnhide(m) {
+    try {
+      await unhideMessage(m.id)
+      setNotice(null)
+      await load()
+      onChanged()
+    } catch (e) {
+      setError(e.message || 'Couldn’t unhide that message.')
     }
   }
 
@@ -169,6 +183,7 @@ function Thread({ conv, isMobile, onBack, onChanged }) {
           </div>
         </div>
         <PortalMenu
+          mobileList
           trigger={
             <button type="button" aria-label="Conversation options" data-testid="messages-menu"
               style={{ width: 34, height: 34, borderRadius: 8, border: 'none', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -177,6 +192,7 @@ function Thread({ conv, isMobile, onBack, onChanged }) {
           }
           items={[
             ...(conv.session_id ? [{ label: 'Open session', icon: <ExternalLink size={13} />, onClick: () => navigate(`/sessions/${conv.session_id}`), testId: 'messages-open-session' }] : []),
+            { label: showHidden ? 'Hide hidden messages' : 'Show hidden messages', icon: showHidden ? <EyeOff size={13} /> : <Eye size={13} />, onClick: () => setShowHidden(v => !v), testId: 'messages-toggle-hidden' },
             closed
               ? { label: 'Reopen conversation', icon: <MessageSquare size={13} />, onClick: toggleClosed, testId: 'messages-toggle-closed' }
               : { label: 'Close conversation\u2026', icon: <Lock size={13} />, onClick: () => setConfirmClose(true), danger: true, testId: 'messages-toggle-closed' },
@@ -193,16 +209,33 @@ function Thread({ conv, isMobile, onBack, onChanged }) {
             avatarUrl={() => null} fill
             actions={m => (
               <>
-                {' · '}
-                <button type="button" onClick={() => handleHide(m)} aria-label={`Hide message from ${m.mine ? 'you' : m.author}`}
+                {m.hidden ? ' \u00b7 Hidden from client \u00b7 ' : ' \u00b7 '}
+                <button type="button" onClick={() => (m.hidden ? handleUnhide(m) : handleHide(m))}
+                  aria-label={`${m.hidden ? 'Unhide' : 'Hide'} message from ${m.mine ? 'you' : m.author}`}
+                  data-testid={m.hidden ? 'messages-unhide' : 'messages-hide'}
                   style={{ color: 'inherit', background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: 'inherit', fontFamily: 'inherit', textDecoration: 'underline' }}>
-                  Hide
+                  {m.hidden ? 'Unhide' : 'Hide'}
                 </button>
               </>
             )} />
         )}
       </div>
 
+      {notice && (
+        <div data-testid="messages-hidden-notice" role="status" style={{ padding: '10px 16px', borderTop: '1px solid var(--border)', background: 'var(--surface-raised)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, fontSize: 13, color: 'var(--text-secondary)', flexShrink: 0 }}>
+          <span>Message hidden. {name.split(' ')[0]} can no longer see it.</span>
+          <span style={{ display: 'inline-flex', gap: 14, flexShrink: 0 }}>
+            <button type="button" onClick={() => handleUnhide({ id: notice })} data-testid="messages-undo-hide"
+              style={{ background: 'none', border: 'none', color: '#6366f1', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, padding: 0 }}>
+              Undo
+            </button>
+            <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss"
+              style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, padding: 0 }}>
+              Dismiss
+            </button>
+          </span>
+        </div>
+      )}
       {closed && (
         <div data-testid="messages-closed-bar" style={{ padding: '12px 16px', borderTop: '1px solid var(--border)', background: 'var(--surface-raised)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, color: 'var(--text-muted)', flexShrink: 0 }}>
           <span>Closed. {name.split(' ')[0]} can read this but not reply.</span>
