@@ -13,7 +13,7 @@ import { useLiveTopic, usePhotographerTopic } from '../hooks/useLiveTopic.js'
 import { LIVE_POLL_MS } from '../utils/liveBus.js'
 import {
   listConversations, getConversation, getMessages, getAllMessages, sendMessage, markRead, setClosed, hideMessage, unhideMessage,
-  conversationName, isUnread, setViewingConversation,
+  conversationName, isUnread, setViewingConversation, markShotListRead,
 } from '../utils/messagesApi.js'
 
 // ── Messages (v1.7.2) ────────────────────────────────────────────────────
@@ -44,14 +44,16 @@ const FILTERS = [
   { key: 'all', label: 'All' },
   { key: 'unread', label: 'Unread' },
   { key: 'portal', label: 'Portal' },
+  { key: 'shot_list', label: 'Shot lists' },
   { key: 'website', label: 'Website' },
   { key: 'closed', label: 'Locked' },
 ]
 
-const SOURCE_LABEL = { portal: 'Portal', website: 'Website' }
+const SOURCE_LABEL = { portal: 'Portal', website: 'Website', shot_list: 'Shot list' }
 const SOURCE_STYLE = {
   portal: { background: 'rgba(99,102,241,0.12)', color: '#4f46e5' },
   website: { background: 'rgba(16,185,129,0.12)', color: '#047857' },
+  shot_list: { background: 'rgba(245,158,11,0.14)', color: '#b45309' },
 }
 
 function whenLabel(iso) {
@@ -75,7 +77,7 @@ function ConversationRow({ c, selected, onOpen }) {
   const name = conversationName(c)
   const youPrefix = c.last_message_from_photographer ? 'You: ' : ''
   return (
-    <button type="button" onClick={() => onOpen(c.id)} data-testid="messages-row" data-unread={unread ? 'true' : 'false'}
+    <button type="button" onClick={() => onOpen(c)} data-testid="messages-row" data-unread={unread ? 'true' : 'false'}
       aria-current={selected ? 'true' : undefined}
       style={{
         display: 'flex', gap: 12, width: '100%', textAlign: 'left', padding: '13px 16px', cursor: 'pointer',
@@ -370,7 +372,15 @@ export default function Messages() {
     })
   }, [convos, filter, search, id])
 
-  const open = useCallback(cid => navigate(`/messages/${cid}`), [navigate])
+  // Shot list rows read their comments and open the session's shot list.
+  const open = useCallback(c => {
+    if (c.source === 'shot_list') {
+      markShotListRead(c.shot_list_id).then(load).catch(() => {})
+      navigate(`/sessions/${c.session_id}#shot-list`)
+      return
+    }
+    navigate(`/messages/${c.id}`)
+  }, [navigate, load])
 
   const showList = !isMobile || !id
   const showThread = !isMobile || !!id
@@ -420,7 +430,7 @@ export default function Messages() {
                   </p>
                   <p style={{ margin: 0, fontSize: 13, lineHeight: 1.45 }}>
                     {filter === 'all' && !search
-                      ? 'When a client writes to you from their portal, the conversation shows up here.'
+                      ? 'When a client writes to you from their portal or comments on a shot list, it shows up here.'
                       : 'No conversations match.'}
                   </p>
                 </div>

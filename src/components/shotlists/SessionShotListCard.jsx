@@ -31,6 +31,7 @@ import { usePoseUnlock } from '../../hooks/usePoseUnlock.js'
 import PinDialog from '../poses/PoseUnlock.jsx'
 import { getPublicBaseUrl } from '../../utils/publicBaseUrl.js'
 import { supabase } from '../../supabaseClient.js'
+import { markShotListRead } from '../../utils/messagesApi.js'
 import {
   getShotList, createShotList, updateShotList, deleteShotList,
   createShotListSection, updateShotListSection, deleteShotListSection,
@@ -233,6 +234,11 @@ export default function SessionShotListCard({ session, onToast }) {
   // photographer's rows arrive), with a slow check as a fallback. A burst
   // of changes loads the list once.
   const listId = list?.id
+  // Looking at the shot list reads its comments in Messages (sql/163).
+  const commentTotal = list?.comments?.length || 0
+  useEffect(() => {
+    if (listId && document.visibilityState === 'visible') markShotListRead(listId).catch(() => {})
+  }, [listId, commentTotal])
   useEffect(() => {
     if (!listId) return
     let timer = null, stopped = false

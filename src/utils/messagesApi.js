@@ -17,6 +17,7 @@ export function announceMessagesChanged() {
 // Who a conversation is with, as one display name.
 export function conversationName(c) {
   if (c.client) return `${c.client.first_name || ''} ${c.client.last_name || ''}`.trim() || 'Client'
+  if (c.source === 'shot_list') return c.visitor_name || 'Shot list guest'
   return c.visitor_name || c.visitor_email || 'Visitor'
 }
 
@@ -30,16 +31,58 @@ export function isUnread(c) {
 // Newest first. Conversations that were started but never written in are
 // included; the page leaves them out of the list.
 export async function listConversations() {
-  const [{ data, error }, counts] = await Promise.all([
+  const [{ data, error }, counts, shotLists] = await Promise.all([
     supabase
       .from('conversations')
       .select(CONVERSATION_FIELDS)
       .order('last_message_at', { ascending: false })
       .limit(300),
     getUnreadCounts(),
+    listShotListThreads(),
   ])
   if (error) throw error
-  return (data || []).map(c => withUnreadCount(c, counts))
+  return [...(data || []).map(c => withUnreadCount(c, counts)), ...shotLists]
+    .sort((a, b) => new Date(b.last_message_at || 0) - new Date(a.last_message_at || 0))
+}
+
+// Shot list comments as inbox rows (sql/163), shaped like conversations so the
+// list treats them alike. Their id is "shot-list:<list id>": they open the
+// session's shot list, not a thread. A database without migration 163 just
+// has none.
+async function listShotListThreads() {
+  try {
+    const { data, error } = await supabase.rpc('photographer_shot_list_threads')
+    if (error) return []
+    return (data || []).map(t => ({
+      id: `shot-list:${t.shot_list_id}`,
+      source: 'shot_list',
+      shot_list_id: t.shot_list_id,
+      session_id: t.session_id,
+      client: (t.first_name || t.last_name)
+        ? { first_name: t.first_name, last_name: t.last_name, email: null, avatar_r2_key: t.avatar_r2_key }
+        : null,
+      visitor_name: t.commenter_name || null,
+      visitor_email: null,
+      last_message_at: t.last_comment_at,
+      last_message_preview: t.last_comment_preview,
+      last_message_from_photographer: !!t.last_comment_from_photographer,
+      // Hidden comments can leave nothing to read: only call it unread when the count says so.
+      last_client_message_at: t.unread > 0 ? t.last_client_comment_at : null,
+      photographer_read_at: t.read_at,
+      closed_at: null,
+      session: { name: t.session_name, session_date: t.session_date },
+      unread_count: t.unread,
+    }))
+  } catch {
+    return []
+  }
+}
+
+// Reading a shot list's comments (opening its inbox row or its card).
+export async function markShotListRead(shotListId) {
+  const { error } = await supabase.rpc('photographer_mark_shot_list_read', { p_shot_list_id: shotListId })
+  if (error) throw error
+  announceMessagesChanged()
 }
 
 // Unread messages per conversation ({ conversationId: n }), or null if the
@@ -141,7 +184,21 @@ export function setViewingConversation(id) {
   viewingConversation = id || null
 }
 
+async function getShotListUnreadCount() {
+  try {
+    const { data, error } = await supabase.rpc('photographer_shot_list_unread_count')
+    return error ? 0 : (data || 0)
+  } catch {
+    return 0
+  }
+}
+
 export async function getUnreadCount() {
+  const [messages, shotLists] = await Promise.all([getMessagesUnreadCount(), getShotListUnreadCount()])
+  return messages + shotLists
+}
+
+async function getMessagesUnreadCount() {
   if (viewingConversation && document.visibilityState === 'visible') {
     const counts = await getUnreadCounts()
     if (counts) return Object.entries(counts).reduce((n, [id, c]) => (id === viewingConversation ? n : n + c), 0)
