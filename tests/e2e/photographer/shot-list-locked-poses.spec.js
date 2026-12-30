@@ -117,7 +117,7 @@ test('Settings asks for the PIN, then shows the code switch fixed on', async ({ 
   await expect(page.getByText('This list uses locked poses, so it always needs a code.')).toBeVisible({ timeout: 15000 })
 })
 
-test('the client portal shows the list as Locked, asks for the photographer's code, and does not show it', async ({ page }) => {
+test('the client portal shows the list as Locked, asks for the photographer code, and does not show it', async ({ page }) => {
   const uid = crypto.randomUUID().slice(0, 8)
   const { data: client, error } = await sb().from('clients').insert({
     photographer_id: pid, first_name: 'PWLocked', last_name: `Portal ${uid}`, email: `pw-locked-${uid}@example.com`,
