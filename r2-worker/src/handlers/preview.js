@@ -6,6 +6,7 @@ import { verifyQuestionnaireCoverAccess } from '../middleware/questionnaireCover
 import { verifyReviewImageAccess } from '../middleware/reviewImageAccess.js'
 import { verifyShotListAccess } from '../middleware/shotListAccess.js'
 import { poseKeyAccess, lockedResponse, unlockTokenFrom } from '../utils/poseLock.js'
+import { galleryLockAccess, galleryLockedResponse } from '../utils/galleryLock.js'
 
 /**
  * GET /preview/:key
@@ -133,6 +134,11 @@ export async function handlePreview(request, env, corsHeaders) {
     poseAccess = await poseKeyAccess(env, photographerId, key, unlockTokenFrom(request))
     const blocked = lockedResponse(poseAccess, corsHeaders)
     if (blocked) return blocked
+    // v1.7.3: the same for a photo in a locked gallery.
+    const galleryAccess = await galleryLockAccess(env, photographerId, { keys: [key] }, unlockTokenFrom(request))
+    const galleryBlocked = galleryLockedResponse(galleryAccess, corsHeaders)
+    if (galleryBlocked) return galleryBlocked
+    if (galleryAccess === 'unlocked') poseAccess = 'unlocked'
   }
 
   try {

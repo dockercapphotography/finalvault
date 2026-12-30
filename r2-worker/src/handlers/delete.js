@@ -1,4 +1,6 @@
 import { verifyJWT } from '../middleware/auth.js'
+import { galleryLockAccess, galleryLockedResponse } from '../utils/galleryLock.js'
+import { unlockTokenFrom } from '../utils/poseLock.js'
 import { rpc } from '../utils/supabase.js'
 
 /**
@@ -23,6 +25,11 @@ export async function handleDelete(request, env, corsHeaders) {
   if (!key.startsWith(`photographers/${auth.userId}/`)) {
     return jsonResponse({ ok: false, error: 'Access denied' }, 403, corsHeaders)
   }
+
+  // v1.7.3: a locked gallery's files can't be deleted without a live unlock.
+  const galleryBlocked = galleryLockedResponse(
+    await galleryLockAccess(env, auth.userId, { keys: [key] }, unlockTokenFrom(request)), corsHeaders)
+  if (galleryBlocked) return galleryBlocked
 
   // Derive both keys — original and preview — and delete both
   // Original: .../original/{imageId}.{ext}

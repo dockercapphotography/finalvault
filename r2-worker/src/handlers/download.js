@@ -14,6 +14,8 @@ import { verifyJWT } from '../middleware/auth.js'
 import { verifyShareToken, keyInSharedGallery } from '../middleware/shareToken.js'
 import { fetchWatermarkById, processWebImage } from '../utils/imageProcess.js'
 import { blockedDownloadKeys } from '../utils/downloadBlocking.js'
+import { galleryLockAccess, galleryLockedResponse } from '../utils/galleryLock.js'
+import { unlockTokenFrom } from '../utils/poseLock.js'
 
 export async function handleDownload(request, env, corsHeaders) {
   const url = new URL(request.url)
@@ -87,6 +89,13 @@ export async function handleDownload(request, env, corsHeaders) {
   // Security: key must belong to this photographer's originals
   if (!key.startsWith(`photographers/${photographerId}/`) || !key.includes('/original/')) {
     return jsonResponse({ ok: false, error: 'Access denied' }, 403, corsHeaders)
+  }
+
+  // v1.7.3: a photographer's own download from a locked gallery needs a live unlock.
+  if (hasJWT) {
+    const galleryBlocked = galleryLockedResponse(
+      await galleryLockAccess(env, photographerId, { keys: [key] }, unlockTokenFrom(request)), corsHeaders)
+    if (galleryBlocked) return galleryBlocked
   }
 
   let originalObj

@@ -46,6 +46,8 @@
 import { verifyShareToken } from '../middleware/shareToken.js'
 import { verifyJWT } from '../middleware/auth.js'
 import { blockedDownloadKeys, BLOCKED_MESSAGE } from '../utils/downloadBlocking.js'
+import { galleryLockAccess, galleryLockedResponse } from '../utils/galleryLock.js'
+import { unlockTokenFrom } from '../utils/poseLock.js'
 
 export async function handleZipJobs(request, env, corsHeaders) {
   const hasJWT = request.headers.get('Authorization')?.startsWith('Bearer ')
@@ -92,6 +94,11 @@ export async function handleZipJobs(request, env, corsHeaders) {
     if (!galleries?.length) {
       return jsonResponse({ ok: false, error: 'Gallery not found' }, 404, corsHeaders)
     }
+
+    // v1.7.3: a locked gallery's zip needs a live unlock.
+    const galleryBlocked = galleryLockedResponse(
+      await galleryLockAccess(env, photographerId, { galleryIds: [galleryId], keys: imageKeys }, unlockTokenFrom(request)), corsHeaders)
+    if (galleryBlocked) return galleryBlocked
 
   } else if (hasShareToken) {
     isClientRequest = true

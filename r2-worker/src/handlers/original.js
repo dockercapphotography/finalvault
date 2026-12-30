@@ -2,6 +2,7 @@ import { verifyJWT } from '../middleware/auth.js'
 import { verifyShareToken, keyInSharedGallery } from '../middleware/shareToken.js'
 import { blockedDownloadKeys } from '../utils/downloadBlocking.js'
 import { poseKeyAccess, lockedResponse, unlockTokenFrom } from '../utils/poseLock.js'
+import { galleryLockAccess, galleryLockedResponse } from '../utils/galleryLock.js'
 
 /**
  * GET /original/:key
@@ -80,6 +81,10 @@ export async function handleOriginal(request, env, corsHeaders) {
   if (hasJWT) {
     const blocked = lockedResponse(await poseKeyAccess(env, photographerId, key, unlockTokenFrom(request)), corsHeaders)
     if (blocked) return blocked
+    // v1.7.3: and an original in a locked gallery.
+    const galleryBlocked = galleryLockedResponse(
+      await galleryLockAccess(env, photographerId, { keys: [key] }, unlockTokenFrom(request)), corsHeaders)
+    if (galleryBlocked) return galleryBlocked
   }
 
   // X-Hires header means client explicitly wants the original — skip watermark swap
