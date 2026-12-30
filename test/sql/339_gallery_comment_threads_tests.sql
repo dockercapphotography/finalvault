@@ -140,3 +140,13 @@ update gallery_images set deleted_at = now() where id = :'img';
 select t_eq('client sees fewer after the photo is deleted',
   (select count(*) from json_array_elements(get_gallery_comment_threads('91000000-0000-0000-0000-000000000001', 'f1000000-0000-0000-0000-00000000000a'))),
   (:before_n - :cmt_n)::bigint);
+
+\echo '── 183: the studio reply is named by display name, then studio name'
+\i sql/183_studio_sender_name.sql
+update gallery_images set deleted_at = null where id = :'img';
+update photographers set display_name = 'Ann', business_name = 'Ann Studio' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select t_eq('display name first',
+  (select e->'photographers'->>'display_name' from json_array_elements(get_gallery_comment_threads('91000000-0000-0000-0000-000000000001', 'f1000000-0000-0000-0000-00000000000a')) e where e->>'photographer_id' is not null limit 1), 'Ann');
+update photographers set display_name = null where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select t_eq('studio name when no display name',
+  (select e->'photographers'->>'display_name' from json_array_elements(get_gallery_comment_threads('91000000-0000-0000-0000-000000000001', 'f1000000-0000-0000-0000-00000000000a')) e where e->>'photographer_id' is not null limit 1), 'Ann Studio');

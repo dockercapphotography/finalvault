@@ -84,7 +84,7 @@ export default function GalleryComments({ comments, images, token, theme, canCom
     return () => { window.removeEventListener('resize', fit); window.visualViewport?.removeEventListener('resize', fit) }
   })
 
-  const studioName = useMemo(() => comments.find(c => c.from_photographer && c.author)?.author || 'Photographer', [comments])
+  const studioName = useMemo(() => comments.find(c => c.from_photographer && c.author)?.author || 'Your photographer', [comments])
   const rows = useMemo(() => {
     const imageById = new Map(images.map(i => [i.id, i]))
     const by = { gallery: [] }

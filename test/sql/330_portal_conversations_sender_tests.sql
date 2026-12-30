@@ -55,4 +55,13 @@ select t_eq('empty chat has no sender', (select x->>'last_message_from_photograp
 \echo '-- a wrong token gets nothing'
 select t_eq('refused', portal_get_conversations('nope', null)->>'ok', 'false');
 reset role;
-select 'all 171 checks passed';
+
+\echo '── 183: your name comes first, then the studio name, then a plain fallback'
+update photographers set display_name = 'Nick Porterfield' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select t_eq('display name wins', portal_get_conversations('tok-c1', null)->'conversations'->0->>'last_message_author', 'Nick Porterfield');
+update photographers set display_name = '' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select t_eq('then the studio name', portal_get_conversations('tok-c1', null)->'conversations'->0->>'last_message_author', 'Docker Cap Photography');
+update photographers set business_name = '' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select t_eq('then a plain fallback', portal_get_conversations('tok-c1', null)->'conversations'->0->>'last_message_author', 'Your photographer');
+
+select 'all 330 checks passed';

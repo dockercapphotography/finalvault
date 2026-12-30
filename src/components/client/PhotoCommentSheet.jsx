@@ -12,7 +12,7 @@ export default function PhotoCommentSheet({ imageId, comments, theme, canComment
   const mine = comments.filter(c => c.image_id === imageId)
   const last = mine[mine.length - 1]?.created_at
   useEffect(() => { markSeen(imageId) }, [imageId, last, markSeen])
-  const studioName = comments.find(c => c.from_photographer && c.author)?.author || 'Photographer'
+  const studioName = comments.find(c => c.from_photographer && c.author)?.author || 'Your photographer'
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={onClose}>
       <div data-testid="photo-comment-sheet" onClick={e => e.stopPropagation()}
