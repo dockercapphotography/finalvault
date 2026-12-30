@@ -5,6 +5,7 @@ import { supabase } from '../supabaseClient.js'
 import { getFolderAncestors, buildGalleryCrumbs, addPhotographerReply, getLockedGalleries } from '../utils/galleryApi.js'
 import { UnlockBar, LockedGalleryScreen } from '../components/poses/PoseUnlock.jsx'
 import { usePoseUnlock } from '../hooks/usePoseUnlock.js'
+import { markGalleryRead } from '../utils/messagesApi.js'
 import PortalMenu from '../components/ui/PortalMenu.jsx'
 import { formatDate } from '../utils/formatters.js'
 import BottomSheet from '../components/layout/BottomSheet.jsx'
@@ -465,7 +466,7 @@ export default function GalleryActivity() {
   const [totalCount, setTotalCount] = useState(0)
   const [stats, setStats] = useState({ views: 0, favorites: 0, downloads: 0, uniqueViewers: 0 })
   const [loading, setLoading] = useState(true)
-  const [filter, setFilter] = useState('all')
+  const [filter, setFilter] = useState(location.state?.filter === 'comment' ? 'comment' : 'all')
   // Kept current: the favorites' image links carry it, and it expires hourly.
   const authToken = useAuthToken()
   const [replyingTo, setReplyingTo] = useState(null)
@@ -487,6 +488,8 @@ export default function GalleryActivity() {
   // or page) so they only need to refresh when the gallery itself
   // changes -- not on every page/filter click.
   useEffect(() => { loadGallery(); loadStats() }, [id, poseUnlocked])
+  // Looking at a gallery's activity is reading its comments (clears the Messages badge).
+  useEffect(() => { markGalleryRead(id).catch(() => {}) }, [id])
   // The feed itself IS scoped to page/filter -- server-side, via the
   // gallery_activity_feed view (see sql/032) -- so it reloads whenever
   // any of those change.

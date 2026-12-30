@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Check, ChevronDown, ChevronLeft, Eye, EyeOff, ExternalLink, Globe, ListChecks, Lock, LockOpen, MessageSquare, MoreHorizontal, Search } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, Eye, EyeOff, ExternalLink, Globe, Images, ListChecks, Lock, LockOpen, MessageSquare, MoreHorizontal, Search } from 'lucide-react'
 import Modal from '../components/ui/Modal.jsx'
 import PortalMenu from '../components/ui/PortalMenu.jsx'
 import Chat, { ChatAvatar } from '../components/chat/Chat.jsx'
@@ -13,7 +13,7 @@ import { useLiveTopic, usePhotographerTopic } from '../hooks/useLiveTopic.js'
 import { LIVE_POLL_MS } from '../utils/liveBus.js'
 import {
   listConversations, getConversation, getMessages, getAllMessages, sendMessage, markRead, setClosed, hideMessage, unhideMessage,
-  conversationName, isUnread, setViewingConversation, markShotListRead,
+  conversationName, isUnread, setViewingConversation, markShotListRead, markGalleryRead,
 } from '../utils/messagesApi.js'
 
 // ── Messages (v1.7.2) ────────────────────────────────────────────────────
@@ -44,6 +44,7 @@ const APP_CHAT_VARS = {
 const SOURCE_FILTERS = [
   { key: 'portal', label: 'Portal', Icon: MessageSquare },
   { key: 'shot_list', label: 'Shot lists', Icon: ListChecks },
+  { key: 'gallery', label: 'Galleries', Icon: Images },
   { key: 'website', label: 'Website', Icon: Globe },
   { key: 'closed', label: 'Locked', Icon: Lock },
 ]
@@ -61,11 +62,12 @@ function pillStyle(on) {
   }
 }
 
-const SOURCE_LABEL = { portal: 'Portal', website: 'Website', shot_list: 'Shot list' }
+const SOURCE_LABEL = { portal: 'Portal', website: 'Website', shot_list: 'Shot list', gallery: 'Gallery' }
 const SOURCE_STYLE = {
   portal: { background: 'rgba(99,102,241,0.12)', color: '#4f46e5' },
   website: { background: 'rgba(16,185,129,0.12)', color: '#047857' },
   shot_list: { background: 'rgba(245,158,11,0.14)', color: '#b45309' },
+  gallery: { background: 'rgba(14,165,233,0.14)', color: '#0369a1' },
 }
 
 function whenLabel(iso) {
@@ -88,7 +90,7 @@ function ConversationRow({ c, selected, onOpen }) {
   const count = Math.max(c.unread_count || 0, 1)
   const name = conversationName(c)
   // Who wrote the last message: "You" for the studio, else the person's first name.
-  const theirName = (c.source === 'shot_list' ? (c.visitor_name || c.client?.first_name) : (c.client?.first_name || name)) || ''
+  const theirName = (c.source === 'shot_list' || c.source === 'gallery' ? (c.visitor_name || c.client?.first_name) : (c.client?.first_name || name)) || ''
   const youPrefix = c.last_message_from_photographer ? 'You: ' : (theirName.trim().split(/\s+/)[0] ? `${theirName.trim().split(/\s+/)[0]}: ` : '')
   return (
     <button type="button" onClick={() => onOpen(c)} data-testid="messages-row" data-unread={unread ? 'true' : 'false'}
@@ -392,6 +394,12 @@ export default function Messages() {
     if (c.source === 'shot_list') {
       markShotListRead(c.shot_list_id).then(load).catch(() => {})
       navigate(`/sessions/${c.session_id}#shot-list`)
+      return
+    }
+    // Gallery rows read their comments and open the gallery's Activity page, on its Comments filter.
+    if (c.source === 'gallery') {
+      markGalleryRead(c.gallery_id).then(load).catch(() => {})
+      navigate(`/galleries/${c.gallery_id}/activity`, { state: { filter: 'comment' } })
       return
     }
     navigate(`/messages/${c.id}`)

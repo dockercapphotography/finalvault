@@ -91,8 +91,9 @@ fresh_db fvtest_zx && run_check fvtest_zx 335_reply_email_delay_tests.sql
 fresh_db fvtest_zy && run_check fvtest_zy 336_admin_set_admin_tests.sql
 fresh_db fvtest_zz && run_check fvtest_zz 337_locked_galleries_tests.sql
 fresh_db fvtest_zza && run_check fvtest_zza 338_locked_galleries_followup_tests.sql
+fresh_db fvtest_zzb && run_check fvtest_zzb 339_gallery_comment_threads_tests.sql
 
-for db in fvtest_a fvtest_b fvtest_c fvtest_d fvtest_e fvtest_f fvtest_g fvtest_h fvtest_i fvtest_j fvtest_k fvtest_l fvtest_m fvtest_n fvtest_o fvtest_p fvtest_q fvtest_r fvtest_s fvtest_t fvtest_u fvtest_v fvtest_w fvtest_x fvtest_y fvtest_z fvtest_za fvtest_zb fvtest_zc fvtest_zd fvtest_ze fvtest_zf fvtest_zg fvtest_zh fvtest_zi fvtest_zj fvtest_zk fvtest_zl fvtest_zm fvtest_zn fvtest_zo fvtest_zp fvtest_zq fvtest_zr fvtest_zs fvtest_zt fvtest_zu fvtest_zv fvtest_zw fvtest_zx fvtest_zy fvtest_zz fvtest_zza; do dropdb --if-exists "$db" >/dev/null 2>&1; done
+for db in fvtest_a fvtest_b fvtest_c fvtest_d fvtest_e fvtest_f fvtest_g fvtest_h fvtest_i fvtest_j fvtest_k fvtest_l fvtest_m fvtest_n fvtest_o fvtest_p fvtest_q fvtest_r fvtest_s fvtest_t fvtest_u fvtest_v fvtest_w fvtest_x fvtest_y fvtest_z fvtest_za fvtest_zb fvtest_zc fvtest_zd fvtest_ze fvtest_zf fvtest_zg fvtest_zh fvtest_zi fvtest_zj fvtest_zk fvtest_zl fvtest_zm fvtest_zn fvtest_zo fvtest_zp fvtest_zq fvtest_zr fvtest_zs fvtest_zt fvtest_zu fvtest_zv fvtest_zw fvtest_zx fvtest_zy fvtest_zz fvtest_zza fvtest_zzb; do dropdb --if-exists "$db" >/dev/null 2>&1; done
 
 if [ "$failures" -gt 0 ]; then echo "$failures test file(s) failed"; exit 1; fi
 echo "All database checks passed"

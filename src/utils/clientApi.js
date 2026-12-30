@@ -312,6 +312,17 @@ export async function getComments(galleryId, imageId = null, viewerId = null) {
   return data || []
 }
 
+// Every conversation in the gallery at once (v1.7.3, sql/180): the whole-gallery
+// one (image_id null) and one per photo. Same rows the per-photo call allows.
+export async function getGalleryCommentThreads(galleryId, viewerId = null) {
+  const { data, error } = await supabase.rpc('get_gallery_comment_threads', {
+    p_gallery_id: galleryId,
+    p_viewer_id: viewerId || null,
+  })
+  if (error) throw error
+  return data || []
+}
+
 export async function addComment(galleryId, imageId, viewerId, body) {
   const { data, error } = await supabase.rpc('add_gallery_comment', {
     p_viewer_id: viewerId,

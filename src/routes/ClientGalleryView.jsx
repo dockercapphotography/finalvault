@@ -4,6 +4,8 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { Heart, Download, X, ChevronLeft, ChevronRight, MessageCircle, Images, Layers, Check, Lock } from 'lucide-react'
 import GalleryGuide from '../components/client/GalleryGuide.jsx'
+import GalleryComments from '../components/client/GalleryComments.jsx'
+import { useGalleryComments } from '../hooks/useGalleryComments.js'
 import MobileBottomNav from '../components/layout/MobileBottomNav.jsx'
 import BottomSheet from '../components/layout/BottomSheet.jsx'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
@@ -574,6 +576,15 @@ export default function ClientGalleryView() {
   const [sheet, setSheet] = useState(null)
   const desktop = useMediaQuery('(min-width: 768px)')
   const [activeCommentImageId, setActiveCommentImageId] = useState(null)
+  // v1.7.3: the Comments tab (every conversation in one place), like the shot list page's.
+  const [commentsView, setCommentsView] = useState(false)
+  const galleryComments = useGalleryComments({
+    galleryId: gallery?.id, viewerId: viewer?.id, token,
+    enabled: !!gallery && !!gallery.allow_comments, active: commentsView,
+  })
+  const reloadGalleryComments = galleryComments.reload
+  // A comment written from a photo shows up in the tab right away.
+  useEffect(() => { if (activeCommentImageId === null) reloadGalleryComments() }, [activeCommentImageId, reloadGalleryComments])
   const [showPinGate, setShowPinGate] = useState(false)
   const [pinError, setPinError] = useState('')
   const [pinLoading, setPinLoading] = useState(false)
@@ -794,21 +805,24 @@ export default function ClientGalleryView() {
   // Only what the gallery offers; with nothing beyond Photos (one set, no
   // favorites, no downloads) there's no bar at all.
   const navItems = [
-    { label: 'Photos', icon: Images, testId: 'gallery-nav-photos', active: !favoritesOnly && sheet !== 'sets' && sheet !== 'download',
-      onClick: () => { setSheet(null); setFavoritesOnly(false) } },
+    { label: 'Photos', icon: Images, testId: 'gallery-nav-photos', active: !favoritesOnly && !commentsView && sheet !== 'sets' && sheet !== 'download',
+      onClick: () => { setSheet(null); setFavoritesOnly(false); setCommentsView(false) } },
     ...(sets.length > 1 ? [{ label: 'Sets', icon: Layers, testId: 'gallery-nav-sets', active: sheet === 'sets', onClick: () => setSheet('sets') }] : []),
-    ...(gallery.allow_favorites ? [{ label: 'Favorites', icon: Heart, testId: 'gallery-nav-favorites', active: favoritesOnly && !sheet,
-      badge: favorites.size || null, onClick: () => { setSheet(null); setFavoritesOnly(true) } }] : []),
+    ...(gallery.allow_favorites ? [{ label: 'Favorites', icon: Heart, testId: 'gallery-nav-favorites', active: favoritesOnly && !commentsView && !sheet,
+      badge: favorites.size || null, onClick: () => { setSheet(null); setCommentsView(false); setFavoritesOnly(true) } }] : []),
+    ...(gallery.allow_comments ? [{ label: 'Comments', icon: MessageCircle, testId: 'gallery-nav-comments', active: commentsView && !sheet,
+      badge: commentsView ? 0 : (galleryComments.unreadTotal || null), onClick: () => { setSheet(null); setFavoritesOnly(false); setCommentsView(true) } }] : []),
     ...(canDownloadAll ? [{ label: 'Download', icon: Download, testId: 'gallery-nav-download', active: sheet === 'download', onClick: () => setSheet('download') }] : []),
   ]
   const showNav = !desktop && navItems.length > 1
   // On phones the Sets sheet replaces the sideways tabs.
   const showTabs = sets.length >= 1 && !(showNav && sets.length > 1)
-  const viewLabel = favoritesOnly ? 'My favorites' : (sets.length > 1 && !desktop ? activeSet?.name : null)
+  const viewLabel = commentsView ? 'Comments' : favoritesOnly ? 'My favorites' : (sets.length > 1 && !desktop ? activeSet?.name : null)
 
   function chooseSet(id) {
     setActiveSetId(id)
     setFavoritesOnly(false)
+    setCommentsView(false)
   }
   const theme = getTheme(gallery.theme_color || 'light')
   const gridCols = gallery.grid_size === 'large' ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
@@ -859,23 +873,23 @@ export default function ClientGalleryView() {
       {/* Set tabs -- shown even with just one set (v1.5.5) so the tab
           bar stays consistent whether a gallery has one collection or
           several, rather than appearing/disappearing based on count. */}
-      {showTabs && (
+      {(showTabs || (desktop && gallery.allow_comments)) && (
         <div className="flex items-center"
           style={{ borderBottom: `1px solid ${theme.border}`, background: theme.bg }}>
           <div className="flex items-center px-4 overflow-x-auto flex-1 min-w-0">
-            {sets.map(set => (
+            {(showTabs ? sets : []).map(set => (
               <button
                 key={set.id}
                 onClick={() => chooseSet(set.id)}
                 className="px-4 py-3 text-sm font-medium whitespace-nowrap transition-colors relative"
                 style={{
-                  color: activeSetId === set.id && !favoritesOnly ? theme.text : theme.muted,
+                  color: activeSetId === set.id && !favoritesOnly && !commentsView ? theme.text : theme.muted,
                   background: 'transparent',
                   border: 'none',
                   cursor: 'pointer',
                 }}>
                 {set.name}
-                {activeSetId === set.id && !favoritesOnly && (
+                {activeSetId === set.id && !favoritesOnly && !commentsView && (
                   <div className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full"
                     style={{ background: theme.accent }} />
                 )}
@@ -884,7 +898,7 @@ export default function ClientGalleryView() {
           </div>
           {/* v1.7.0: desktop "My favorites" view (phones use the bottom bar). */}
           {desktop && gallery.allow_favorites && (
-            <button onClick={() => setFavoritesOnly(f => !f)} data-testid="gallery-favorites-toggle"
+            <button onClick={() => { setCommentsView(false); setFavoritesOnly(f => !f) }} data-testid="gallery-favorites-toggle"
               aria-pressed={favoritesOnly ? 'true' : 'false'}
               className="mr-4 my-2 px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0"
               style={{
@@ -896,11 +910,31 @@ export default function ClientGalleryView() {
               My favorites{favorites.size ? ` (${favorites.size})` : ''}
             </button>
           )}
+          {desktop && gallery.allow_comments && (
+            <button onClick={() => { setFavoritesOnly(false); setCommentsView(v => !v) }} data-testid="gallery-comments-toggle"
+              aria-pressed={commentsView ? 'true' : 'false'}
+              className="mr-4 my-2 px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              style={{
+                border: `1px solid ${commentsView ? theme.accent : theme.border}`,
+                color: commentsView ? theme.accent : theme.muted,
+                background: 'transparent', cursor: 'pointer',
+              }}>
+              <MessageCircle size={12} />
+              All comments{!commentsView && galleryComments.unreadTotal ? ` (${galleryComments.unreadTotal} new)` : ''}
+            </button>
+          )}
         </div>
       )}
 
+      {commentsView && (
+        <GalleryComments comments={galleryComments.comments} images={images} token={token} theme={theme}
+          canComment={!!viewer && !isPreview && !!gallery.allow_comments} onPost={galleryComments.post}
+          unreadIn={galleryComments.unreadIn} markSeen={galleryComments.markSeen}
+          onBack={() => setCommentsView(false)} />
+      )}
+
       {/* Favorites view with nothing hearted yet. */}
-      {favoritesOnly && activeImages.length === 0 && (
+      {!commentsView && favoritesOnly && activeImages.length === 0 && (
         <div className="px-6 py-16 text-center" data-testid="gallery-favorites-empty">
           <Heart size={22} style={{ color: theme.muted, margin: '0 auto 10px' }} />
           <p className="text-sm font-medium" style={{ color: theme.text }}>No favorites yet</p>
@@ -908,7 +942,7 @@ export default function ClientGalleryView() {
         </div>
       )}
 
-      <div className={`${gridPad} grid ${gridCols} ${gridGap}`}>
+      {!commentsView && <div className={`${gridPad} grid ${gridCols} ${gridGap}`}>
         {activeImages.map((image, i) => (
           <div key={image.id} data-testid="client-image" className="relative overflow-hidden rounded-lg group" style={{ cursor: 'pointer' }} onClick={() => { setLightboxImages(activeImages); setLightboxIndex(i) }}>
             <img src={getPreviewUrl(image.preview_r2_key, token, image.updated_at)} alt="" loading="lazy" draggable={false} onContextMenu={noContext}
@@ -939,7 +973,7 @@ export default function ClientGalleryView() {
             </div>
           </div>
         ))}
-      </div>
+      </div>}
 
       {lightboxIndex !== null && (
         <Lightbox images={lightboxImages} index={lightboxIndex}

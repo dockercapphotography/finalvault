@@ -18,6 +18,7 @@ export function announceMessagesChanged() {
 export function conversationName(c) {
   if (c.client) return `${c.client.first_name || ''} ${c.client.last_name || ''}`.trim() || 'Client'
   if (c.source === 'shot_list') return c.visitor_name || 'Shot list guest'
+  if (c.source === 'gallery') return c.visitor_name || 'Gallery guest'
   return c.visitor_name || c.visitor_email || 'Visitor'
 }
 
@@ -31,7 +32,7 @@ export function isUnread(c) {
 // Newest first. Conversations that were started but never written in are
 // included; the page leaves them out of the list.
 export async function listConversations() {
-  const [{ data, error }, counts, shotLists] = await Promise.all([
+  const [{ data, error }, counts, shotLists, galleries] = await Promise.all([
     supabase
       .from('conversations')
       .select(CONVERSATION_FIELDS)
@@ -39,9 +40,10 @@ export async function listConversations() {
       .limit(300),
     getUnreadCounts(),
     listShotListThreads(),
+    listGalleryThreads(),
   ])
   if (error) throw error
-  return [...(data || []).map(c => withUnreadCount(c, counts)), ...shotLists]
+  return [...(data || []).map(c => withUnreadCount(c, counts)), ...shotLists, ...galleries]
     .sort((a, b) => new Date(b.last_message_at || 0) - new Date(a.last_message_at || 0))
 }
 
@@ -76,6 +78,43 @@ async function listShotListThreads() {
   } catch {
     return []
   }
+}
+
+// Gallery comments as inbox rows (sql/180), shaped like conversations. Their id
+// is "gallery:<gallery id>": they open the gallery's Activity page, where you
+// reply. A database without migration 180 just has none.
+async function listGalleryThreads() {
+  try {
+    const { data, error } = await supabase.rpc('photographer_gallery_threads')
+    if (error) return []
+    return (data || []).map(t => ({
+      id: `gallery:${t.gallery_id}`,
+      source: 'gallery',
+      gallery_id: t.gallery_id,
+      client: (t.first_name || t.last_name)
+        ? { first_name: t.first_name, last_name: t.last_name, email: null, avatar_r2_key: t.avatar_r2_key }
+        : null,
+      visitor_name: t.commenter_name || t.client_name || null,
+      visitor_email: null,
+      last_message_at: t.last_comment_at,
+      last_message_preview: t.last_comment_preview,
+      last_message_from_photographer: !!t.last_comment_from_photographer,
+      last_client_message_at: t.unread > 0 ? t.last_client_comment_at : null,
+      photographer_read_at: t.read_at,
+      closed_at: null,
+      session: { name: t.title, session_date: null },
+      unread_count: t.unread,
+    }))
+  } catch {
+    return []
+  }
+}
+
+// Reading a gallery's comments (opening its inbox row).
+export async function markGalleryRead(galleryId) {
+  const { error } = await supabase.rpc('photographer_mark_gallery_read', { p_gallery_id: galleryId })
+  if (error) throw error
+  announceMessagesChanged()
 }
 
 // Reading a shot list's comments (opening its inbox row or its card).
@@ -193,9 +232,18 @@ async function getShotListUnreadCount() {
   }
 }
 
+async function getGalleryUnreadCount() {
+  try {
+    const { data, error } = await supabase.rpc('photographer_gallery_unread_count')
+    return error ? 0 : (data || 0)
+  } catch {
+    return 0
+  }
+}
+
 export async function getUnreadCount() {
-  const [messages, shotLists] = await Promise.all([getMessagesUnreadCount(), getShotListUnreadCount()])
-  return messages + shotLists
+  const [messages, shotLists, galleries] = await Promise.all([getMessagesUnreadCount(), getShotListUnreadCount(), getGalleryUnreadCount()])
+  return messages + shotLists + galleries
 }
 
 async function getMessagesUnreadCount() {
