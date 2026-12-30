@@ -15,6 +15,42 @@ const BUILD_DATE = new Date(__BUILD_DATE__).toLocaleDateString('en-US', {
 
 export default function PageWrapper({ session, children, fill = false }) {
   const [showChangelog, setShowChangelog] = useState(false)
+  const [notesCopied, setNotesCopied] = useState(false)
+  const notesRef = useRef(null)
+
+  // Plain text of the newest version's notes, for pasting into Discord,
+  // Instagram or a text. Built from what is on screen, so it can never
+  // drift from What's New. Dashes for bullets read fine in all of them.
+  async function copyNotes() {
+    const section = notesRef.current && notesRef.current.firstElementChild
+    if (!section) return
+    const lines = []
+    const title = section.querySelector('p')
+    if (title) lines.push('FinalVault ' + title.textContent.trim().replace(/\s+\u2014\s+/, ' (') + ')', '')
+    section.querySelectorAll(':scope > div > div').forEach(group => {
+      const label = group.querySelector('p')
+      if (label) lines.push(label.textContent.trim())
+      group.querySelectorAll('li').forEach(li => {
+        lines.push('- ' + li.textContent.replace(/^\s*\u00b7\s*/, '').trim())
+      })
+      lines.push('')
+    })
+    const text = lines.join('\n').trim()
+    try {
+      await navigator.clipboard.writeText(text)
+    } catch {
+      const ta = document.createElement('textarea')
+      ta.value = text
+      ta.style.position = 'fixed'
+      ta.style.opacity = '0'
+      document.body.appendChild(ta)
+      ta.select()
+      document.execCommand('copy')
+      document.body.removeChild(ta)
+    }
+    setNotesCopied(true)
+    setTimeout(() => setNotesCopied(false), 2000)
+  }
   const mainRef = useRef(null)
   const location = useLocation()
 
@@ -106,15 +142,25 @@ export default function PageWrapper({ session, children, fill = false }) {
                   <h2 className="font-semibold text-sm" style={{ color: 'var(--text)' }}>What's New</h2>
                   <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>v{VERSION}</p>
                 </div>
+                <div className="flex items-center gap-2">
+                <button
+                  onClick={copyNotes}
+                  aria-label="Copy patch notes"
+                  data-testid="whats-new-copy"
+                  className="h-7 px-2.5 rounded-lg text-xs font-medium"
+                  style={{ background: 'var(--surface-raised)', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}>
+                  {notesCopied ? 'Copied' : 'Copy'}
+                </button>
                 <button
                   onClick={() => setShowChangelog(false)}
                   className="w-7 h-7 rounded-lg flex items-center justify-center"
                   style={{ background: 'var(--surface-raised)', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: 16 }}>
                   ✕
                 </button>
+                </div>
               </div>
               {/* Scrollable content */}
-              <div className="overflow-y-auto px-6 py-4 space-y-5 text-sm" style={{ color: 'var(--text)' }}>
+              <div ref={notesRef} className="overflow-y-auto px-6 py-4 space-y-5 text-sm" style={{ color: 'var(--text)' }}>
                 <Section title="v1.7.2 — December 29, 2026">
                   <Group label="Messages">
                     <Item>A new Messages inbox for every conversation with your clients, with an unread badge and a Source filter</Item>
