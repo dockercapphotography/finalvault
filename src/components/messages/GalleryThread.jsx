@@ -71,7 +71,9 @@ export default function GalleryThread({ conv, isMobile, onBack, onChanged }) {
     return () => { cancelled = true }
   }, [avatarKey])
   // Only when one person is commenting, so a second guest never wears the client's face.
-  const oneCommenter = useMemo(() => new Set((rows || []).filter(r => r.viewer_id).map(r => r.viewer_id)).size <= 1, [rows])
+  // The same person visiting twice is several guest records, so count by email (or name).
+  const oneCommenter = useMemo(() => new Set((rows || []).filter(r => r.viewer_id)
+    .map(r => (r.gallery_viewers?.email || r.gallery_viewers?.display_name || r.viewer_id).toLowerCase())).size <= 1, [rows])
 
   const threads = useMemo(() => groupThreads(rows, images, readAt).map(t => (seen.includes(t.key) ? { ...t, unread: 0 } : t)), [rows, images, readAt, seen])
   const newestClientKey = useMemo(() => {
