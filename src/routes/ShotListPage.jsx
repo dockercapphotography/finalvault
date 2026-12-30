@@ -9,8 +9,8 @@ import { useSwipe } from '../hooks/useSwipe.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import BottomSheet from '../components/layout/BottomSheet.jsx'
 import MobileBottomNav from '../components/layout/MobileBottomNav.jsx'
-import ShotListChat, { FaceStack } from '../components/shotlists/ShotListChat.jsx'
-import { participants, namesSentence } from '../utils/shotListChat.js'
+import Chat, { FaceStack } from '../components/chat/Chat.jsx'
+import { participants, namesSentence } from '../utils/chat.js'
 import BrandHeader from '../components/booking/BrandHeader.jsx'
 import BookingCover from '../components/booking/BookingCover.jsx'
 import { LoadingScreen, ErrorScreen } from './SubmitForm.jsx'
@@ -39,7 +39,7 @@ import {
 // bottom; on phones the shared MobileBottomNav (Poses / From group / Add
 // photo / Favorites / Comments), where Comments lists the conversations
 // ("The whole list" first, then one per pose). Comments read like a
-// messaging app (ShotListChat), with the photographer's profile photo;
+// messaging app (Chat), with the photographer's profile photo;
 // everyone else shows as initials (sql/138).
 //
 // Access code (sql/138, optional per list): until the visitor has joined,
@@ -339,7 +339,7 @@ function Lightbox({ items, index, srcFor, canFavorite, showFavorites, onToggle, 
   const navBtn = { ...iconBtn, width: 44, height: 44, position: 'absolute', top: '50%', transform: 'translateY(-50%)' }
 
   const chat = dark => (
-    <ShotListChat key={item.id} dark={dark} fill testId="client-pose-comments" comments={itemComments}
+    <Chat key={item.id} dark={dark} fill testId="client-pose-comments" comments={itemComments}
       studioName={comments.studioName} avatarUrl={comments.avatarUrl} canComment={comments.canComment}
       placeholder="Message about this pose…" onPost={text => comments.onPost(item.id, text)} />
   )
@@ -471,7 +471,7 @@ function ListChatScreen({ comments, people, chatProps, onBack }) {
         {people.length > 0 && <FaceStack people={people} />}
       </div>
       <div style={{ flex: 1, minHeight: 0, padding: keyboard ? '14px 14px 10px' : '14px 14px calc(14px + env(safe-area-inset-bottom))' }}>
-        <ShotListChat fill testId="client-list-chat" comments={comments} {...chatProps}
+        <Chat fill testId="client-list-chat" comments={comments} {...chatProps}
           placeholder="Message everyone…" emptyText="Questions about the whole shoot go here: outfits, timing, what to bring." />
       </div>
     </div>
@@ -1026,7 +1026,7 @@ export default function ShotListPage() {
                   </div>
                   {commentsByItem.list.length > 0 && <FaceStack people={participants(commentsByItem.list, { studioName, avatarUrl })} />}
                 </div>
-                <ShotListChat comments={commentsByItem.list} {...chatProps} maxHeight={460} placeholder="Message everyone…" testId="client-list-thread" />
+                <Chat comments={commentsByItem.list} {...chatProps} maxHeight={460} placeholder="Message everyone…" testId="client-list-thread" />
               </section>
             )}
           </>

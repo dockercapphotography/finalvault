@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Send, ArrowDown } from 'lucide-react'
-import { authorKey } from '../../utils/shotListChat.js'
+import { authorKey } from '../../utils/chat.js'
 
-// Messaging-style comments for the client shot list page (v1.7.0 step 6d,
+// Shared chat (v1.7.2 step 0: moved here from shotlists/ShotListChat.jsx; studioTag
+// names the label on the studio's messages). Messaging-style comments for the client shot list page (v1.7.0 step 6d,
 // mockups "Shot list: layout options", locked Dec 14). One component for the
 // three places comments show: the whole-list conversation, the pose sheet on
 // phones and the pose side panel on desktops.
@@ -80,16 +81,31 @@ function timeLabel(d) {
   return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 }
 
-function Bubble({ c, first, dark, studioName, avatarUrl, testId, actions }) {
+// Messages from one person this close together are a burst: one time, under the last.
+const BURST_MS = 5 * 60 * 1000
+
+function Bubble({ c, first, dark, studioName, studioTag, avatarUrl, testId, actions, grouped, revealed, onToggle }) {
   const when = timeLabel(new Date(c.created_at))
   const meta = { fontSize: 11, color: dark ? 'rgba(255,255,255,0.5)' : 'var(--bk-muted)', marginTop: 3 }
   const text = { padding: '9px 13px', fontSize: 14, lineHeight: 1.45, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }
+  // A message the studio hid from the client (only listed under "Show hidden").
+  const hid = !!c.hidden
+  // Inside a burst the time is tucked away until the message is tapped.
+  const tuck = grouped && !revealed && !hid
+  const tap = grouped && !hid ? {
+    role: 'button', tabIndex: 0, 'aria-expanded': !!revealed,
+    onClick: () => onToggle(c.id),
+    onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(c.id) } },
+  } : null
+  const tapStyle = tap ? { cursor: 'pointer' } : null
+  const closer = tuck ? { marginBottom: -6 } : null
+  const hiddenBubble = hid ? { opacity: 0.6, border: '1.5px dashed var(--bk-muted)' } : null
 
   if (c.mine) {
     return (
-      <div data-testid={testId} data-from="me" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-        <div style={{ ...text, maxWidth: '80%', borderRadius: '18px 18px 4px 18px', background: 'var(--bk-accent)', color: 'var(--bk-accent-button-text, #fff)' }}>{c.body}</div>
-        <span style={meta}>You · {when}{actions?.(c)}</span>
+      <div data-testid={testId} data-from="me" data-hidden={hid ? 'true' : undefined} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', ...closer }}>
+        <div {...tap} style={{ ...text, maxWidth: '80%', borderRadius: '18px 18px 4px 18px', background: 'var(--bk-accent)', color: 'var(--bk-accent-button-text, #fff)', ...hiddenBubble, ...tapStyle }}>{c.body}</div>
+        {!tuck && <span style={meta}>You · {when}{actions?.(c)}</span>}
       </div>
     )
   }
@@ -102,19 +118,19 @@ function Bubble({ c, first, dark, studioName, avatarUrl, testId, actions }) {
       ? { background: 'rgba(255,255,255,0.12)', color: '#fff' }
       : { background: 'color-mix(in srgb, var(--bk-ink) 6%, var(--bk-surface))', color: 'var(--bk-ink)' })
   return (
-    <div data-testid={testId} data-from={studio ? 'photographer' : 'other'} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+    <div data-testid={testId} data-from={studio ? 'photographer' : 'other'} data-hidden={hid ? 'true' : undefined} style={{ display: 'flex', gap: 8, alignItems: 'flex-end', ...closer }}>
       {first ? <ChatAvatar name={name} url={avatarUrl(c.avatar_key)} /> : <span style={{ width: 30, flexShrink: 0 }} />}
       <div style={{ maxWidth: '80%', minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
         {first && (
           <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 12, fontWeight: 600, marginBottom: 3, color: dark ? 'rgba(255,255,255,0.85)' : 'var(--bk-ink)' }}>
             {name}
             {studio && (
-              <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '1px 6px', borderRadius: 999, background: 'rgba(var(--bk-accent-rgb), 0.14)', color: dark ? '#fff' : 'var(--bk-accent)' }}>Photographer</span>
+              <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '1px 6px', borderRadius: 999, background: 'rgba(var(--bk-accent-rgb), 0.14)', color: dark ? '#fff' : 'var(--bk-accent)' }}>{studioTag}</span>
             )}
           </span>
         )}
-        <div style={{ ...text, borderRadius: '18px 18px 18px 4px', ...bubble }}>{c.body}</div>
-        <span style={meta}>{when}{actions?.(c)}</span>
+        <div {...tap} style={{ ...text, borderRadius: '18px 18px 18px 4px', ...bubble, ...hiddenBubble, ...tapStyle }}>{c.body}</div>
+        {!tuck && <span style={meta}>{when}{actions?.(c)}</span>}
       </div>
     </div>
   )
@@ -124,11 +140,13 @@ function Bubble({ c, first, dark, studioName, avatarUrl, testId, actions }) {
 // (newest in view) and the box stays at the bottom. The photographer's Session page
 // card uses it too (step 7a), with itemTestId and actions (a Hide link
 // under each message); there "You" is the photographer.
-export default function ShotListChat({ comments, canComment, onPost, placeholder, dark, fill, maxHeight, testId, studioName, avatarUrl, emptyText, itemTestId = 'client-comment', actions, before, openAtTop }) {
+export default function Chat({ comments, canComment, onPost, placeholder, dark, fill, maxHeight, testId, studioName, studioTag = 'Photographer', avatarUrl, emptyText, itemTestId = 'client-comment', actions, before, openAtTop }) {
   const [body, setBody] = useState('')
   const [posting, setPosting] = useState(false)
   const [error, setError] = useState('')
   const [newCount, setNewCount] = useState(0)
+  const [revealed, setRevealed] = useState(null)
+  const toggleReveal = id => setRevealed(r => (r === id ? null : id))
   const scroller = useRef(null)
   const content = useRef(null)
   const atBottom = useRef(true)
@@ -196,7 +214,9 @@ export default function ShotListChat({ comments, canComment, onPost, placeholder
 
   const rows = []
   let lastDay = null, lastKey = null
-  for (const c of comments) {
+  for (let i = 0; i < comments.length; i++) {
+    const c = comments[i]
+    const next = comments[i + 1]
     const d = new Date(c.created_at)
     const day = d.toDateString()
     if (day !== lastDay) {
@@ -204,7 +224,8 @@ export default function ShotListChat({ comments, canComment, onPost, placeholder
       lastKey = null
     }
     const key = authorKey(c)
-    rows.push(<Bubble key={c.id} c={c} first={key !== lastKey} dark={dark} studioName={studioName} avatarUrl={avatarUrl} testId={itemTestId} actions={actions} />)
+    const grouped = !!next && authorKey(next) === key && new Date(next.created_at).toDateString() === day && new Date(next.created_at) - d < BURST_MS
+    rows.push(<Bubble key={c.id} c={c} first={key !== lastKey} dark={dark} studioName={studioName} studioTag={studioTag} avatarUrl={avatarUrl} testId={itemTestId} actions={actions} grouped={grouped} revealed={revealed === c.id} onToggle={toggleReveal} />)
     lastDay = day
     lastKey = key
   }

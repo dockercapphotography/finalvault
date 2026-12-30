@@ -6,6 +6,8 @@ import Badge from '../components/ui/Badge.jsx'
 import Toast from '../components/ui/Toast.jsx'
 import PaginationFooter from '../components/ui/PaginationFooter.jsx'
 import AdminAiUsage from '../components/admin/AdminAiUsage.jsx'
+import AccountControls from '../components/admin/AccountControls.jsx'
+import { listAccounts, isDisabled } from '../utils/adminAccountsApi.js'
 import { usePagination } from '../hooks/usePagination.js'
 import { formatDate } from '../utils/formatters.js'
 
@@ -141,6 +143,9 @@ export default function Admin() {
   const [tierModal, setTierModal] = useState(null)
   const [search, setSearch] = useState('')
   const [aiSwitch, setAiSwitch] = useState({}) // photographer id -> AI tag suggestions switched on
+  const [accounts, setAccounts] = useState({}) // photographer id -> email, sign-in and disabled state (sql/167)
+  const [accountsError, setAccountsError] = useState(false)
+  const [selfId, setSelfId] = useState(null)
 
   useEffect(() => { load() }, [])
 
@@ -158,6 +163,7 @@ export default function Admin() {
 
       if (!self?.is_admin) { navigate('/'); return }
       setIsAdmin(true)
+      setSelfId(user.id)
 
       const [{ data: photogs }, { data: tierRows }, { data: storageRows }, { data: galleryRows }, { data: imageRows }, { data: featureRows }] = await Promise.all([
         supabase.from('photographers').select('id, display_name, created_at, is_admin'),
@@ -169,6 +175,7 @@ export default function Admin() {
       ])
 
       setPhotographers(photogs || [])
+      try { setAccounts(await listAccounts()); setAccountsError(false) } catch (err) { console.error(err); setAccountsError(true) }
       setTiers(tierRows || [])
       setAiSwitch(Object.fromEntries((featureRows || []).map(r => [r.photographer_id, r.enabled])))
 
@@ -259,9 +266,21 @@ export default function Admin() {
     }
   }
 
-  const filtered = photographers.filter(p =>
-    !search || (p.display_name || p.id).toLowerCase().includes(search.toLowerCase())
-  )
+  function handleAccountChanged(id, patch) {
+    setAccounts(prev => ({ ...prev, [id]: { ...prev[id], ...patch } }))
+  }
+
+  function handleAccountDeleted(id) {
+    setPhotographers(prev => prev.filter(p => p.id !== id))
+    setAccounts(prev => { const next = { ...prev }; delete next[id]; return next })
+    setStorage(prev => { const next = { ...prev }; delete next[id]; return next })
+  }
+
+  const filtered = photographers.filter(p => {
+    if (!search) return true
+    const q = search.toLowerCase()
+    return (p.display_name || p.id).toLowerCase().includes(q) || (accounts[p.id]?.email || '').toLowerCase().includes(q)
+  })
 
   // Client-side pagination over the already-fetched photographer list --
   // unlike zip_jobs (which grows unbounded per download click), the
@@ -351,6 +370,13 @@ export default function Admin() {
             <p className="text-xs shrink-0" style={{ color: 'var(--text-muted)' }}>{filtered.length} users</p>
           </div>
 
+          {accountsError && (
+            <p className="text-xs rounded-lg p-3" role="alert" data-testid="admin-accounts-error"
+              style={{ background: 'var(--warning-subtle)', color: 'var(--warning)' }}>
+              Email and account controls couldn't be loaded. If you just updated, the database migration 167 may not have been run yet.
+            </p>
+          )}
+
           <div className="rounded-xl overflow-hidden" style={{ border: '1px solid var(--border)' }}>
             {filtered.length === 0 ? (
               <div className="px-4 py-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>No users found</div>
@@ -370,6 +396,7 @@ export default function Admin() {
                     <div className="min-w-0">
                       <p className="font-medium truncate" style={{ color: 'var(--text)' }}>
                         {p.display_name || <span style={{ color: 'var(--text-muted)' }}>No name</span>}
+                        {isDisabled(accounts[p.id]) && <span className="ml-2 align-middle"><Badge variant="danger">Disabled</Badge></span>}
                       </p>
                       <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
                         Joined {formatDate(p.created_at)} · {galleryCounts[p.id] || 0} galleries
@@ -412,7 +439,17 @@ export default function Admin() {
                     </select>
                   </div>
 
-                  {/* Row 3: AI tag suggestions -- needs this switch AND a premium plan (sql/128) */}
+                  {/* Row 3: account (email, sign-in, disable / delete) -- sql/167 */}
+                  {accounts[p.id] && (
+                    <AccountControls
+                      person={p} account={accounts[p.id]} isSelf={p.id === selfId}
+                      galleries={galleryCounts[p.id] || 0} bytes={bytesUsed}
+                      onChanged={handleAccountChanged} onDeleted={handleAccountDeleted}
+                      onToast={(message, type) => setToast({ message, type })}
+                    />
+                  )}
+
+                  {/* Row 4: AI tag suggestions -- needs this switch AND a premium plan (sql/128) */}
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
                       AI tag suggestions

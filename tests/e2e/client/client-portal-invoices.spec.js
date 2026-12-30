@@ -37,9 +37,9 @@ test.describe('Client portal — invoices', () => {
       const dueCard = page.getByTestId('portal-invoice-due')
       await expect(dueCard).toHaveCount(1)
       await expect(dueCard).toContainText('PW Wedding')
-      await expect(dueCard).toContainText('$250.00 due')
+      await expect(dueCard).toContainText('$250.00')
       const pay = dueCard.getByTestId('portal-pay-link')
-      await expect(pay).toHaveText(/Pay \$250\.00 with Venmo/)
+      await expect(pay).toHaveText('Pay now')
       await expect(pay).toHaveAttribute('href', `https://venmo.com/pw-test-studio?txn=pay&amount=250.00&note=Invoice%20%23${due.invoice_number}`)
 
       await expect(page.getByTestId('portal-invoice-paid')).toHaveCount(1)

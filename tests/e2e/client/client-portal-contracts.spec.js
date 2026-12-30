@@ -101,7 +101,7 @@ test.describe('Client portal — contract status buckets', () => {
       await waitForPortalReady(page)
       await expect(page.getByText('Awaiting your photographer')).toBeVisible()
       await expect(page.getByText('Test Contract')).toBeVisible()
-      await expect(page.getByText('waiting on your photographer')).toBeVisible()
+      await expect(page.getByText('Awaiting countersign')).toBeVisible()
       // The defining fix this bucket exists for: no "Review & sign" link
       // anywhere on the page for a contract the client already signed.
       await expect(page.getByRole('link', { name: /Review.*sign/ })).not.toBeVisible()
@@ -123,7 +123,7 @@ test.describe('Client portal — contract status buckets', () => {
     try {
       await page.goto(`/client/${client.portal_token}/contracts`)
       await waitForPortalReady(page)
-      await expect(page.getByText('Signed', { exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Signed', exact: true })).toBeVisible()
       await page.getByText('Test Contract').click()
       await expect(page).toHaveURL(`/client/${client.portal_token}/contracts/${contract.id}`)
     } finally {

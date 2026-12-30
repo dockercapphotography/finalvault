@@ -1,88 +1,76 @@
 import { useState, useEffect, useRef } from 'react'
-import { useParams } from 'react-router-dom'
-import { Images, ChevronRight, Search, SlidersHorizontal, Lock, Copy, Check } from 'lucide-react'
-import { getPortalData } from '../utils/clientApi.js'
-import { pendingInvoiceCount } from '../utils/portalInvoices.js'
-import { pendingShotListCount } from '../utils/portalShotLists.js'
-import PortalPasswordGate from '../components/layout/PortalPasswordGate.jsx'
-import ClientPortalLayout from '../components/layout/ClientPortalLayout.jsx'
+import { useParams, Link } from 'react-router-dom'
+import { Images, Search, SlidersHorizontal } from 'lucide-react'
+import { usePortalData } from '../hooks/usePortalData.js'
+import { PortalScreens, InvoicePortalLayout } from '../components/invoices/PortalInvoiceParts.jsx'
 import ClientPortalFilterSheet from '../components/layout/ClientPortalFilterSheet.jsx'
+import OpenGalleryLink from '../components/portal/OpenGalleryLink.jsx'
+import CopyCode from '../components/portal/CopyCode.jsx'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
-function AccessInfoItem({ label, value }) {
-  const [copied, setCopied] = useState(false)
-  function handleCopy(e) {
-    e.preventDefault()
-    e.stopPropagation()
-    navigator.clipboard.writeText(value)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
-  }
-  return (
-    <span className="flex items-center gap-1 text-xs" style={{ color: 'var(--text-muted)' }}>
-      {label} <span className="font-mono font-medium" style={{ color: 'var(--text)' }}>{value}</span>
-      <button type="button" onClick={handleCopy} aria-label={`Copy ${label.toLowerCase()}`}
-        style={{ background: 'none', border: 'none', cursor: 'pointer', color: copied ? '#22c55e' : 'var(--text-muted)', display: 'flex', padding: 2 }}>
-        {copied ? <Check size={12} /> : <Copy size={12} />}
-      </button>
-    </span>
-  )
+// -- Client Portal Galleries (v1.7.2) ----------------------------------------
+// A grid of tiles, grouped by session. Each tile is the gallery's cover; its
+// password and download PIN sit on the bottom of the photo as small copyable
+// tags. Tapping a tile opens the gallery already unlocked (see
+// utils/portalGalleryAccess.js).
+
+function isExpiredGallery(g) {
+  return !g.is_active || !!(g.expires_at && new Date(g.expires_at) < new Date())
 }
 
-function GalleryRow({ gallery, isNew }) {
-  const isExpired = !gallery.is_active || (gallery.expires_at && new Date(gallery.expires_at) < new Date())
-  const hasAccessInfo = !isExpired && (gallery.require_password || gallery.require_download_pin)
+function Tile({ gallery, client }) {
+  const expired = isExpiredGallery(gallery)
+  const isNew = gallery.viewed === false && !expired
+  const showPw = !expired && gallery.require_password && gallery.plain_password
+  const showPin = !expired && gallery.require_download_pin && gallery.plain_download_pin
+  const date = gallery.event_date
+    ? new Date(gallery.event_date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    : ''
+
+  const cover = (
+    <div style={{ position: 'relative', aspectRatio: '3 / 2', background: 'var(--surface-raised)', overflow: 'hidden' }}>
+      {gallery.cover_r2_key && (
+        <img
+          src={`${WORKER_URL}/preview/${encodeURIComponent(gallery.cover_r2_key)}?share_token=${gallery.share_token}${expired ? '&allow_expired=1' : ''}`}
+          alt=""
+          style={{
+            display: 'block', width: '100%', height: '100%', objectFit: 'cover',
+            objectPosition: `${(gallery.cover_focus_x ?? 0.5) * 100}% ${(gallery.cover_focus_y ?? 0.5) * 100}%`,
+            filter: expired ? 'grayscale(1) brightness(0.85)' : 'none',
+          }}
+          onError={e => { e.currentTarget.style.display = 'none' }}
+        />
+      )}
+      {isNew && (
+        <span data-testid="gallery-new" style={{ position: 'absolute', top: 10, right: 10, background: 'var(--accent)', color: 'var(--accent-fg)', fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 999 }}>
+          New
+        </span>
+      )}
+      {(showPw || showPin) && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 72, background: 'linear-gradient(to top, rgba(11,14,20,.75), rgba(11,14,20,0))' }} />}
+    </div>
+  )
+  const text = (
+    <div style={{ padding: '12px 14px 14px' }}>
+      <p style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--text)', overflowWrap: 'anywhere' }}>{gallery.title}</p>
+      <p style={{ margin: '3px 0 0', fontSize: 12, color: 'var(--text-muted)' }}>{expired ? 'Expired' : date}</p>
+    </div>
+  )
+  const link = { display: 'block', textDecoration: 'none' }
 
   return (
-    <div className="rounded-xl overflow-hidden" style={{ border: '1px solid var(--border)', opacity: isExpired ? 0.55 : 1 }}>
-      <a
-        href={`/g/${gallery.share_token}`}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex items-center"
-        style={{ textDecoration: 'none', pointerEvents: isExpired ? 'none' : 'auto' }}
-      >
-        <div style={{ position: 'relative', width: 76, height: 76, background: 'var(--surface-raised)', overflow: 'hidden', flexShrink: 0 }}>
-          {gallery.cover_r2_key && (
-            <img
-              src={`${WORKER_URL}/preview/${encodeURIComponent(gallery.cover_r2_key)}?share_token=${gallery.share_token}${isExpired ? '&allow_expired=1' : ''}`}
-              alt=""
-              style={{
-                display: 'block', width: '100%', height: '100%', objectFit: 'cover',
-                objectPosition: `${(gallery.cover_focus_x ?? 0.5) * 100}% ${(gallery.cover_focus_y ?? 0.5) * 100}%`,
-                filter: isExpired ? 'grayscale(1) brightness(0.85)' : 'none',
-              }}
-              onError={e => { e.currentTarget.style.display = 'none' }}
-            />
-          )}
-          {isNew && !isExpired && (
-            <span style={{
-              position: 'absolute', top: 4, right: 4, background: '#6366f1', color: '#fff',
-              fontSize: 9, fontWeight: 500, padding: '1px 6px', borderRadius: 7,
-            }}>
-              New
-            </span>
-          )}
-        </div>
-        <div className="px-4 py-3 flex-1 min-w-0">
-          <p className="text-sm font-semibold truncate" style={{ color: 'var(--text)' }}>{gallery.title}</p>
-          <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-            {isExpired ? 'Expired' : gallery.event_date
-              ? new Date(gallery.event_date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-              : ''}
-          </p>
-        </div>
-        {!isExpired && <ChevronRight size={16} style={{ color: '#c4c4c4', marginRight: 16, flexShrink: 0 }} />}
-      </a>
-
-      {hasAccessInfo && (
-        <div className="flex items-center flex-wrap gap-x-4 gap-y-1.5 px-4 py-2.5" style={{ borderTop: '1px solid var(--border)', background: 'var(--bg-subtle)' }}>
-          <Lock size={11} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-          {gallery.require_password && <AccessInfoItem label="Password" value={gallery.plain_password} />}
-          {gallery.require_download_pin && <AccessInfoItem label="PIN" value={gallery.plain_download_pin} />}
-        </div>
-      )}
+    <div data-testid="gallery-tile" data-expired={expired ? '1' : '0'}
+      style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 16, overflow: 'hidden', opacity: expired ? 0.6 : 1 }}>
+      <div style={{ position: 'relative' }}>
+        {expired ? cover : <OpenGalleryLink gallery={gallery} client={client} data-testid="gallery-link" style={link}>{cover}</OpenGalleryLink>}
+        {(showPw || showPin) && (
+          <div className="flex flex-wrap gap-1.5" style={{ position: 'absolute', left: 10, right: 10, bottom: 10 }}>
+            {showPw && <CopyCode label="Password" value={gallery.plain_password} dark />}
+            {showPin && <CopyCode label="Download PIN" value={gallery.plain_download_pin} dark />}
+          </div>
+        )}
+      </div>
+      {expired ? text : <OpenGalleryLink gallery={gallery} client={client} style={link}>{text}</OpenGalleryLink>}
     </div>
   )
 }
@@ -95,7 +83,7 @@ function GalleryRow({ gallery, isNew }) {
 // the mobile-width constraint that motivated drill-down sub-screens.
 function DesktopFilterPanel({ eventDate, setEventDate, show, setShow, sort, setSort }) {
   const selectStyle = {
-    width: '100%', background: 'var(--bg-subtle)', border: '1px solid var(--border)',
+    width: '100%', background: 'var(--surface-raised)', border: '1px solid var(--border)',
     color: 'var(--text)', borderRadius: 8, padding: '7px 10px', fontSize: 13, outline: 'none', cursor: 'pointer',
   }
 
@@ -196,13 +184,7 @@ function eventDateFilterLabel(filter) {
   return 'Custom range'
 }
 
-export default function ClientPortalGalleries() {
-  const { token } = useParams()
-  const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [notFound, setNotFound] = useState(false)
-  const [gateResult, setGateResult] = useState(null)
-
+function GalleriesBody({ token, data }) {
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState('newest')
   const [eventDate, setEventDate] = useState({ type: 'preset', value: 'all' })
@@ -220,65 +202,6 @@ export default function ClientPortalGalleries() {
     return () => document.removeEventListener('mousedown', handler)
   }, [desktopPanelOpen])
 
-  useEffect(() => {
-    load()
-  }, [token])
-
-  async function load() {
-    setLoading(true)
-    setNotFound(false)
-    try {
-      const result = await getPortalData(token)
-      if (result?.password_required) {
-        setGateResult(result)
-        return
-      }
-      if (!result) {
-        setNotFound(true)
-        return
-      }
-      setData(result)
-    } catch {
-      setNotFound(true)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  if (notFound) {
-    return (
-      <div className="min-h-screen flex items-center justify-center px-4" style={{ background: 'var(--bg)' }}>
-        <div className="text-center max-w-sm">
-          <p className="text-base font-medium" style={{ color: 'var(--text)' }}>This link isn't valid</p>
-          <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
-            The link may have been regenerated. Contact your photographer for an updated link.
-          </p>
-        </div>
-      </div>
-    )
-  }
-
-  if (gateResult) {
-    return (
-      <PortalPasswordGate
-        token={token}
-        gateResult={gateResult}
-        onUnlock={result => { setGateResult(null); setData(result) }}
-      />
-    )
-  }
-
-  if (loading || !data) {
-    return (
-      <ClientPortalLayout token={token} pendingContracts={0} pendingQuestionnaires={0}>
-        <div className="flex items-center justify-center py-24">
-          <div className="w-5 h-5 border-2 border-t-transparent rounded-full animate-spin"
-            style={{ borderColor: '#6366f1', borderTopColor: 'transparent' }} />
-        </div>
-      </ClientPortalLayout>
-    )
-  }
-
   const allGalleries = data.galleries || []
 
   const filtered = allGalleries.filter(g => {
@@ -288,9 +211,9 @@ export default function ClientPortalGalleries() {
       if (!matchesText) return false
     }
     if (!matchesEventDateFilter(g.event_date, eventDate)) return false
-    const isExpired = !g.is_active || (g.expires_at && new Date(g.expires_at) < new Date())
-    if (show === 'active' && isExpired) return false
-    if (show === 'expired' && !isExpired) return false
+    const expired = isExpiredGallery(g)
+    if (show === 'active' && expired) return false
+    if (show === 'expired' && !expired) return false
     return true
   })
 
@@ -303,56 +226,42 @@ export default function ClientPortalGalleries() {
     return sort === 'newest' ? bd - ad : ad - bd
   })
 
-  // Group by session_name, with a "General" bucket for direct-only links.
+  // Group by session, with a "General" bucket for galleries shared directly.
   const groups = []
   const groupIndex = {}
   for (const g of sorted) {
     const key = g.session_name || 'General'
     if (!(key in groupIndex)) {
       groupIndex[key] = groups.length
-      groups.push({ label: key, galleries: [] })
+      groups.push({ label: key, sessionId: g.session_id || null, galleries: [] })
     }
     groups[groupIndex[key]].galleries.push(g)
   }
 
   const hasActiveFilters = isEventDateFilterActive(eventDate) || show !== 'all'
+  const filterButton = {
+    background: hasActiveFilters ? 'var(--accent-soft)' : 'var(--surface)',
+    border: `1px solid ${hasActiveFilters ? 'var(--accent)' : 'var(--border)'}`,
+    color: hasActiveFilters ? 'var(--link)' : 'var(--text)', cursor: 'pointer',
+  }
 
   return (
-    <ClientPortalLayout
-      token={token}
-      photographerId={data.client?.photographer_id}
-      pendingContracts={(data.contracts || []).filter(c => c.status !== 'signed').length}
-      pendingQuestionnaires={(data.pending_questionnaires || []).length}
-      pendingInvoices={pendingInvoiceCount(data)}
-      pendingShotLists={pendingShotListCount(data)}
-    >
-      <div className="space-y-4" style={{ maxWidth: 560 }}>
-        <div className="flex items-center justify-between gap-4">
-          <h1 className="text-lg font-semibold" style={{ color: 'var(--text)' }}>Galleries</h1>
+    <div className="space-y-5" style={{ maxWidth: 1080 }} data-testid="portal-galleries">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 style={{ margin: 0, fontSize: 30, fontWeight: 700, letterSpacing: '-.02em', color: 'var(--text)' }}>Galleries</h1>
+          <p style={{ margin: '6px 0 0', fontSize: 15, color: 'var(--text-muted)' }}>Tap a gallery to open it. Tap a code to copy it.</p>
+        </div>
 
-          {/* Mobile: opens the bottom sheet */}
-          {allGalleries.length > 1 && (
+        {allGalleries.length > 1 && (
+          <>
             <button onClick={() => setSheetOpen(true)}
-              className="md:hidden flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg flex-shrink-0"
-              style={{
-                background: hasActiveFilters ? 'rgba(99,102,241,0.1)' : 'var(--surface)',
-                border: `1px solid ${hasActiveFilters ? '#6366f1' : 'var(--border)'}`,
-                color: hasActiveFilters ? '#6366f1' : 'var(--text)', cursor: 'pointer',
-              }}>
+              className="md:hidden flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg flex-shrink-0" style={filterButton}>
               <SlidersHorizontal size={13} />Filters &amp; sort
             </button>
-          )}
-
-          {/* Desktop: opens the anchored dropdown panel */}
-          {allGalleries.length > 1 && (
             <div className="hidden md:block relative" ref={desktopPanelRef}>
               <button onClick={() => setDesktopPanelOpen(o => !o)}
-                className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg flex-shrink-0"
-                style={{
-                  background: hasActiveFilters ? 'rgba(99,102,241,0.1)' : 'var(--surface)',
-                  border: `1px solid ${hasActiveFilters ? '#6366f1' : 'var(--border)'}`,
-                  color: hasActiveFilters ? '#6366f1' : 'var(--text)', cursor: 'pointer',
-                }}>
+                className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg flex-shrink-0" style={filterButton}>
                 <SlidersHorizontal size={13} />Filters &amp; sort
               </button>
               {desktopPanelOpen && (
@@ -363,49 +272,51 @@ export default function ClientPortalGalleries() {
                 />
               )}
             </div>
-          )}
-        </div>
-
-        {allGalleries.length > 4 && (
-          <div className="relative">
-            <Search size={14} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-            <input
-              value={search} onChange={e => setSearch(e.target.value)}
-              placeholder="Search galleries..."
-              className="w-full text-sm rounded-lg outline-none"
-              style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)', padding: '8px 12px 8px 34px' }}
-            />
-          </div>
-        )}
-
-        {allGalleries.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
-            <Images size={28} style={{ color: 'var(--text-muted)', marginBottom: 10 }} />
-            <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>Nothing here yet</p>
-            <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-              Galleries will show up here once they're ready.
-            </p>
-          </div>
-        ) : sorted.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
-            <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>No matches</p>
-            <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-              Try adjusting your search or filters.
-            </p>
-          </div>
-        ) : (
-          groups.map(group => (
-            <div key={group.label}>
-              <p className="text-xs font-medium mb-2" style={{ color: 'var(--text-muted)' }}>{group.label}</p>
-              <div className="space-y-2">
-                {group.galleries.map(g => (
-                  <GalleryRow key={g.id} gallery={g} isNew={!g.viewed} />
-                ))}
-              </div>
-            </div>
-          ))
+          </>
         )}
       </div>
+
+      {allGalleries.length > 4 && (
+        <div className="relative" style={{ maxWidth: 360 }}>
+          <Search size={14} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+          <input
+            value={search} onChange={e => setSearch(e.target.value)}
+            placeholder="Search galleries..."
+            className="w-full text-sm rounded-lg outline-none"
+            style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)', padding: '8px 12px 8px 34px' }}
+          />
+        </div>
+      )}
+
+      {allGalleries.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-16 text-center">
+          <Images size={28} style={{ color: 'var(--text-muted)', marginBottom: 10 }} />
+          <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>Nothing here yet</p>
+          <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
+            Galleries will show up here once they're ready.
+          </p>
+        </div>
+      ) : sorted.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-16 text-center">
+          <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>No matches</p>
+          <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
+            Try adjusting your search or filters.
+          </p>
+        </div>
+      ) : (
+        groups.map(group => (
+          <section key={group.label} data-testid="gallery-group">
+            <h2 style={{ margin: '0 0 10px', fontSize: 14, fontWeight: 700, color: 'var(--text-secondary)' }}>
+              {group.sessionId
+                ? <Link to={`/client/${token}/sessions/${group.sessionId}`} style={{ color: 'inherit', textDecoration: 'none' }}>{group.label}</Link>
+                : group.label}
+            </h2>
+            <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
+              {group.galleries.map(g => <Tile key={g.id} gallery={g} client={data.client} />)}
+            </div>
+          </section>
+        ))
+      )}
 
       <ClientPortalFilterSheet
         open={sheetOpen}
@@ -414,6 +325,20 @@ export default function ClientPortalGalleries() {
         show={show} setShow={setShow}
         sort={sort} setSort={setSort}
       />
-    </ClientPortalLayout>
+    </div>
+  )
+}
+
+export default function ClientPortalGalleries() {
+  const { token } = useParams()
+  const portal = usePortalData(token)
+  return (
+    <PortalScreens token={token} portal={portal}>
+      {data => (
+        <InvoicePortalLayout token={token} data={data}>
+          <GalleriesBody token={token} data={data} />
+        </InvoicePortalLayout>
+      )}
+    </PortalScreens>
   )
 }

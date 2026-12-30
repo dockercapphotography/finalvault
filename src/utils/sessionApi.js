@@ -144,6 +144,7 @@ export async function updateSession(id, updates) {
   if (updates.balanceDue !== undefined) mapped.balance_due = updates.balanceDue || null
   if (updates.balanceDueDate !== undefined) mapped.balance_due_date = updates.balanceDueDate || null
   if (updates.paymentStatus !== undefined) mapped.payment_status = updates.paymentStatus
+  if (updates.chatEnabled !== undefined) mapped.chat_enabled = !!updates.chatEnabled
 
   mapped.updated_at = new Date().toISOString()
 

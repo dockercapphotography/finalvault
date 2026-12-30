@@ -31,7 +31,7 @@ const sectionLabel = {
   color: 'var(--text-muted)', padding: '14px 20px 6px', margin: 0,
 }
 
-function MoreMenu({ picked, onNavigate, onCustomize }) {
+function MoreMenu({ picked, onNavigate, onCustomize, badges = {} }) {
   const others = NAV_DESTINATIONS.filter(d => !picked.includes(d.key))
   return (
     <div style={{ paddingBottom: 'calc(12px + env(safe-area-inset-bottom))' }} data-testid="mobile-more-menu">
@@ -41,6 +41,9 @@ function MoreMenu({ picked, onNavigate, onCustomize }) {
           style={({ isActive }) => ({ ...rowStyle, fontWeight: isActive ? 600 : 400, background: isActive ? 'var(--surface-raised)' : 'none' })}>
           <Icon size={18} style={{ color: 'var(--text-secondary)' }} />
           {label}
+          {badges[key] > 0 && (
+            <span data-testid={`mobile-more-${key}-badge`} style={{ marginLeft: 'auto', minWidth: 20, height: 20, padding: '0 6px', boxSizing: 'border-box', borderRadius: 999, background: '#dc2626', color: '#fff', fontSize: 11, fontWeight: 700, lineHeight: '20px', textAlign: 'center' }}>{badges[key]}</span>
+          )}
         </NavLink>
       ))}
       <div style={{ borderTop: '1px solid var(--border)', margin: '8px 0' }} />
@@ -176,7 +179,7 @@ function CustomizeMenu({ picked, onBack, onSaved }) {
 
 // Rendered only while open (BottomSheet returns null when closed), so the
 // menu/customize view and the draft reset every time it opens.
-function SheetContent({ picked, onClose, onPickedChange }) {
+function SheetContent({ picked, onClose, onPickedChange, badges }) {
   const [view, setView] = useState('menu')
   if (view === 'customize') {
     return (
@@ -184,13 +187,13 @@ function SheetContent({ picked, onClose, onPickedChange }) {
         onSaved={keys => { onPickedChange(keys); onClose() }} />
     )
   }
-  return <MoreMenu picked={picked} onNavigate={onClose} onCustomize={() => setView('customize')} />
+  return <MoreMenu picked={picked} onNavigate={onClose} onCustomize={() => setView('customize')} badges={badges} />
 }
 
-export default function MobileMoreSheet({ open, onClose, picked, onPickedChange }) {
+export default function MobileMoreSheet({ open, onClose, picked, onPickedChange, badges }) {
   return (
     <BottomSheet open={open} onClose={onClose}>
-      <SheetContent picked={picked} onClose={onClose} onPickedChange={onPickedChange} />
+      <SheetContent picked={picked} onClose={onClose} onPickedChange={onPickedChange} badges={badges} />
     </BottomSheet>
   )
 }

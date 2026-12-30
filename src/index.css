@@ -74,3 +74,58 @@ body {
 
 .pin-input::placeholder { color: rgba(240,240,240,0.15) !important; }
 .comment-input::placeholder { color: rgba(240,240,240,0.3) !important; }
+
+
+/* v1.7.2 portal refresh: the Client Portal's own palette (cool neutrals, an
+   indigo accent), in a light and a dark version. It is scoped to .fv-portal
+   so the photographer app and the gallery pages keep theirs. The names match
+   the tokens above, so every existing portal page picks it up; a few extra
+   tokens (--accent-soft, --link) are new. data-pt is "light" or "dark",
+   set by ClientPortalLayout from the device setting or the client's choice. */
+.fv-portal {
+  color-scheme: light;
+  --bg: #f6f7f9;
+  --bg-subtle: #f2f4f7;
+  --surface: #ffffff;
+  --surface-raised: #f2f4f7;
+  --border: #e4e7ec;
+  --border-strong: #d0d5dd;
+  --text: #101828;
+  --text-secondary: #475467;
+  --text-muted: #667085;
+  --accent: #4f46e5;
+  --accent-rgb: 79, 70, 229;
+  --accent-fg: #ffffff;
+  --accent-soft: #eef0ff;
+  --link: #4338ca;
+  --danger: #b42318;
+  --danger-subtle: #fee4e2;
+  --success: #067647;
+  --success-subtle: #dcfae6;
+  --warning: #b54708;
+  --warning-subtle: #fef0c7;
+}
+
+.fv-portal[data-pt="dark"] {
+  color-scheme: dark;
+  --bg: #0b0e14;
+  --bg-subtle: #0f131b;
+  --surface: #121722;
+  --surface-raised: #1a2130;
+  --border: #232b3b;
+  --border-strong: #323c52;
+  --text: #f2f4f7;
+  --text-secondary: #a4adbd;
+  --text-muted: #8a94a8;
+  --accent: #818cf8;
+  --accent-rgb: 129, 140, 248;
+  --accent-fg: #0b0e14;
+  --accent-soft: #1f2347;
+  --link: #a5b4fc;
+  --danger: #fda29b;
+  --danger-subtle: #3d1613;
+  --success: #6ce9a6;
+  --success-subtle: #0f2e21;
+  --warning: #fec84b;
+  --warning-subtle: #3a2a0a;
+}

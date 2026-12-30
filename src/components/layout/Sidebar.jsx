@@ -4,6 +4,7 @@ import { MoreHorizontal } from 'lucide-react'
 import NotificationBell from './NotificationBell.jsx'
 import MobileBottomNav from './MobileBottomNav.jsx'
 import MobileMoreSheet from './MobileMoreSheet.jsx'
+import { useMessagesUnread } from '../../hooks/useMessagesUnread.js'
 import {
   NAV_DESTINATIONS, destinationByKey, destinationForPath, getCachedMobileNav, loadMobileNav,
 } from '../../utils/mobileNav.js'
@@ -21,6 +22,7 @@ export default function Sidebar() {
   const location = useLocation()
   const [mobilePicked, setMobilePicked] = useState(getCachedMobileNav)
   const [moreOpen, setMoreOpen] = useState(false)
+  const unreadMessages = useMessagesUnread()
 
   useEffect(() => {
     let cancelled = false
@@ -34,11 +36,12 @@ export default function Sidebar() {
   const mobileItems = [
     ...mobilePicked.map(key => {
       const d = destinationByKey(key)
-      return { ...d, testId: `mobile-nav-${d.key}` }
+      return { ...d, testId: `mobile-nav-${d.key}`, badge: d.key === 'messages' ? unreadMessages : 0 }
     }),
     {
       label: 'More', icon: MoreHorizontal, testId: 'mobile-nav-more',
       onClick: () => setMoreOpen(true),
+      badge: mobilePicked.includes('messages') ? 0 : unreadMessages,
       active: moreOpen || Boolean(currentDestination && !mobilePicked.includes(currentDestination)),
     },
   ]
@@ -67,7 +70,7 @@ export default function Sidebar() {
           <NotificationBell />
         </div>
         <nav className="flex flex-col gap-0.5">
-          {navItems.map(({ to, label, icon: Icon, end }) => (
+          {navItems.map(({ key, to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
@@ -81,6 +84,11 @@ export default function Sidebar() {
             >
               <Icon size={15} />
               {label}
+              {key === 'messages' && unreadMessages > 0 && (
+                <span data-testid="sidebar-messages-badge" style={{ marginLeft: 'auto', minWidth: 18, height: 18, padding: '0 5px', boxSizing: 'border-box', borderRadius: 999, background: '#dc2626', color: '#fff', fontSize: 11, fontWeight: 700, lineHeight: '18px', textAlign: 'center' }}>
+                  {unreadMessages}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -89,7 +97,7 @@ export default function Sidebar() {
       {/* ── Mobile bottom nav ── */}
       <MobileBottomNav items={mobileItems} />
       <MobileMoreSheet open={moreOpen} onClose={() => setMoreOpen(false)}
-        picked={mobilePicked} onPickedChange={setMobilePicked} />
+        picked={mobilePicked} onPickedChange={setMobilePicked} badges={{ messages: unreadMessages }} />
     </>
   )
 }

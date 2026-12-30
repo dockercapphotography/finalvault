@@ -91,7 +91,7 @@ export default function InvoiceLogoSection({ onSaveState }) {
       if (!user) return
       const [{ data: ph }, site] = await Promise.all([
         supabase.from('photographers')
-          .select('display_name, business_name, logo_r2_key, invoice_logo_r2_key, invoice_logo_mode')
+          .select('display_name, business_name, logo_r2_key, logo_dark_r2_key, invoice_logo_r2_key, invoice_logo_mode')
           .eq('id', user.id).single(),
         supabase.from('microsites').select('logo_dark_r2_key').eq('photographer_id', user.id).maybeSingle()
           .then(r => r.data).catch(() => null),
@@ -103,7 +103,7 @@ export default function InvoiceLogoSection({ onSaveState }) {
         mainKey: ph.logo_r2_key || null,
         invoiceKey: ph.invoice_logo_r2_key || null,
         mode: ph.invoice_logo_mode || null,
-        websiteDarkKey: site?.logo_dark_r2_key || null,
+        websiteDarkKey: ph.logo_dark_r2_key || site?.logo_dark_r2_key || null,
       })
     })()
     return () => { cancelled = true }

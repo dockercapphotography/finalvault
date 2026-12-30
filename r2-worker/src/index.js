@@ -12,6 +12,8 @@ import { handleContractPdf } from './handlers/contract-pdf.js'
 import { handleZipJobs, handleZipJobStatus, handleZipJobDownload, handleZipJobExpire } from './handlers/zip-jobs.js'
 import { handleShotListUpload } from './handlers/shotListUpload.js'
 import { handleSuggestPoseTags, handleTidyPoseTags } from './handlers/poseTags.js'
+import { handleStorageCheck } from './handlers/storageCheck.js'
+import { handleAccountDisable, handleAccountDelete } from './handlers/adminAccounts.js'
 
 // Re-exported so the Workflows binding (see wrangler.jsonc) can find the
 // class -- Cloudflare's Workflows runtime looks for the named export in
@@ -76,6 +78,17 @@ export default {
       }
       if (request.method === 'POST' && pathname === '/poses/tidy-tags') {
         return await handleTidyPoseTags(request, env, CORS_HEADERS)
+      }
+
+      if (request.method === 'POST' && pathname === '/admin/storage-check') {
+        return await handleStorageCheck(request, env, CORS_HEADERS)
+      }
+
+      if (request.method === 'POST' && pathname === '/admin/accounts/disable') {
+        return await handleAccountDisable(request, env, CORS_HEADERS)
+      }
+      if (request.method === 'POST' && pathname === '/admin/accounts/delete') {
+        return await handleAccountDelete(request, env, CORS_HEADERS)
       }
 
       // ── Watermark upload (no rate limit — JWT auth is the protection) ──

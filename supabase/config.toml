@@ -27,3 +27,6 @@ verify_jwt = false
 
 [functions.send-testimonial-push]
 verify_jwt = false
+
+[functions.send-message-replies]
+verify_jwt = false

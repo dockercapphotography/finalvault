@@ -1,210 +1,113 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { FileText, CheckCircle, Clock } from 'lucide-react'
-import { getPortalData } from '../utils/clientApi.js'
-import { pendingInvoiceCount } from '../utils/portalInvoices.js'
-import { pendingShotListCount } from '../utils/portalShotLists.js'
-import PortalPasswordGate from '../components/layout/PortalPasswordGate.jsx'
-import ClientPortalLayout from '../components/layout/ClientPortalLayout.jsx'
+import { FileText, Clock, CheckCircle } from 'lucide-react'
+import { usePortalData } from '../hooks/usePortalData.js'
+import { PortalScreens, InvoicePortalLayout } from '../components/invoices/PortalInvoiceParts.jsx'
+import {
+  PortalPage, GroupCard, ListRow, SessionTag, StatusPill, EmptyState, primaryButton, ghostButton,
+} from '../components/portal/PortalKit.jsx'
 
-// Client genuinely still has something to do: review and sign.
-function NeedsSignatureRow({ contract }) {
-  return (
-    <a
-      href={`/sign/${contract.sign_token}`}
-      className="flex items-center gap-3 rounded-xl px-4 py-3"
-      style={{ background: 'rgba(217,119,6,0.06)', border: '1px solid rgba(217,119,6,0.25)', textDecoration: 'none' }}
-    >
-      <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
-        style={{ background: '#fff', border: '1px solid rgba(217,119,6,0.25)' }}>
-        <Clock size={16} style={{ color: '#d97706' }} />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium truncate" style={{ color: 'var(--text)' }}>{contract.title}</p>
-        <p className="text-xs mt-0.5" style={{ color: '#b07a1f' }}>
-          {contract.sent_at ? `Sent ${new Date(contract.sent_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : 'Awaiting signature'}
-        </p>
-      </div>
-      <span className="text-xs font-medium px-3 py-1.5 rounded-lg flex-shrink-0"
-        style={{ background: '#d97706', color: '#fff' }}>
-        Review &amp; sign
-      </span>
-    </a>
-  )
+const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
+
+// -- Client Portal: Contracts (redesigned v1.7.2) -------------------------------
+// The RPC already leaves out 'void'. 'sent' means the client hasn't acted;
+// 'pending_photographer' means the client signed and the photographer still
+// has to countersign (nothing for the client to do); 'signed' can be opened
+// and downloaded.
+
+function day(iso, withYear = false) {
+  if (!iso) return ''
+  return new Date(iso).toLocaleDateString('en-US', withYear ? { month: 'short', day: 'numeric', year: 'numeric' } : { month: 'short', day: 'numeric' })
 }
 
-// Client already signed -- nothing left for them to do, just waiting on
-// the photographer's counter-signature. No button: clicking through to
-// /sign/:token would just show that page's own "Already signed" screen,
-// so there's nothing productive a button here could lead to.
-function AwaitingPhotographerRow({ contract }) {
-  return (
-    <div
-      className="flex items-center gap-3 rounded-xl px-4 py-3"
-      style={{ border: '1px solid var(--border)' }}
-    >
-      <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
-        style={{ background: 'var(--surface-raised)' }}>
-        <Clock size={16} style={{ color: 'var(--text-muted)' }} />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium truncate" style={{ color: 'var(--text)' }}>{contract.title}</p>
-        <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-          You signed {contract.signed_at ? new Date(contract.signed_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''} · waiting on your photographer
-        </p>
-      </div>
-    </div>
-  )
+function sessionTag(data, c) {
+  const s = (data.sessions || []).find(x => x.id === c.session_id)
+  const name = s?.name || c.session_name
+  return name ? <SessionTag>{name}</SessionTag> : null
 }
 
-function SignedContractRow({ contract, token }) {
+function DownloadPdf({ contract, token }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  async function go() {
+    setBusy(true); setError(null)
+    try {
+      const resp = await fetch(`${WORKER_URL}/contract-pdf/${contract.id}?token=${token}`)
+      if (!resp.ok) throw new Error('Could not download the PDF.')
+      const blob = await resp.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${contract.title.replace(/[^a-z0-9]/gi, '_')}.pdf`
+      document.body.appendChild(a); a.click(); document.body.removeChild(a)
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
-    <Link
-      to={`/client/${token}/contracts/${contract.id}`}
-      className="flex items-center gap-3 rounded-xl px-4 py-3"
-      style={{ border: '1px solid var(--border)', textDecoration: 'none' }}
-    >
-      <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
-        style={{ background: 'rgba(34,153,84,0.08)' }}>
-        <CheckCircle size={16} style={{ color: '#15803d' }} />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium truncate" style={{ color: 'var(--text)' }}>{contract.title}</p>
-        <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-          Signed {contract.signed_at ? new Date(contract.signed_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''}
-        </p>
-      </div>
-    </Link>
+    <>
+      <button type="button" onClick={go} disabled={busy} style={{ ...ghostButton, opacity: busy ? 0.6 : 1 }}>{busy ? 'Downloading...' : 'Download PDF'}</button>
+      {error && <span role="alert" style={{ fontSize: 12, color: 'var(--danger)' }}>{error}</span>}
+    </>
   )
 }
 
 export default function ClientPortalContracts() {
   const { token } = useParams()
-  const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [notFound, setNotFound] = useState(false)
-  const [gateResult, setGateResult] = useState(null)
-
-  useEffect(() => {
-    load()
-  }, [token])
-
-  async function load() {
-    setLoading(true)
-    setNotFound(false)
-    try {
-      const result = await getPortalData(token)
-      if (result?.password_required) {
-        setGateResult(result)
-        return
-      }
-      if (!result) {
-        setNotFound(true)
-        return
-      }
-      setData(result)
-    } catch {
-      setNotFound(true)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  if (notFound) {
-    return (
-      <div className="min-h-screen flex items-center justify-center px-4" style={{ background: 'var(--bg)' }}>
-        <div className="text-center max-w-sm">
-          <p className="text-base font-medium" style={{ color: 'var(--text)' }}>This link isn't valid</p>
-          <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
-            The link may have been regenerated. Contact your photographer for an updated link.
-          </p>
-        </div>
-      </div>
-    )
-  }
-
-  if (gateResult) {
-    return (
-      <PortalPasswordGate
-        token={token}
-        gateResult={gateResult}
-        onUnlock={result => { setGateResult(null); setData(result) }}
-      />
-    )
-  }
-
-  if (loading || !data) {
-    return (
-      <ClientPortalLayout token={token} pendingContracts={0} pendingQuestionnaires={0}>
-        <div className="flex items-center justify-center py-24">
-          <div className="w-5 h-5 border-2 border-t-transparent rounded-full animate-spin"
-            style={{ borderColor: '#6366f1', borderTopColor: 'transparent' }} />
-        </div>
-      </ClientPortalLayout>
-    )
-  }
-
-  const contracts = data.contracts || []
-  // RPC already excludes 'void'. Three real buckets, not two: a contract
-  // sitting in pending_photographer means the CLIENT already signed and is
-  // just waiting on the photographer's counter-signature -- that's a very
-  // different state from sent (client hasn't acted at all), even though an
-  // earlier version of this page lumped both into one "needs your
-  // signature" bucket, which was actively misleading (told a client to
-  // re-sign something they'd already signed).
-  const needsSignature = contracts.filter(c => c.status === 'sent')
-  const awaitingPhotographer = contracts.filter(c => c.status === 'pending_photographer')
-  const signed = contracts.filter(c => c.status === 'signed')
+  const portal = usePortalData(token)
 
   return (
-    <ClientPortalLayout
-      token={token}
-      photographerId={data.client?.photographer_id}
-      pendingContracts={needsSignature.length}
-      pendingQuestionnaires={(data.pending_questionnaires || []).length}
-      pendingInvoices={pendingInvoiceCount(data)}
-      pendingShotLists={pendingShotListCount(data)}
-    >
-      <div className="space-y-5" style={{ maxWidth: 560 }}>
-        <h1 className="text-lg font-semibold" style={{ color: 'var(--text)' }}>Contracts</h1>
+    <PortalScreens token={token} portal={portal}>
+      {data => {
+        const contracts = data.contracts || []
+        const needsSig = contracts.filter(c => c.status === 'sent')
+        const awaiting = contracts.filter(c => c.status === 'pending_photographer')
+        const signed = contracts.filter(c => c.status === 'signed')
 
-        {contracts.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
-            <FileText size={28} style={{ color: 'var(--text-muted)', marginBottom: 10 }} />
-            <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>No contracts yet</p>
-            <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-              Contracts will show up here once your photographer sends one.
-            </p>
-          </div>
-        ) : (
-          <>
-            {needsSignature.length > 0 && (
-              <div>
-                <p className="text-xs font-medium mb-2" style={{ color: '#d97706' }}>Needs your signature</p>
-                <div className="space-y-2">
-                  {needsSignature.map(c => <NeedsSignatureRow key={c.id} contract={c} />)}
-                </div>
-              </div>
-            )}
-            {awaitingPhotographer.length > 0 && (
-              <div>
-                <p className="text-xs font-medium mb-2" style={{ color: 'var(--text-muted)' }}>Awaiting your photographer</p>
-                <div className="space-y-2">
-                  {awaitingPhotographer.map(c => <AwaitingPhotographerRow key={c.id} contract={c} />)}
-                </div>
-              </div>
-            )}
-            {signed.length > 0 && (
-              <div>
-                <p className="text-xs font-medium mb-2" style={{ color: 'var(--text-muted)' }}>Signed</p>
-                <div className="space-y-2">
-                  {signed.map(c => <SignedContractRow key={c.id} contract={c} token={token} />)}
-                </div>
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    </ClientPortalLayout>
+        return (
+          <InvoicePortalLayout token={token} data={data}>
+            <PortalPage title="Contracts" subtitle="Agreements for your sessions." testid="portal-contracts" max={1080}>
+              {contracts.length === 0 ? (
+                <EmptyState icon={FileText} title="No contracts yet" text="Contracts will show up here once your photographer sends one." />
+              ) : (
+                <>
+                  {needsSig.length > 0 && (
+                    <GroupCard title="Needs your signature" count={needsSig.length}>
+                      {needsSig.map((c, i) => (
+                        <ListRow key={c.id} first={i === 0} icon={Clock} title={c.title}
+                          meta={<>{sessionTag(data, c)}<span>{c.sent_at ? `Sent ${day(c.sent_at)}` : 'Awaiting signature'}</span></>}
+                          action={<a href={`/sign/${c.sign_token}`} style={{ ...primaryButton, padding: '9px 18px' }}>Review &amp; sign</a>} />
+                      ))}
+                    </GroupCard>
+                  )}
+                  {awaiting.length > 0 && (
+                    <GroupCard title="Awaiting your photographer">
+                      {awaiting.map((c, i) => (
+                        <ListRow key={c.id} first={i === 0} icon={Clock} title={c.title}
+                          meta={<>{sessionTag(data, c)}<span>You signed {day(c.signed_at)}</span></>}
+                          action={<StatusPill>Awaiting countersign</StatusPill>} />
+                      ))}
+                    </GroupCard>
+                  )}
+                  {signed.length > 0 && (
+                    <GroupCard title="Signed">
+                      {signed.map((c, i) => (
+                        <ListRow key={c.id} first={i === 0} icon={CheckCircle} iconColor="var(--success)"
+                          title={<Link to={`/client/${token}/contracts/${c.id}`} style={{ color: 'inherit', textDecoration: 'none' }}>{c.title}</Link>}
+                          meta={<>{sessionTag(data, c)}<span>Signed {day(c.signed_at, true)}</span></>}
+                          action={<><StatusPill tone="ok">Signed</StatusPill><DownloadPdf contract={c} token={token} /></>} />
+                      ))}
+                    </GroupCard>
+                  )}
+                </>
+              )}
+            </PortalPage>
+          </InvoicePortalLayout>
+        )
+      }}
+    </PortalScreens>
   )
 }

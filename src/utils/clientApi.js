@@ -58,14 +58,25 @@ export async function getGalleryPhotographerEmail(galleryId) {
 }
 
 export async function getPhotographerBranding(photographerId) {
-  const { data } = await supabase
+  // v1.7.2: also the dark logo (sql/168). If that column is not readable yet
+  // (migration not run), fall back to the original columns so the name and
+  // logo still show.
+  let { data, error } = await supabase
     .from('photographers')
-    .select('display_name, business_name, logo_r2_key, avatar_r2_key')
+    .select('display_name, business_name, logo_r2_key, logo_dark_r2_key, avatar_r2_key')
     .eq('id', photographerId)
     .single()
+  if (error) {
+    ;({ data } = await supabase
+      .from('photographers')
+      .select('display_name, business_name, logo_r2_key, avatar_r2_key')
+      .eq('id', photographerId)
+      .single())
+  }
   return {
     name: data?.business_name || data?.display_name || null,
     logoR2Key: data?.logo_r2_key || null,
+    logoDarkR2Key: data?.logo_dark_r2_key || null,
     avatarR2Key: data?.avatar_r2_key || null,
   }
 }

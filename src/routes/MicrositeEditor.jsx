@@ -1233,13 +1233,10 @@ export default function MicrositeEditor() {
   const [accountAllSessionsToken, setAccountAllSessionsToken] = useState(null)
   const [liveDomain, setLiveDomain] = useState(null)
   const [uploadingLogo, setUploadingLogo] = useState(false)
-  const [uploadingLogoDark, setUploadingLogoDark] = useState(false)
-  const [showDarkLogoSection, setShowDarkLogoSection] = useState(false)
   const [uploadingFavicon, setUploadingFavicon] = useState(false)
   const [showFaviconSection, setShowFaviconSection] = useState(false)
   const saveTimeoutRef = useRef(null)
   const logoInputRef = useRef(null)
-  const logoDarkInputRef = useRef(null)
   const faviconInputRef = useRef(null)
   const savedSnapshotRef = useRef(null)
   const navigate = useNavigate()
@@ -1347,51 +1344,6 @@ export default function MicrositeEditor() {
       patch({ logo_r2_key: null })
     } finally {
       setUploadingLogo(false)
-    }
-  }
-
-  async function handleLogoDarkSelect(e) {
-    const file = e.target.files?.[0]
-    if (!file) return
-    e.target.value = ''
-    setUploadingLogoDark(true)
-    try {
-      const { data: { session } } = await supabase.auth.getSession()
-      const { data: { user } } = await supabase.auth.getUser()
-      if (site.logo_dark_r2_key) {
-        await fetch(`${WORKER_URL}/delete/${encodeURIComponent(site.logo_dark_r2_key)}`, {
-          method: 'DELETE', headers: { Authorization: `Bearer ${session.access_token}` }
-        }).catch(() => {})
-      }
-      const compressedBlob = await compressForUpload(file)
-      const r2Key = `photographers/${user.id}/logos/microsite-logo-dark-${crypto.randomUUID()}.webp`
-      const formData = new FormData()
-      formData.append('file', new File([compressedBlob], 'logo-dark.webp', { type: 'image/webp' }))
-      formData.append('key', r2Key)
-      const resp = await fetch(`${WORKER_URL}/watermark-upload`, {
-        method: 'POST', headers: { Authorization: `Bearer ${session.access_token}` }, body: formData
-      })
-      const result = await resp.json()
-      if (!result.ok) throw new Error(result.error || 'Upload failed')
-      patch({ logo_dark_r2_key: r2Key })
-    } catch (err) {
-      console.error('Dark logo upload error:', err)
-    } finally {
-      setUploadingLogoDark(false)
-    }
-  }
-
-  async function handleLogoDarkRemove() {
-    if (!site.logo_dark_r2_key) return
-    setUploadingLogoDark(true)
-    try {
-      const { data: { session } } = await supabase.auth.getSession()
-      await fetch(`${WORKER_URL}/delete/${encodeURIComponent(site.logo_dark_r2_key)}`, {
-        method: 'DELETE', headers: { Authorization: `Bearer ${session.access_token}` }
-      }).catch(() => {})
-      patch({ logo_dark_r2_key: null })
-    } finally {
-      setUploadingLogoDark(false)
     }
   }
 
@@ -1544,7 +1496,7 @@ export default function MicrositeEditor() {
         hero_show_primary_btn, hero_show_secondary_btn,
         about_title, about_subheading, gallery_title, gallery_subheading,
         pricing_title, pricing_subheading, testimonials_title, testimonials_subheading,
-        contact_title, contact_subheading, logo_dark_r2_key, favicon_r2_key,
+        contact_title, contact_subheading, favicon_r2_key,
         gallery_image_focus, show_about, show_gallery, show_testimonials, show_contact,
         booking_signup_page_id,
         booking_show_all_sessions,
@@ -1572,7 +1524,7 @@ export default function MicrositeEditor() {
         hero_show_primary_btn, hero_show_secondary_btn,
         about_title, about_subheading, gallery_title, gallery_subheading,
         pricing_title, pricing_subheading, testimonials_title, testimonials_subheading,
-        contact_title, contact_subheading, logo_dark_r2_key, favicon_r2_key,
+        contact_title, contact_subheading, favicon_r2_key,
         gallery_image_focus, show_about, show_gallery, show_testimonials, show_contact,
         booking_signup_page_id,
         booking_show_all_sessions,
@@ -1758,30 +1710,10 @@ export default function MicrositeEditor() {
               <input ref={logoInputRef} type="file" accept="image/png,image/jpeg,image/webp" style={{ display: 'none' }} onChange={handleLogoSelect} />
             </div>
           </div>
-          {(site.logo_dark_r2_key || showDarkLogoSection) ? (
-            <div className="px-5 py-4 flex items-center gap-4" style={{ background: 'var(--surface)', borderTop: '1px solid var(--border)' }}>
+          {site.logo_dark_r2_key && (
+            <div className="px-5 py-4 flex items-center gap-4" style={{ background: 'var(--surface)', borderTop: '1px solid var(--border)' }} data-testid="microsite-dark-logo-note">
               <LogoPreview r2Key={site.logo_dark_r2_key} />
-              <div className="flex flex-col gap-2">
-                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  {site.logo_dark_r2_key ? 'Dark logo set' : 'Optional — for light backgrounds (scrolled nav / footer on light themes)'}
-                </p>
-                <button onClick={() => logoDarkInputRef.current?.click()} disabled={uploadingLogoDark} className="self-start text-sm font-medium px-3 py-1.5 rounded-lg text-left"
-                  style={{ background: 'var(--surface-raised)', color: 'var(--text)', border: '1px solid var(--border)', cursor: 'pointer' }}>
-                  {uploadingLogoDark ? 'Uploading…' : site.logo_dark_r2_key ? 'Replace' : 'Upload a dark logo'}
-                </button>
-                {site.logo_dark_r2_key && (
-                  <button onClick={handleLogoDarkRemove} disabled={uploadingLogoDark} className="text-sm text-left" style={{ color: 'var(--text-muted)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
-                    Remove
-                  </button>
-                )}
-                <input ref={logoDarkInputRef} type="file" accept="image/png,image/jpeg,image/webp" style={{ display: 'none' }} onChange={handleLogoDarkSelect} />
-              </div>
-            </div>
-          ) : (
-            <div className="px-5 py-3" style={{ background: 'var(--surface)', borderTop: '1px solid var(--border)' }}>
-              <button onClick={() => setShowDarkLogoSection(true)} className="text-sm font-medium" style={{ color: 'var(--text-muted)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
-                + Add a dark logo variant
-              </button>
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Dark logo (for light backgrounds). Managed on your Profile page, next to your studio logo.</p>
             </div>
           )}
           {(site.favicon_r2_key || showFaviconSection) ? (

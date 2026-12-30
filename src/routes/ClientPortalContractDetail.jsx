@@ -6,6 +6,8 @@ import { pendingInvoiceCount } from '../utils/portalInvoices.js'
 import { pendingShotListCount } from '../utils/portalShotLists.js'
 import PortalPasswordGate from '../components/layout/PortalPasswordGate.jsx'
 import ClientPortalLayout from '../components/layout/ClientPortalLayout.jsx'
+import { newGalleryCount, needsSignature } from '../utils/portalHome.js'
+import { PortalShell } from '../components/portal/PortalKit.jsx'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -68,14 +70,16 @@ export default function ClientPortalContractDetail() {
 
   if (notFound) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-4" style={{ background: 'var(--bg)' }}>
-        <div className="text-center max-w-sm">
-          <p className="text-base font-medium" style={{ color: 'var(--text)' }}>This link isn't valid</p>
-          <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
-            The link may have been regenerated. Contact your photographer for an updated link.
-          </p>
+      <PortalShell>
+        <div className="min-h-screen flex items-center justify-center px-4">
+          <div className="text-center max-w-sm">
+            <p className="text-base font-medium" style={{ color: 'var(--text)' }}>This link isn't valid</p>
+            <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
+              The link may have been regenerated. Contact your photographer for an updated link.
+            </p>
+          </div>
         </div>
-      </div>
+      </PortalShell>
     )
   }
 
@@ -94,7 +98,7 @@ export default function ClientPortalContractDetail() {
       <ClientPortalLayout token={token} pendingContracts={0} pendingQuestionnaires={0}>
         <div className="flex items-center justify-center py-24">
           <div className="w-5 h-5 border-2 border-t-transparent rounded-full animate-spin"
-            style={{ borderColor: '#6366f1', borderTopColor: 'transparent' }} />
+            style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }} />
         </div>
       </ClientPortalLayout>
     )
@@ -102,7 +106,7 @@ export default function ClientPortalContractDetail() {
 
   const contracts = data.contracts || []
   const contract = contracts.find(c => c.id === contractId)
-  const pending = contracts.filter(c => c.status !== 'signed')
+  const pending = contracts.filter(needsSignature)
   const clientName = `${data.client?.first_name || ''} ${data.client?.last_name || ''}`.trim()
 
   if (!contract || contract.status !== 'signed') {
@@ -116,11 +120,12 @@ export default function ClientPortalContractDetail() {
         pendingContracts={pending.length}
         pendingQuestionnaires={(data.pending_questionnaires || []).length}
         pendingInvoices={pendingInvoiceCount(data)}
+        pendingGalleries={newGalleryCount(data)}
         pendingShotLists={pendingShotListCount(data)}
       >
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>Contract not found</p>
-          <Link to={`/client/${token}/contracts`} className="text-sm mt-2" style={{ color: '#6366f1' }}>
+          <Link to={`/client/${token}/contracts`} className="text-sm mt-2" style={{ color: 'var(--link)' }}>
             Back to Contracts
           </Link>
         </div>
@@ -135,9 +140,10 @@ export default function ClientPortalContractDetail() {
       pendingContracts={pending.length}
       pendingQuestionnaires={(data.pending_questionnaires || []).length}
       pendingInvoices={pendingInvoiceCount(data)}
+        pendingGalleries={newGalleryCount(data)}
       pendingShotLists={pendingShotListCount(data)}
     >
-      <div className="space-y-4" style={{ maxWidth: 560 }}>
+      <div className="space-y-4" style={{ maxWidth: 720 }}>
         <Link to={`/client/${token}/contracts`}
           className="flex items-center gap-2 text-sm"
           style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>
@@ -146,9 +152,9 @@ export default function ClientPortalContractDetail() {
 
         <div>
           <div className="flex items-start justify-between gap-3">
-            <h1 className="text-lg font-semibold" style={{ color: 'var(--text)', lineHeight: 1.3 }}>{contract.title}</h1>
+            <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700, letterSpacing: '-.02em', color: 'var(--text)', lineHeight: 1.25 }}>{contract.title}</h1>
             <span className="text-xs font-medium px-2.5 py-1 rounded-lg flex-shrink-0"
-              style={{ background: 'rgba(34,153,84,0.1)', color: '#15803d', whiteSpace: 'nowrap' }}>
+              style={{ background: 'var(--success-subtle)', color: 'var(--success)', whiteSpace: 'nowrap' }}>
               Fully signed
             </span>
           </div>
@@ -159,10 +165,10 @@ export default function ClientPortalContractDetail() {
           )}
         </div>
 
-        <div className="rounded-xl px-4 py-3.5" style={{ background: 'rgba(34,153,84,0.06)', border: '1px solid rgba(34,153,84,0.2)' }}>
+        <div className="rounded-xl px-4 py-3.5" style={{ background: 'var(--success-subtle)', border: '1px solid var(--success)', borderRadius: 16 }}>
           <div className="flex items-center gap-2 mb-2.5">
-            <CheckCircle size={16} style={{ color: '#15803d' }} />
-            <span className="text-sm font-medium" style={{ color: '#15803d' }}>Signed by both parties</span>
+            <CheckCircle size={16} style={{ color: 'var(--success)' }} />
+            <span className="text-sm font-medium" style={{ color: 'var(--success)' }}>Signed by both parties</span>
           </div>
           <div className="text-xs space-y-0.5" style={{ color: 'var(--text)' }}>
             <p>
@@ -181,7 +187,7 @@ export default function ClientPortalContractDetail() {
             onClick={() => handleDownload(contract)}
             disabled={downloading}
             className="w-full py-2.5 rounded-xl text-sm font-medium flex items-center justify-center gap-2"
-            style={{ background: '#6366f1', color: '#fff', border: 'none', cursor: downloading ? 'not-allowed' : 'pointer', opacity: downloading ? 0.7 : 1 }}>
+            style={{ background: 'var(--accent)', color: 'var(--accent-fg)', border: 'none', cursor: downloading ? 'not-allowed' : 'pointer', opacity: downloading ? 0.7 : 1 }}>
             <Download size={15} />{downloading ? 'Downloading...' : 'Download PDF'}
           </button>
           {downloadError && (

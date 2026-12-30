@@ -366,7 +366,7 @@ test.describe('Client portal — gallery access info', () => {
       await expect(page.getByText('gallerypw123')).toBeVisible()
       await expect(page.getByText('4242')).toBeVisible()
       await expect(page.getByRole('button', { name: 'Copy password' })).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Copy pin' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Copy Download PIN' })).toBeVisible()
     } finally {
       await cleanup({ clientId: client.id, galleryIds: [gallery.id] })
     }
@@ -385,7 +385,7 @@ test.describe('Client portal — gallery access info', () => {
       await waitForPortalReady(page)
       await expect(page.getByText('Portal Test Gallery')).toBeVisible()
       await expect(page.getByRole('button', { name: 'Copy password' })).not.toBeVisible()
-      await expect(page.getByRole('button', { name: 'Copy pin' })).not.toBeVisible()
+      await expect(page.getByRole('button', { name: 'Copy Download PIN' })).not.toBeVisible()
     } finally {
       await cleanup({ clientId: client.id, galleryIds: [gallery.id] })
     }

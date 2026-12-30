@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Lock } from 'lucide-react'
 import { verifyPortalPassword } from '../../utils/clientApi.js'
+import { PortalShell } from '../portal/PortalKit.jsx'
 
 function formatCountdown(seconds) {
   const s = Math.max(0, Math.ceil(seconds))
@@ -76,25 +77,28 @@ export default function PortalPasswordGate({ token, gateResult, onUnlock }) {
 
   if (invalidLink) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-4" style={{ background: 'var(--bg)' }}>
-        <div className="text-center max-w-sm">
-          <p className="text-base font-medium" style={{ color: 'var(--text)' }}>This link isn't valid</p>
-          <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
-            The link may have been regenerated. Contact your photographer for an updated link.
-          </p>
+      <PortalShell>
+        <div className="min-h-screen flex items-center justify-center px-4">
+          <div className="text-center max-w-sm">
+            <p className="text-base font-medium" style={{ color: 'var(--text)' }}>This link isn't valid</p>
+            <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
+              The link may have been regenerated. Contact your photographer for an updated link.
+            </p>
+          </div>
         </div>
-      </div>
+      </PortalShell>
     )
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4" style={{ background: 'var(--bg)' }}>
+    <PortalShell>
+    <div className="min-h-screen flex items-center justify-center px-4">
       <form onSubmit={handleSubmit} className="w-full max-w-sm rounded-2xl overflow-hidden"
         style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
         <div className="px-6 pt-7 pb-2 flex flex-col items-center text-center">
           <div className="w-10 h-10 rounded-full flex items-center justify-center mb-3"
-            style={{ background: 'rgba(99,102,241,0.1)' }}>
-            <Lock size={16} style={{ color: '#6366f1' }} />
+            style={{ background: 'var(--accent-soft)' }}>
+            <Lock size={16} style={{ color: 'var(--link)' }} />
           </div>
           <p className="text-base font-medium" style={{ color: 'var(--text)' }}>Password required</p>
           <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
@@ -111,7 +115,7 @@ export default function PortalPasswordGate({ token, gateResult, onUnlock }) {
             disabled={locked || submitting}
             autoComplete="current-password"
             style={{
-              width: '100%', background: 'var(--bg-subtle)', border: '1px solid var(--border)',
+              width: '100%', background: 'var(--surface-raised)', border: '1px solid var(--border)',
               color: 'var(--text)', borderRadius: '8px', padding: '10px 12px',
               fontSize: '14px', outline: 'none', textAlign: 'center',
             }}
@@ -127,7 +131,7 @@ export default function PortalPasswordGate({ token, gateResult, onUnlock }) {
           <button type="submit" disabled={!password || submitting || locked}
             className="w-full py-2.5 rounded-lg text-sm font-medium"
             style={{
-              background: '#6366f1', color: '#fff', border: 'none',
+              background: 'var(--accent)', color: 'var(--accent-fg)', border: 'none',
               cursor: (!password || submitting || locked) ? 'not-allowed' : 'pointer',
               opacity: (!password || submitting || locked) ? 0.6 : 1,
             }}>
@@ -136,5 +140,6 @@ export default function PortalPasswordGate({ token, gateResult, onUnlock }) {
         </div>
       </form>
     </div>
+    </PortalShell>
   )
 }

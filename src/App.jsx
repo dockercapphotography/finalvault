@@ -10,6 +10,7 @@ import GalleryActivity from './routes/GalleryActivity.jsx'
 import Account from './routes/Account.jsx'
 import Bookmarked from './routes/Bookmarked.jsx'
 import PoseLibrary from './routes/PoseLibrary.jsx'
+import Messages from './routes/Messages.jsx'
 import PosePinReset, { AFTER_LOGIN_KEY } from './routes/PosePinReset.jsx'
 import Clients from './routes/Clients.jsx'
 import ClientDetail from './routes/ClientDetail.jsx'
@@ -19,7 +20,9 @@ import SubmitForm from './routes/SubmitForm.jsx'
 import ReviewForm from './routes/ReviewForm.jsx'
 import ShotListPage from './routes/ShotListPage.jsx'
 import ShotListStopEmails from './routes/ShotListStopEmails.jsx'
+import MessagesStopEmails from './routes/MessagesStopEmails.jsx'
 import ClientPortalShotLists from './routes/ClientPortalShotLists.jsx'
+import ClientPortalMessages from './routes/ClientPortalMessages.jsx'
 import SessionDetail from './routes/SessionDetail.jsx'
 import InvoiceEditor from './routes/InvoiceEditor.jsx'
 import Financials from './routes/Financials.jsx'
@@ -38,6 +41,10 @@ import ClientPortalQuestionnaires from './routes/ClientPortalQuestionnaires.jsx'
 import ClientPortalInvoices from './routes/ClientPortalInvoices.jsx'
 import ClientPortalInvoiceDetail from './routes/ClientPortalInvoiceDetail.jsx'
 import ClientPortalRedirect from './routes/ClientPortalRedirect.jsx'
+import ClientPortalMore from './routes/ClientPortalMore.jsx'
+import ClientPortalHome from './routes/ClientPortalHome.jsx'
+import ClientPortalSessions from './routes/ClientPortalSessions.jsx'
+import ClientPortalSession from './routes/ClientPortalSession.jsx'
 import SignupBooking from './routes/SignupBooking.jsx'
 import AllSessionsBooking from './routes/AllSessionsBooking.jsx'
 import PageWrapper from './components/layout/PageWrapper.jsx'
@@ -164,6 +171,16 @@ export default function App() {
           <PageWrapper session={session}><GalleryActivity /></PageWrapper>
         </ProtectedRoute>
       } />
+      <Route path="/messages" element={
+        <ProtectedRoute session={session}>
+          <PageWrapper session={session} fill><Messages /></PageWrapper>
+        </ProtectedRoute>
+      } />
+      <Route path="/messages/:id" element={
+        <ProtectedRoute session={session}>
+          <PageWrapper session={session} fill><Messages /></PageWrapper>
+        </ProtectedRoute>
+      } />
       <Route path="/pose-library" element={
         <ProtectedRoute session={session}>
           <PageWrapper session={session}><PoseLibrary /></PageWrapper>
@@ -202,6 +219,7 @@ export default function App() {
       <Route path="/review/:token" element={<ReviewForm />} />
       <Route path="/poses/:token" element={<ShotListPage />} />
       <Route path="/poses/:token/stop-emails" element={<ShotListStopEmails />} />
+      <Route path="/stop-message-emails" element={<MessagesStopEmails />} />
       <Route path="/client/:token" element={<ClientPortalRedirect />} />
       <Route path="/book/:token" element={<SignupBooking />} />
       <Route path="/book/all/:token" element={<AllSessionsBooking />} />
@@ -210,8 +228,14 @@ export default function App() {
       <Route path="/client/:token/contracts/:contractId" element={<ClientPortalContractDetail />} />
       <Route path="/client/:token/questionnaires" element={<ClientPortalQuestionnaires />} />
       <Route path="/client/:token/shot-lists" element={<ClientPortalShotLists />} />
+      <Route path="/client/:token/messages" element={<ClientPortalMessages />} />
+      <Route path="/client/:token/messages/:sessionId" element={<ClientPortalMessages />} />
       <Route path="/client/:token/invoices" element={<ClientPortalInvoices />} />
       <Route path="/client/:token/invoices/:invoiceId" element={<ClientPortalInvoiceDetail />} />
+      <Route path="/client/:token/more" element={<ClientPortalMore />} />
+      <Route path="/client/:token/home" element={<ClientPortalHome />} />
+      <Route path="/client/:token/sessions" element={<ClientPortalSessions />} />
+      <Route path="/client/:token/sessions/:sessionId" element={<ClientPortalSession />} />
       <Route path="/clients" element={
         <ProtectedRoute session={session}>
           <PageWrapper session={session}><Clients /></PageWrapper>

@@ -15,7 +15,7 @@ const longDate = d => formatInvoiceDate(d, { month: 'short', day: 'numeric', yea
 
 function Section({ title, children, testId }) {
   return (
-    <section className="rounded-xl overflow-hidden" style={{ border: '1px solid var(--border)', background: 'var(--surface)' }} data-testid={testId}>
+    <section className="overflow-hidden" style={{ border: '1px solid var(--border)', background: 'var(--surface)', borderRadius: 16 }} data-testid={testId}>
       {title && (
         <p className="text-xs font-medium px-4 pt-3 pb-2" style={{ color: 'var(--text-muted)' }}>{title}</p>
       )}
@@ -34,10 +34,10 @@ function TotalRow({ label, value, strong, muted }) {
 }
 
 function installmentStatus(row) {
-  if (row.row_status === 'paid') return { label: 'Paid', color: '#15803d' }
-  if (row.due_date && row.due_date < todayIso()) return { label: 'Overdue', color: '#dc2626' }
-  if (row.row_status === 'partial') return { label: 'Partly paid', color: '#c2410c' }
-  return { label: 'Due', color: '#d97706' }
+  if (row.row_status === 'paid') return { label: 'Paid', color: 'var(--success)' }
+  if (row.due_date && row.due_date < todayIso()) return { label: 'Overdue', color: 'var(--danger)' }
+  if (row.row_status === 'partial') return { label: 'Partly paid', color: 'var(--warning)' }
+  return { label: 'Due', color: 'var(--warning)' }
 }
 
 function rate(value) {
@@ -78,7 +78,7 @@ function InvoiceBody({ inv, token }) {
   const hasTax = Number(inv.tax_amount) > 0
 
   return (
-    <div className="space-y-4" style={{ maxWidth: 560 }} data-testid="portal-invoice-detail">
+    <div className="space-y-4" style={{ maxWidth: 720 }} data-testid="portal-invoice-detail">
       <div className="flex items-start justify-between gap-3">
         <Link to={`/client/${token}/invoices`} className="flex items-center gap-2 text-sm"
           style={{ color: 'var(--text-muted)', textDecoration: 'none', paddingTop: 6 }}>
@@ -88,13 +88,13 @@ function InvoiceBody({ inv, token }) {
       </div>
 
       {/* Header + what's owed */}
-      <div className="rounded-xl px-4 py-4"
+      <div className="px-4 py-4"
         style={due
-          ? { background: 'rgba(217,119,6,0.06)', border: '1px solid rgba(217,119,6,0.25)' }
-          : { background: 'rgba(34,153,84,0.06)', border: '1px solid rgba(34,153,84,0.2)' }}>
+          ? { background: 'var(--warning-subtle)', border: '1px solid var(--warning)', borderRadius: 16 }
+          : { background: 'var(--success-subtle)', border: '1px solid var(--success)', borderRadius: 16 }}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-base font-semibold" style={{ color: 'var(--text)' }}>{invoiceTitle(inv)}</h1>
+            <h1 className="text-xl font-bold" style={{ color: 'var(--text)' }}>{invoiceTitle(inv)}</h1>
             <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
               Invoice #{inv.invoice_number}{inv.sent_at ? ` · Sent ${longDate(inv.sent_at)}` : ''}
             </p>
@@ -107,7 +107,7 @@ function InvoiceBody({ inv, token }) {
           </div>
         </div>
         {due && inv.next_due_date && (
-          <p className="text-xs mt-2" style={{ color: inv.is_overdue ? '#dc2626' : '#b07a1f' }}>
+          <p className="text-xs mt-2" style={{ color: inv.is_overdue ? 'var(--danger)' : 'var(--warning)' }}>
             {inv.is_overdue ? 'Was due' : 'Due'} {longDate(inv.next_due_date)}
             {Number(inv.next_amount) < Number(inv.balance_due) ? ` · ${formatMoney(inv.balance_due)} left in total` : ''}
           </p>
@@ -205,7 +205,7 @@ export default function ClientPortalInvoiceDetail() {
             {inv ? <InvoiceBody inv={inv} token={token} /> : (
               <div className="flex flex-col items-center justify-center py-16 text-center">
                 <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>Invoice not found</p>
-                <Link to={`/client/${token}/invoices`} className="text-sm mt-2" style={{ color: '#6366f1' }}>
+                <Link to={`/client/${token}/invoices`} className="text-sm mt-2" style={{ color: 'var(--link)' }}>
                   Back to Invoices
                 </Link>
               </div>

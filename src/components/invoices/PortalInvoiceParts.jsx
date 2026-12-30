@@ -8,34 +8,40 @@ import {
   clientPaymentLabel, invoiceTitle, needsPayment, payOption, nextAmountText, pendingInvoiceCount, shortDate,
 } from '../../utils/portalInvoices.js'
 import { pendingShotListCount } from '../../utils/portalShotLists.js'
+import { newGalleryCount, needsSignature } from '../../utils/portalHome.js'
+import { PortalShell, IconTile, cardStyle } from '../portal/PortalKit.jsx'
 
 // ── Client Portal invoice pieces (v1.6.0) ────────────────────────────────
 
-const AMBER = '#d97706'
+const AMBER = 'var(--warning)'
 
 export function PortalNotFound() {
   return (
-    <div className="min-h-screen flex items-center justify-center px-4" style={{ background: 'var(--bg)' }}>
-      <div className="text-center max-w-sm">
-        <p className="text-base font-medium" style={{ color: 'var(--text)' }}>This link isn't valid</p>
-        <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
-          The link may have been regenerated. Contact your photographer for an updated link.
-        </p>
+    <PortalShell>
+      <div className="min-h-screen flex items-center justify-center px-4">
+        <div className="text-center max-w-sm">
+          <p className="text-base font-medium" style={{ color: 'var(--text)' }}>This link isn't valid</p>
+          <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
+            The link may have been regenerated. Contact your photographer for an updated link.
+          </p>
+        </div>
       </div>
-    </div>
+    </PortalShell>
   )
 }
 
 // Layout with every badge count worked out from the payload.
-export function InvoicePortalLayout({ token, data, children }) {
+export function InvoicePortalLayout({ token, data, fill = false, children }) {
   return (
     <ClientPortalLayout
       token={token}
       photographerId={data?.client?.photographer_id}
-      pendingContracts={(data?.contracts || []).filter(c => c.status !== 'signed').length}
+      pendingContracts={(data?.contracts || []).filter(needsSignature).length}
       pendingQuestionnaires={(data?.pending_questionnaires || []).length}
       pendingInvoices={pendingInvoiceCount(data)}
+      pendingGalleries={newGalleryCount(data)}
       pendingShotLists={pendingShotListCount(data)}
+      fill={fill}
     >
       {children}
     </ClientPortalLayout>
@@ -54,7 +60,7 @@ export function PortalScreens({ token, portal, children }) {
       <ClientPortalLayout token={token} pendingContracts={0} pendingQuestionnaires={0}>
         <div className="flex items-center justify-center py-24">
           <div className="w-5 h-5 border-2 border-t-transparent rounded-full animate-spin"
-            style={{ borderColor: '#6366f1', borderTopColor: 'transparent' }} />
+            style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }} />
         </div>
       </ClientPortalLayout>
     )
@@ -79,7 +85,7 @@ export function PayAction({ inv, compact = false }) {
     return (
       <a href={option.href} target="_blank" rel="noopener noreferrer" data-testid="portal-pay-link"
         className="flex items-center justify-center gap-2 w-full rounded-lg text-sm font-medium"
-        style={{ background: AMBER, color: '#fff', textDecoration: 'none', padding: compact ? '9px 12px' : '11px 14px' }}
+        style={{ background: 'var(--accent)', color: 'var(--accent-fg)', textDecoration: 'none', padding: compact ? '9px 12px' : '11px 14px' }}
         onClick={e => e.stopPropagation()}>
         Pay {amount} with {option.label}
         <ExternalLink size={14} />
@@ -98,71 +104,18 @@ export function PayAction({ inv, compact = false }) {
   }
 
   return (
-    <div className="rounded-lg px-3 py-2.5" style={{ background: '#fff', border: '1px solid rgba(217,119,6,0.3)' }}
+    <div className="rounded-lg px-3 py-2.5" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
       data-testid="portal-pay-text" onClick={e => e.stopPropagation()}>
       <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Send {amount} with {option.label} to</p>
       <div className="flex items-center gap-2 mt-0.5">
         <span className="text-sm font-medium flex-1 min-w-0 break-all" style={{ color: 'var(--text)' }}>{option.value}</span>
         <button type="button" onClick={copy} aria-label="Copy"
           className="flex items-center gap-1 text-xs font-medium rounded-md px-2 py-1 shrink-0"
-          style={{ background: 'rgba(217,119,6,0.1)', color: AMBER, border: 'none', cursor: 'pointer' }}>
+          style={{ background: 'var(--accent-soft)', color: 'var(--link)', border: 'none', cursor: 'pointer' }}>
           {copied ? <Check size={13} /> : <Copy size={13} />}{copied ? 'Copied' : 'Copy'}
         </button>
       </div>
     </div>
-  )
-}
-
-function dueLine(inv) {
-  const parts = [`Invoice #${inv.invoice_number}`]
-  if (needsPayment(inv) && inv.next_due_date) {
-    parts.push(`${inv.is_overdue ? 'Was due' : 'Due'} ${shortDate(inv.next_due_date)}`)
-  }
-  return parts.join(' · ')
-}
-
-// "Needs payment" card: amber, with the amount due and the Pay action.
-export function DueInvoiceCard({ inv, token }) {
-  const partOfSchedule = (inv.schedule || []).length > 1 && Number(inv.next_amount) < Number(inv.balance_due)
-  return (
-    <div className="rounded-xl px-4 py-3.5" data-testid="portal-invoice-due"
-      style={{ background: 'rgba(217,119,6,0.06)', border: '1px solid rgba(217,119,6,0.25)' }}>
-      <Link to={`/client/${token}/invoices/${inv.id}`} className="flex items-start gap-3" style={{ textDecoration: 'none' }}>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium truncate" style={{ color: 'var(--text)' }}>{invoiceTitle(inv)}</p>
-          <p className="text-xs mt-0.5" style={{ color: inv.is_overdue ? '#dc2626' : '#b07a1f' }}>{dueLine(inv)}</p>
-        </div>
-        <div className="text-right shrink-0">
-          <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>{nextAmountText(inv)} due</p>
-          <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-            {partOfSchedule ? `of ${formatMoney(inv.balance_due)} left` : <StatusText inv={inv} />}
-          </p>
-        </div>
-        <ChevronRight size={16} className="shrink-0 mt-0.5" style={{ color: 'var(--text-muted)' }} />
-      </Link>
-      <div className="mt-3"><PayAction inv={inv} compact /></div>
-    </div>
-  )
-}
-
-export function PaidInvoiceRow({ inv, token }) {
-  const lastPaid = (inv.payments || []).map(p => p.paid_date).sort().pop()
-  return (
-    <Link to={`/client/${token}/invoices/${inv.id}`} data-testid="portal-invoice-paid"
-      className="flex items-center gap-3 rounded-xl px-4 py-3"
-      style={{ border: '1px solid var(--border)', textDecoration: 'none' }}>
-      <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: 'rgba(34,153,84,0.08)' }}>
-        <CheckCircle size={16} style={{ color: '#15803d' }} />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium truncate" style={{ color: 'var(--text)' }}>{invoiceTitle(inv)}</p>
-        <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-          Invoice #{inv.invoice_number}{lastPaid ? ` · Paid ${shortDate(lastPaid)}` : ''}
-        </p>
-      </div>
-      <span className="text-sm font-medium shrink-0" style={{ color: 'var(--text)' }}>{formatMoney(inv.total)}</span>
-      <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--text-muted)' }} />
-    </Link>
   )
 }
 

@@ -4,6 +4,55 @@ All notable changes to FinalVault are documented here.
 
 ---
 
+## v1.7.2 — December 29, 2026
+
+### New Features
+
+**Messages**
+- A new Messages section (sidebar, and under More on phones) puts every conversation with your clients in one inbox, with an unread badge, a Source filter, and a thread on the right on computers or its own screen on phones
+- Chat with a client about a session from the Client Portal: clients get a Messages page, and sessions show a Messages card with the latest line, who wrote it and an unread count
+- Session page: a Messages card with a chat on/off switch per session, a way to start a conversation with the client, the client's photo, and a "Lock this chat" option that ends the conversation without deleting it
+- Hide a message from the thread (and unhide it later), and mark conversations read as you open them
+- Shot list comments appear in the same inbox, one row per shot list and client
+- New messages arrive live on both sides, and the inbox says who wrote the last message
+- Bell and push notifications for new messages, updated in place per conversation; a studio reply clears the bell entry
+- Reply emails: after you reply and go quiet for about 10 minutes, the client gets one email with a link back to the conversation, unless they have the chat open
+
+**Client Portal**
+- A refreshed Client Portal: a new navigation with your logo, counts and a theme toggle, a bottom bar on phones, and a Home page with your next session, what needs attention and recent activity
+- Sessions are the centre of the portal: each session shows its galleries, invoices, contracts, questionnaires, shot list and messages in one place, with a map link and a Pending state for sessions that are not booked yet
+- Shot lists moved into Sessions, with the same progress, pose grid and locked/unlock card as the photographer's Session page
+- Dark logo: add a dark-mode logo on your Profile and the portal uses it in dark theme
+
+**Admin**
+- Storage check (Maintenance): a report of leftover files in storage by account
+- Accounts: Disable (blocks sign-in, keeps data, reversible) and Delete (disabled accounts only, type the email to confirm)
+
+**Pose Library and Sessions**
+- Pose Library opens on folder cards, like galleries, with a gallery-style header and breadcrumb
+- Lock a pose folder with a PIN, with a Forgot PIN email and Change/Remove PIN on the Account page
+- Tidy up tags, with "Did you mean" suggestions when you create or accept a tag
+- Sessions has a Current / Past switch
+
+### Improvements
+
+- Copy buttons in the portal announce what they copy (Password, Download PIN) for screen readers
+- Client photos and names show in chat where they are known; the inbox and portal list lead each preview with who wrote it
+
+### Fixes
+
+- Spec and UI fixes found by the full test run: the portal PIN button label, inbox row timing
+
+### Notes
+
+- Database migrations 157-173: 157-162 (messages core, phone menu, unhide, unread counts, live pings, notifications), 163 (shot list threads in the inbox), 164-166 (storage check), 167 (admin accounts), 168 (dark logo), 169-171 (portal sessions and conversations), 172-173 (portal shot list board and details). Migrations 149-156 shipped with 1.7.1 or earlier
+- New Edge Function `send-message-replies` (`--no-verify-jwt`); message bell entries, push batching and reply emails run from pg_cron (`flush-message-batches`, `flush-message-replies`)
+- `r2-worker`: storage check and pose tidy routes
+- New Playwright coverage: `messages`, `session-messages`, `client-portal-messages`, plus updated portal and gallery specs. Run them with `--project=chromium`
+- Known gaps: the website "Send us a message" form is not built yet, so website conversations only appear once that form exists
+
+---
+
 ## v1.7.1 — December 26, 2026
 
 ### New Features

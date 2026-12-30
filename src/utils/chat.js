@@ -1,4 +1,4 @@
-// Helpers for the shot list conversations (ShotListChat, ShotListPage).
+// Helpers for conversations (Chat, ShotListPage).
 
 // Who wrote a comment, as one key per person (for grouping and face stacks).
 export function authorKey(c) {

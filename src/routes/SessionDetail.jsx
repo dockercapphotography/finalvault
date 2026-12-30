@@ -33,6 +33,7 @@ import Button from '../components/ui/Button.jsx'
 import Input from '../components/ui/Input.jsx'
 import SessionInvoicesCard from '../components/invoices/SessionInvoicesCard.jsx'
 import SessionShotListCard from '../components/shotlists/SessionShotListCard.jsx'
+import SessionMessagesCard from '../components/sessions/SessionMessagesCard.jsx'
 import SessionSection from '../components/sessions/SessionSection.jsx'
 import SessionTitleCard from '../components/sessions/SessionTitleCard.jsx'
 import { useNewUi } from '../hooks/useNewUi.js'
@@ -1163,6 +1164,7 @@ export default function SessionDetail() {
             ...(session.mode === 'private' ? [{ id: 'session-invoices', label: 'Invoices' }] : []),
             { id: 'session-contracts', label: 'Contracts', count: contracts.length || null },
             { id: 'session-questionnaires', label: 'Questionnaires', count: sessionQuestionnaires.length || null },
+            ...(session.mode === 'private' ? [{ id: 'session-messages', label: 'Messages' }] : []),
             { id: 'shot-list', label: 'Shot list' },
             ...(session.mode === 'private' && hasPremium ? [{ id: 'session-review', label: 'Review' }] : []),
           ]} />
@@ -1452,6 +1454,12 @@ export default function SessionDetail() {
       </SectionCard>
 
       </div>
+
+      {/* Messages (v1.7.2) -- private sessions: the chat with the client + the per-session switch */}
+      {session.mode === 'private' && (
+        <SessionMessagesCard session={session} onToast={setToast}
+          onSessionChange={patch => setSession(prev => ({ ...prev, ...patch }))} />
+      )}
 
       {/* Shot List (v1.7.0) */}
       <SessionShotListCard session={session} onToast={setToast} />

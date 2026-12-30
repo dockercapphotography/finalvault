@@ -205,6 +205,8 @@ alter table microsites add column hero_image_key text, add column about_photo_ke
   add column hero_mosaic_image_keys text[], add column testimonials jsonb default '[]'::jsonb;
 create table questionnaire_templates (id uuid primary key default gen_random_uuid(), photographer_id uuid, name text);
 alter table sessions add column if not exists submit_token text unique;
+alter table sessions add column if not exists status text, add column if not exists start_time time,
+  add column if not exists end_time time, add column if not exists location text;
 create table session_submissions (
   id uuid primary key default gen_random_uuid(),
   session_id uuid references sessions(id) on delete cascade,

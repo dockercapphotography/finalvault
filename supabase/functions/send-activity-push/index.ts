@@ -66,16 +66,17 @@ Deno.serve(async (req) => {
     // v1.7.0 (sql/141): flush_shot_list_batches sends the text it already
     // wrote for the bell entry ("Emma favorited 3 poses and left a
     // comment" / "Shot list · Test"), so this only delivers it.
-    if (mode === 'shot_list') {
+    // v1.7.2 (sql/162): 'message' is the same delivery for Messages pushes.
+    if (mode === 'shot_list' || mode === 'message') {
       const { photographerId, title, body, url } = payload
       if (typeof photographerId !== 'string' || typeof body !== 'string' || !body) {
         return new Response(JSON.stringify({ error: 'Missing shot list fields' }), {
           status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         })
       }
-      const safeUrl = typeof url === 'string' && url.startsWith('/') ? url : '/sessions'
+      const safeUrl = typeof url === 'string' && url.startsWith('/') ? url : (mode === 'message' ? '/messages' : '/sessions')
       const { sent, cleaned } = await sendPushToPhotographer(supabase, photographerId, {
-        title: typeof title === 'string' && title ? title : 'Shot list',
+        title: typeof title === 'string' && title ? title : (mode === 'message' ? 'New message' : 'Shot list'),
         body,
         url: safeUrl,
       })
