@@ -4,6 +4,7 @@ import { Check, ChevronDown, ChevronLeft, Eye, EyeOff, ExternalLink, Globe, Imag
 import Modal from '../components/ui/Modal.jsx'
 import PortalMenu from '../components/ui/PortalMenu.jsx'
 import Chat, { ChatAvatar } from '../components/chat/Chat.jsx'
+import GalleryThread from '../components/messages/GalleryThread.jsx'
 import ClientAvatarCircle from '../components/ui/ClientAvatarCircle.jsx'
 import { supabase } from '../supabaseClient.js'
 import { getClientAvatarUrl } from '../utils/crmApi.js'
@@ -371,7 +372,9 @@ export default function Messages() {
   useEffect(() => {
     if (!readKey || marked.current === readKey) return
     marked.current = readKey
-    markRead(selected.id).then(load).catch(() => { marked.current = '' })
+    // Gallery rows are not portal conversations; their own function reads them.
+    const reading = selected.source === 'gallery' ? markGalleryRead(selected.gallery_id) : markRead(selected.id)
+    reading.then(load).catch(() => { marked.current = '' })
   }, [readKey, selected, load])
 
   const unreadTotal = useMemo(() => (convos || []).reduce((n, c) => n + (isUnread(c) && c.id !== viewingId ? Math.max(c.unread_count || 0, 1) : 0), 0), [convos, viewingId])
@@ -394,12 +397,6 @@ export default function Messages() {
     if (c.source === 'shot_list') {
       markShotListRead(c.shot_list_id).then(load).catch(() => {})
       navigate(`/sessions/${c.session_id}#shot-list`)
-      return
-    }
-    // Gallery rows read their comments and open the gallery's Activity page, on its Comments filter.
-    if (c.source === 'gallery') {
-      markGalleryRead(c.gallery_id).then(load).catch(() => {})
-      navigate(`/galleries/${c.gallery_id}/activity`, { state: { filter: 'comment' } })
       return
     }
     navigate(`/messages/${c.id}`)
@@ -484,7 +481,9 @@ export default function Messages() {
         {showThread && (
           <div style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
             {selected ? (
-              <Thread key={selected.id} conv={selected} isMobile={singleColumn} onBack={() => navigate('/messages')} onChanged={load} />
+              selected.source === 'gallery'
+                ? <GalleryThread key={selected.id} conv={selected} isMobile={singleColumn} onBack={() => navigate('/messages')} onChanged={load} />
+                : <Thread key={selected.id} conv={selected} isMobile={singleColumn} onBack={() => navigate('/messages')} onChanged={load} />
             ) : id && convos ? (
               <p data-testid="messages-not-found" style={{ margin: 0, padding: 24, fontSize: 14, color: 'var(--text-muted)' }}>
                 This conversation isn’t available. <Link to="/messages" style={{ color: '#6366f1' }}>Back to messages</Link>

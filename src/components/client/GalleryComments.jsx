@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ChevronRight, ImageOff, Images, MessageCircle } from 'lucide-react'
 import Chat, { FaceStack } from '../chat/Chat.jsx'
 import { participants, namesSentence } from '../../utils/chat.js'
 import { getPreviewUrl } from '../../utils/clientApi.js'
 import { useMediaQuery } from '../../hooks/useMediaQuery.js'
+import { chatVars } from './galleryChatVars.js'
 
 // v1.7.3: the Comments tab in the client's gallery. Same idea as the shot list
 // page's Comments tab: "The whole gallery" first, then one conversation per
@@ -19,24 +20,8 @@ import { useMediaQuery } from '../../hooks/useMediaQuery.js'
 //   onPost     (imageId | null, body) => Promise
 //   unreadIn / markSeen   from useGalleryComments
 
-function hexRgb(hex) {
-  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '')
-  return m ? `${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}` : '99, 102, 241'
-}
-
-function chatVars(theme) {
-  return {
-    '--bk-surface': theme.surface,
-    '--bk-bg': theme.bg,
-    '--bk-ink': theme.text,
-    '--bk-muted': theme.muted,
-    '--bk-border': theme.border,
-    '--bk-bg-subtle': `color-mix(in srgb, ${theme.text} 8%, ${theme.bg})`,
-    '--bk-accent': theme.accent,
-    '--bk-accent-rgb': hexRgb(theme.accent),
-    '--bk-accent-button-text': '#ffffff',
-  }
-}
+// Height of the phone's bottom nav, which the open chat must stop above.
+const NAV_H = 76
 
 function shortWhen(value) {
   const d = new Date(value)
@@ -80,6 +65,23 @@ function Row({ r, active, onClick, token, canComment, studioName }) {
 export default function GalleryComments({ comments, images, token, theme, canComment, onPost, unreadIn, markSeen, onBack }) {
   const desktop = useMediaQuery('(min-width: 768px)')
   const [openKey, setOpenKey] = useState(null)
+  // On a phone the open chat fills the screen from where it starts down to the
+  // bottom nav, so the message box is never hidden underneath it.
+  const phoneBox = useRef(null)
+  const [phoneH, setPhoneH] = useState(null)
+  useLayoutEffect(() => {
+    const el = phoneBox.current
+    if (!el) return undefined
+    const fit = () => {
+      const top = Math.max(0, el.getBoundingClientRect().top)
+      const vh = window.visualViewport?.height || window.innerHeight
+      setPhoneH(Math.max(320, Math.round(vh - top - NAV_H)))
+    }
+    fit()
+    window.addEventListener('resize', fit)
+    window.visualViewport?.addEventListener('resize', fit)
+    return () => { window.removeEventListener('resize', fit); window.visualViewport?.removeEventListener('resize', fit) }
+  })
 
   const studioName = useMemo(() => comments.find(c => c.from_photographer && c.author)?.author || 'Photographer', [comments])
   const rows = useMemo(() => {
@@ -165,7 +167,7 @@ export default function GalleryComments({ comments, images, token, theme, canCom
           <div style={{ minHeight: 0, border: '1px solid var(--bk-border)', borderRadius: 16, padding: 16, background: 'var(--bk-surface)' }}>{chat}</div>
         </div>
       ) : open ? (
-        <div style={{ height: 'calc(100svh - 150px)', minHeight: 360 }}>{chat}</div>
+        <div ref={phoneBox} style={{ height: phoneH || 'calc(100svh - 360px)', minHeight: 320 }}>{chat}</div>
       ) : list}
     </div>
   )

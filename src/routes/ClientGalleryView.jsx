@@ -5,6 +5,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { Heart, Download, X, ChevronLeft, ChevronRight, MessageCircle, Images, Layers, Check, Lock } from 'lucide-react'
 import GalleryGuide from '../components/client/GalleryGuide.jsx'
 import GalleryComments from '../components/client/GalleryComments.jsx'
+import PhotoCommentSheet from '../components/client/PhotoCommentSheet.jsx'
 import { useGalleryComments } from '../hooks/useGalleryComments.js'
 import MobileBottomNav from '../components/layout/MobileBottomNav.jsx'
 import BottomSheet from '../components/layout/BottomSheet.jsx'
@@ -12,7 +13,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch'
 import {
   getGalleryByToken, getClientGalleryContent, getOwnGalleryContent, getStoredGalleryPassword, getViewerFromSession,
-  getViewerFavorites, toggleFavorite, getComments, addComment,
+  getViewerFavorites, toggleFavorite,
   getPreviewUrl, downloadWebSize, downloadHiRes, downloadZip, verifyDownloadPin, logActivity,
   queueZip, shouldQueueZip, getGalleryPhotographerEmail
 } from '../utils/clientApi.js'
@@ -492,67 +493,6 @@ function ZipProgressModal({ hires, progress, total, bytes, totalBytes, queued, n
   )
 }
 
-function CommentThread({ galleryId, imageId, viewerId, allowComments }) {
-  const [comments, setComments] = useState([])
-  const [body, setBody] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-
-  useEffect(() => {
-    getComments(galleryId, imageId, viewerId).then(setComments).catch(console.error)
-  }, [galleryId, imageId, viewerId])
-
-  async function handleSubmit() {
-    if (!body.trim() || !viewerId) return
-    setSubmitting(true)
-    try {
-      const c = await addComment(galleryId, imageId, viewerId, body.trim())
-      setComments(prev => [...prev, c])
-      setBody('')
-    } catch (err) {
-      console.error(err)
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  return (
-    <div className="space-y-3">
-      <style>{`.comment-input::placeholder { color: rgba(240,240,240,0.3); }`}</style>
-      {comments.length === 0 && <p className="text-sm" style={{ color: '#9ca3af' }}>No comments yet.</p>}
-      {comments.map(c => (
-        <div key={c.id} className="space-y-0.5">
-          <p className="text-xs font-medium" style={{ color: '#f0f0f0' }}>
-            {c.gallery_viewers?.email ? c.gallery_viewers.email : c.photographers?.display_name || 'Unknown'}
-          </p>
-          <p className="text-sm" style={{ color: '#9ca3af' }}>{c.body}</p>
-        </div>
-      ))}
-      {allowComments && viewerId && (
-        <div className="flex gap-2 pt-1">
-          <input value={body} onChange={e => setBody(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && handleSubmit()}
-            placeholder="Add a comment…"
-            className="comment-input flex-1 text-sm rounded-lg px-3 py-2"
-            style={{
-              background: '#2a2a2a',
-              border: '1px solid #444',
-              color: '#f0f0f0',
-              outline: 'none',
-              WebkitAppearance: 'none',
-              WebkitTextFillColor: '#f0f0f0',
-            }}
-          />
-          <button onClick={handleSubmit} disabled={!body.trim() || submitting}
-            className="text-sm px-3 py-2 rounded-lg font-medium"
-            style={{ background: '#6366f1', color: '#fff', opacity: !body.trim() || submitting ? 0.5 : 1, cursor: !body.trim() || submitting ? 'not-allowed' : 'pointer' }}>
-            Post
-          </button>
-        </div>
-      )}
-    </div>
-  )
-}
-
 export default function ClientGalleryView() {
   const { token } = useParams()
   const navigate = useNavigate()
@@ -580,11 +520,8 @@ export default function ClientGalleryView() {
   const [commentsView, setCommentsView] = useState(false)
   const galleryComments = useGalleryComments({
     galleryId: gallery?.id, viewerId: viewer?.id, token,
-    enabled: !!gallery && !!gallery.allow_comments, active: commentsView,
+    enabled: !!gallery && !!gallery.allow_comments, active: commentsView || !!activeCommentImageId,
   })
-  const reloadGalleryComments = galleryComments.reload
-  // A comment written from a photo shows up in the tab right away.
-  useEffect(() => { if (activeCommentImageId === null) reloadGalleryComments() }, [activeCommentImageId, reloadGalleryComments])
   const [showPinGate, setShowPinGate] = useState(false)
   const [pinError, setPinError] = useState('')
   const [pinLoading, setPinLoading] = useState(false)
@@ -987,15 +924,9 @@ export default function ClientGalleryView() {
       )}
 
       {activeCommentImageId && (
-        <div className="fixed inset-0 z-[70] flex items-end justify-center" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={() => setActiveCommentImageId(null)}>
-          <div className="w-full max-w-lg rounded-t-2xl p-6 space-y-4" style={{ background: '#1e1e1e', border: '1px solid #333', borderBottom: 'none', maxHeight: '60vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <p className="font-medium text-sm" style={{ color: '#f0f0f0' }}>Comments</p>
-              <button onClick={() => setActiveCommentImageId(null)} style={{ color: '#9ca3af', cursor: 'pointer' }}><X size={16} /></button>
-            </div>
-            <CommentThread galleryId={gallery.id} imageId={activeCommentImageId} viewerId={viewer?.id} allowComments={gallery.allow_comments} />
-          </div>
-        </div>
+        <PhotoCommentSheet imageId={activeCommentImageId} comments={galleryComments.comments} theme={theme}
+          canComment={!!viewer && !isPreview && !!gallery.allow_comments} onPost={galleryComments.post}
+          markSeen={galleryComments.markSeen} onClose={() => setActiveCommentImageId(null)} />
       )}
 
       {showPinGate && (
