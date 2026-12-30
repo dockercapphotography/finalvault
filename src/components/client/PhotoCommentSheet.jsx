@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { X } from 'lucide-react'
 import Chat from '../chat/Chat.jsx'
 import { chatVars } from './galleryChatVars.js'
+import { shotListAvatarUrl } from '../../utils/shotListPublicApi.js'
 
 // v1.7.3: the comment sheet that opens from a photo, in the same chat
 // bubbles as the Comments tab. It shows this photo's conversation from the
@@ -23,7 +24,7 @@ export default function PhotoCommentSheet({ imageId, comments, theme, canComment
         </div>
         <div style={{ flex: 1, minHeight: 0 }}>
           <Chat fill testId="gallery-chat" itemTestId="gallery-comment" comments={mine} canComment={canComment}
-            onPost={body => onPost(imageId, body)} studioName={studioName} avatarUrl={() => null}
+            onPost={body => onPost(imageId, body)} studioName={studioName} avatarUrl={shotListAvatarUrl}
             placeholder="Comment on this photo…" emptyText={canComment ? 'No messages yet. Start the conversation.' : 'No messages yet.'} />
         </div>
       </div>

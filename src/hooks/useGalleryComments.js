@@ -22,7 +22,7 @@ export function toChatComment(row, viewerId) {
       ? (row.photographers?.display_name || null)
       : (row.gallery_viewers?.display_name || (row.gallery_viewers?.email || '').split('@')[0] || 'Guest'),
     author_id: row.viewer_id || null,
-    avatar_key: null,
+    avatar_key: fromStudio ? (row.photographers?.avatar_key || null) : null,
   }
 }
 

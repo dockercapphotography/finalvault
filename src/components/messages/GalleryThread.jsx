@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, ExternalLink, MoreHorizontal } from 'lucide-react'
 import Chat, { ChatAvatar } from '../chat/Chat.jsx'
 import PortalMenu from '../ui/PortalMenu.jsx'
 import GalleryPhotoThumb from './GalleryPhotoThumb.jsx'
 import { addPhotographerReply } from '../../utils/galleryApi.js'
+import { getClientAvatarUrl } from '../../utils/crmApi.js'
+import { supabase } from '../../supabaseClient.js'
 import { useGalleryThreads, groupThreads, toChat } from '../../hooks/useGalleryThreads.js'
 import { useMediaQuery } from '../../hooks/useMediaQuery.js'
 
@@ -57,6 +59,20 @@ export default function GalleryThread({ conv, isMobile, onBack, onChanged }) {
   const [seen, setSeen] = useState([])
   const [activeKey, setActiveKey] = useState(null)
 
+  // The client's photo, when the gallery has one linked. Shown beside their comments.
+  const [clientAvatar, setClientAvatar] = useState(null)
+  const avatarKey = conv.client?.avatar_r2_key || null
+  useEffect(() => {
+    let cancelled = false
+    if (!avatarKey) return undefined
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) getClientAvatarUrl(avatarKey, session.access_token).then(u => { if (!cancelled) setClientAvatar(u) })
+    })
+    return () => { cancelled = true }
+  }, [avatarKey])
+  // Only when one person is commenting, so a second guest never wears the client's face.
+  const oneCommenter = useMemo(() => new Set((rows || []).filter(r => r.viewer_id).map(r => r.viewer_id)).size <= 1, [rows])
+
   const threads = useMemo(() => groupThreads(rows, images, readAt).map(t => (seen.includes(t.key) ? { ...t, unread: 0 } : t)), [rows, images, readAt, seen])
   const newestClientKey = useMemo(() => {
     let best = null
@@ -77,6 +93,15 @@ export default function GalleryThread({ conv, isMobile, onBack, onChanged }) {
 
   const title = conv.session?.name || 'Gallery'
   const count = (rows || []).length
+  const menu = (
+    <PortalMenu
+      trigger={<button type="button" aria-label="Gallery options" data-testid="messages-menu"
+        style={{ width: 34, height: 34, borderRadius: 8, border: 'none', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><MoreHorizontal size={18} /></button>}
+      items={[
+        { label: 'Open gallery', icon: <ExternalLink size={13} />, onClick: () => navigate(`/galleries/${galleryId}`), testId: 'messages-open-gallery' },
+        { label: 'Gallery activity', icon: <ExternalLink size={13} />, onClick: () => navigate(`/galleries/${galleryId}/activity`), testId: 'messages-open-activity' },
+      ]} />
+  )
   const list = (
     <div data-testid="gallery-thread-list" style={{ overflowY: 'auto', height: '100%', background: 'var(--surface)' }}>
       {threads.filter(t => t.key === 'gallery' || t.cs.length).map(t => (
@@ -96,35 +121,32 @@ export default function GalleryThread({ conv, isMobile, onBack, onChanged }) {
           <div style={{ fontSize: 14.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{open.title}</div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{open.image ? 'Photo conversation' : 'Comments about the whole gallery'}</div>
         </div>
+        {!wide && <span style={{ marginLeft: 'auto' }}>{menu}</span>}
       </div>
       <div style={{ ...APP_CHAT_VARS, color: 'var(--text)', flex: 1, minHeight: 0, padding: '14px 20px' }}>
         <Chat key={open.key} testId="gallery-thread-chat" itemTestId="gallery-thread-message" comments={toChat(open.cs)}
           canComment onPost={handlePost} placeholder={open.image ? 'Reply about this photo…' : 'Message about the whole gallery…'}
-          emptyText="No messages here yet." studioName="You" avatarUrl={() => null} fill />
+          emptyText="No messages here yet." studioName="You" avatarUrl={() => (oneCommenter ? clientAvatar : null)} fill />
       </div>
     </div>
   )
 
   return (
     <div data-testid="messages-thread" style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, background: 'var(--surface)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
-        {isMobile && (
-          <button type="button" onClick={onBack} aria-label="Back to messages" data-testid="messages-back"
-            style={{ background: 'none', border: 'none', color: 'var(--text)', cursor: 'pointer', padding: 4, display: 'inline-flex' }}><ChevronLeft size={22} /></button>
-        )}
-        <ChatAvatar name={title} url={null} size={36} />
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</div>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Gallery comments{rows ? ` · ${count} ${count === 1 ? 'comment' : 'comments'}` : ''}</div>
+      {(wide || !open) && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
+          {isMobile && (
+            <button type="button" onClick={onBack} aria-label="Back to messages" data-testid="messages-back"
+              style={{ background: 'none', border: 'none', color: 'var(--text)', cursor: 'pointer', padding: 4, display: 'inline-flex' }}><ChevronLeft size={22} /></button>
+          )}
+          <ChatAvatar name={title} url={null} size={36} />
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Gallery comments{rows ? ` · ${count} ${count === 1 ? 'comment' : 'comments'}` : ''}</div>
+          </div>
+          {menu}
         </div>
-        <PortalMenu
-          trigger={<button type="button" aria-label="Gallery options" data-testid="messages-menu"
-            style={{ width: 34, height: 34, borderRadius: 8, border: 'none', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><MoreHorizontal size={18} /></button>}
-          items={[
-            { label: 'Open gallery', icon: <ExternalLink size={13} />, onClick: () => navigate(`/galleries/${galleryId}`), testId: 'messages-open-gallery' },
-            { label: 'Gallery activity', icon: <ExternalLink size={13} />, onClick: () => navigate(`/galleries/${galleryId}/activity`), testId: 'messages-open-activity' },
-          ]} />
-      </div>
+      )}
 
       <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
         {rows === null && !error ? (

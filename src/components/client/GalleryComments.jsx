@@ -5,6 +5,7 @@ import { participants, namesSentence } from '../../utils/chat.js'
 import { getPreviewUrl } from '../../utils/clientApi.js'
 import { useMediaQuery } from '../../hooks/useMediaQuery.js'
 import { chatVars } from './galleryChatVars.js'
+import { shotListAvatarUrl } from '../../utils/shotListPublicApi.js'
 
 // v1.7.3: the Comments tab in the client's gallery. Same idea as the shot list
 // page's Comments tab: "The whole gallery" first, then one conversation per
@@ -94,7 +95,7 @@ export default function GalleryComments({ comments, images, token, theme, canCom
     const latest = cs => cs.reduce((m, c) => (c.created_at > m ? c.created_at : m), '')
     const make = (key, title, image, cs) => ({
       key, title, image, comments: cs, unread: unreadIn(key, cs),
-      people: participants(cs, { studioName, avatarUrl: () => null }),
+      people: participants(cs, { studioName, avatarUrl: shotListAvatarUrl }),
     })
     return [
       make('gallery', 'The whole gallery', null, by.gallery),
@@ -140,7 +141,7 @@ export default function GalleryComments({ comments, images, token, theme, canCom
       <div style={{ flex: 1, minHeight: 0 }}>
         <Chat key={open.key} fill testId="gallery-chat" itemTestId="gallery-comment" comments={open.comments}
           canComment={canComment} onPost={body => onPost(open.image ? open.image.id : null, body)}
-          studioName={studioName} avatarUrl={() => null}
+          studioName={studioName} avatarUrl={shotListAvatarUrl}
           placeholder={open.image ? 'Comment on this photo…' : 'Message your photographer…'}
           emptyText={canComment ? 'No messages yet. Start the conversation.' : 'No messages yet.'} />
       </div>

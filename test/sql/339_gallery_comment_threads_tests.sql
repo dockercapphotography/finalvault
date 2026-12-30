@@ -122,3 +122,21 @@ reset role;
 \echo '── a new comment goes in without trouble (the live ping never blocks it)'
 insert into gallery_comments (gallery_id, viewer_id, body) values ('91000000-0000-0000-0000-000000000001', 'f1000000-0000-0000-0000-00000000000a', 'one more');
 select t_eq('inserted', (select count(*) from gallery_comments where body = 'one more'), 1::bigint);
+
+\echo '── 182: the studio avatar comes with the studio replies'
+\i sql/182_gallery_comment_avatars.sql
+update photographers set avatar_r2_key = 'ann/watermarks/avatar-1.webp' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select t_eq('studio reply carries the avatar key',
+  (select e->'photographers'->>'avatar_key' from json_array_elements(get_gallery_comment_threads('91000000-0000-0000-0000-000000000001', 'f1000000-0000-0000-0000-00000000000a')) e where e->>'photographer_id' is not null limit 1),
+  'ann/watermarks/avatar-1.webp');
+select t_eq('client comments carry no studio avatar',
+  (select count(*) from json_array_elements(get_gallery_comment_threads('91000000-0000-0000-0000-000000000001', 'f1000000-0000-0000-0000-00000000000a')) e where e->>'photographer_id' is null and e->'photographers'->>'avatar_key' is not null), 0::bigint);
+
+\echo '── 182: comments on a deleted photo stop showing'
+select image_id as img from gallery_comments where image_id is not null and gallery_id = '91000000-0000-0000-0000-000000000001' limit 1 \gset
+select count(*) as before_n from json_array_elements(get_gallery_comment_threads('91000000-0000-0000-0000-000000000001', 'f1000000-0000-0000-0000-00000000000a')) \gset
+select count(*) as cmt_n from gallery_comments where image_id = :'img' and deleted_at is null and (photographer_id is not null or viewer_id = 'f1000000-0000-0000-0000-00000000000a') \gset
+update gallery_images set deleted_at = now() where id = :'img';
+select t_eq('client sees fewer after the photo is deleted',
+  (select count(*) from json_array_elements(get_gallery_comment_threads('91000000-0000-0000-0000-000000000001', 'f1000000-0000-0000-0000-00000000000a'))),
+  (:before_n - :cmt_n)::bigint);

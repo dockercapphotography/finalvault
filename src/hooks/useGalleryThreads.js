@@ -56,12 +56,16 @@ export function useGalleryThreads(galleryId) {
         .eq('gallery_id', galleryId).is('deleted_at', null)
         .order('created_at', { ascending: true }).limit(1000)
       if (err) throw err
-      setRows(data || [])
-      const ids = [...new Set((data || []).map(r => r.image_id).filter(Boolean))]
+      let rowsIn = data || []
+      const ids = [...new Set(rowsIn.map(r => r.image_id).filter(Boolean))]
       if (ids.length) {
-        const { data: imgs } = await supabase.from('gallery_images').select('id, file_name, preview_r2_key, updated_at').in('id', ids)
-        setImages(Object.fromEntries((imgs || []).map(i => [i.id, i])))
+        const { data: imgs } = await supabase.from('gallery_images').select('id, file_name, preview_r2_key, updated_at, deleted_at').in('id', ids)
+        const live = Object.fromEntries((imgs || []).filter(i => !i.deleted_at).map(i => [i.id, i]))
+        // A photo that was deleted takes its conversation out of view; the comments themselves are kept.
+        rowsIn = rowsIn.filter(r => !r.image_id || live[r.image_id])
+        setImages(live)
       }
+      setRows(rowsIn)
       setError('')
     } catch (e) {
       setError(e.message || 'Couldn’t load the comments.')
