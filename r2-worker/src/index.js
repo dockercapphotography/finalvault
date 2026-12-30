@@ -13,6 +13,7 @@ import { handleZipJobs, handleZipJobStatus, handleZipJobDownload, handleZipJobEx
 import { handleShotListUpload } from './handlers/shotListUpload.js'
 import { handleSuggestPoseTags, handleTidyPoseTags } from './handlers/poseTags.js'
 import { handleStorageCheck } from './handlers/storageCheck.js'
+import { handleStorageCheckDelete } from './handlers/storageCheckDelete.js'
 import { handleAccountDisable, handleAccountDelete } from './handlers/adminAccounts.js'
 
 // Re-exported so the Workflows binding (see wrangler.jsonc) can find the
@@ -82,6 +83,9 @@ export default {
 
       if (request.method === 'POST' && pathname === '/admin/storage-check') {
         return await handleStorageCheck(request, env, CORS_HEADERS)
+      }
+      if (request.method === 'POST' && pathname === '/admin/storage-check/delete') {
+        return await handleStorageCheckDelete(request, env, CORS_HEADERS)
       }
 
       if (request.method === 'POST' && pathname === '/admin/accounts/disable') {

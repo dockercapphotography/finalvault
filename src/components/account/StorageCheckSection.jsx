@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, RefreshCw } from 'lucide-react'
+import { AlertTriangle, RefreshCw, Trash2 } from 'lucide-react'
 import { supabase } from '../../supabaseClient.js'
-import { runStorageCheck, summarize, GROUPS } from '../../utils/storageCheckApi.js'
+import { runStorageCheck, summarize, deleteLeftovers, deletableTotals, GROUPS } from '../../utils/storageCheckApi.js'
 import { formatBytes } from '../../utils/formatters.js'
 import SettingsSection from '../ui/SettingsSection.jsx'
 import Button from '../ui/Button.jsx'
@@ -18,12 +18,18 @@ export default function StorageCheckSection() {
   const [names, setNames] = useState({})
   const [error, setError] = useState('')
   const stopped = useRef(false)
+  const [delStep, setDelStep] = useState('closed') // closed | confirm | deleting | done | error
+  const [typed, setTyped] = useState('')
+  const [deletedSoFar, setDeletedSoFar] = useState(0)
+  const [delResult, setDelResult] = useState(null)
+  const [delError, setDelError] = useState('')
 
   useEffect(() => () => { stopped.current = true }, [])
 
   async function run() {
     stopped.current = false
     setStatus('running'); setScanned(0); setError(''); setResult(null)
+    setDelStep('closed'); setTyped(''); setDelResult(null); setDelError('')
     try {
       const { data: { session } } = await supabase.auth.getSession()
       if (!session?.access_token) throw new Error('Please sign in again.')
@@ -44,7 +50,26 @@ export default function StorageCheckSection() {
     }
   }
 
+  // Deletes only the "Deleted galleries" and "Deleted photos" groups, and never
+  // more files than the number typed. The worker checks the database again
+  // just before each batch goes.
+  async function runDelete(maxFiles) {
+    setDelStep('deleting'); setDeletedSoFar(0); setDelError('')
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.access_token) throw new Error('Please sign in again.')
+      const out = await deleteLeftovers({ token: session.access_token, maxFiles, onProgress: setDeletedSoFar, isCancelled: () => stopped.current })
+      setDelResult(out)
+      setDelStep('done')
+    } catch (err) {
+      setDelResult({ deleted: err.deleted || 0 })
+      setDelError(err.message || 'Deleting failed.')
+      setDelStep('error')
+    }
+  }
+
   const sum = result ? summarize(result) : null
+  const del = sum ? deletableTotals(sum) : { files: 0, bytes: 0 }
   const cell = (groups, key) => groups[key]
     ? <><span style={{ color: 'var(--text)' }}>{groups[key].files.toLocaleString()}</span><span style={{ color: 'var(--text-muted)' }}> · {formatBytes(groups[key].bytes)}</span></>
     : <span style={{ color: 'var(--text-muted)' }}>—</span>
@@ -52,7 +77,7 @@ export default function StorageCheckSection() {
   return (
     <SettingsSection
       title="Storage check"
-      description="Finds gallery files in storage that nothing uses any more. It only reports; nothing is deleted."
+      description="Finds gallery files in storage that nothing uses any more. Running the check changes nothing; deleting is a separate step you confirm."
       action={
         <Button variant="secondary" size="sm" onClick={run} disabled={status === 'running'}>
           <RefreshCw size={13} className={status === 'running' ? 'animate-spin' : ''} />
@@ -92,6 +117,71 @@ export default function StorageCheckSection() {
               Files uploaded in the last 48 hours are skipped.
             </p>
           </div>
+
+          {del.files > 0 && delStep !== 'done' && (
+            <div className="px-5 py-4 space-y-3" data-testid="storage-check-delete" style={{ borderTop: '1px solid var(--border)' }}>
+              {delStep === 'closed' && (
+                <>
+                  <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                    Files of deleted galleries and deleted photos can be removed for good. The "Other" group is never deleted here.
+                  </p>
+                  <Button variant="danger" size="sm" onClick={() => { setTyped(''); setDelStep('confirm') }}>
+                    <Trash2 size={13} /> Delete {del.files.toLocaleString()} leftover files
+                  </Button>
+                </>
+              )}
+              {(delStep === 'confirm' || delStep === 'deleting' || delStep === 'error') && (
+                <>
+                  <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+                    This permanently deletes up to <strong>{del.files.toLocaleString()}</strong> files ({formatBytes(del.bytes)}) of deleted galleries and deleted photos. It can't be undone.
+                    Files that are in use again, or uploaded in the last 48 hours, are skipped.
+                  </p>
+                  <div>
+                    <label htmlFor="storage-delete-count" className="text-xs font-medium block mb-1" style={{ color: 'var(--text-muted)' }}>
+                      Type <span className="font-mono" style={{ color: 'var(--text)' }}>{del.files}</span> to confirm
+                    </label>
+                    <input
+                      id="storage-delete-count" type="text" inputMode="numeric" value={typed} disabled={delStep === 'deleting'} autoComplete="off"
+                      onChange={e => setTyped(e.target.value)}
+                      data-testid="storage-check-delete-input"
+                      className="rounded-lg px-3 py-2 text-sm"
+                      style={{ width: 160, background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', outline: 'none' }}
+                    />
+                  </div>
+                  {delStep === 'deleting' && (
+                    <p className="text-xs" role="status" data-testid="storage-check-delete-progress" style={{ color: 'var(--text-muted)' }}>
+                      Deleting... {deletedSoFar.toLocaleString()} files removed so far
+                    </p>
+                  )}
+                  {delStep === 'error' && (
+                    <p className="text-xs rounded-lg p-3" role="alert" data-testid="storage-check-delete-error" style={{ background: 'var(--danger-subtle)', color: 'var(--danger)' }}>
+                      {delError}{delResult?.deleted ? ` ${delResult.deleted.toLocaleString()} files were deleted before it stopped.` : ''}
+                    </p>
+                  )}
+                  <div className="flex gap-2">
+                    <Button variant="secondary" size="sm" onClick={() => setDelStep('closed')} disabled={delStep === 'deleting'}>Cancel</Button>
+                    <Button variant="danger" size="sm" onClick={() => runDelete(del.files)}
+                      disabled={typed.trim() !== String(del.files) || delStep === 'deleting'}>
+                      {delStep === 'deleting' ? 'Deleting...' : 'Delete files'}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {delStep === 'done' && delResult && (
+            <div className="px-5 py-4" role="status" data-testid="storage-check-delete-done" style={{ borderTop: '1px solid var(--border)' }}>
+              <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>
+                Deleted {delResult.deleted.toLocaleString()} files ({formatBytes(delResult.bytes)}).
+              </p>
+              <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
+                {delResult.skipped > 0 ? `${delResult.skipped.toLocaleString()} were skipped because they are in use again. ` : ''}
+                {delResult.capReached ? 'More leftovers turned up than the number you confirmed, so it stopped there. ' : ''}
+                Run the check again to see what is left.
+              </p>
+            </div>
+          )}
 
           {sum.rows.length > 0 && (
             <div className="overflow-x-auto" style={{ borderTop: '1px solid var(--border)' }}>
