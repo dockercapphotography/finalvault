@@ -208,18 +208,20 @@ export default function Admin() {
     }
   }
 
+  // The update rule on photographers only covers your own row, so a direct
+  // update silently changed nothing for anyone else. sql/177 adds an
+  // admin-only function that does it properly (and refuses your own row).
   async function handleToggleAdmin(photographer) {
-    try {
-      await supabase.from('photographers')
-        .update({ is_admin: !photographer.is_admin })
-        .eq('id', photographer.id)
-      setPhotographers(prev => prev.map(p =>
-        p.id === photographer.id ? { ...p, is_admin: !p.is_admin } : p
-      ))
-      setToast({ message: `${photographer.display_name || 'User'} admin status updated`, type: 'success' })
-    } catch {
-      setToast({ message: 'Failed to update admin status', type: 'error' })
-    }
+    if (photographer.id === selfId) return
+    const next = !photographer.is_admin
+    const { error } = await supabase.rpc('admin_set_photographer_admin', {
+      p_photographer_id: photographer.id, p_admin: next,
+    })
+    if (error) { setToast({ message: 'Failed to update admin status', type: 'error' }); return }
+    setPhotographers(prev => prev.map(p =>
+      p.id === photographer.id ? { ...p, is_admin: next } : p
+    ))
+    setToast({ message: `${photographer.display_name || 'User'} ${next ? 'is now an admin' : 'is no longer an admin'}`, type: 'success' })
   }
 
   // v1.7.0: AI tag suggestions run only with this switch on AND a premium
@@ -404,11 +406,13 @@ export default function Admin() {
                     </div>
                     <button
                       onClick={() => handleToggleAdmin(p)}
+                      disabled={p.id === selfId}
+                      title={p.id === selfId ? 'You cannot change your own admin access' : undefined}
                       className="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium"
                       style={{
                         background: p.is_admin ? 'rgba(99,102,241,0.12)' : 'var(--surface-raised)',
                         color: p.is_admin ? '#6366f1' : 'var(--text-muted)',
-                        cursor: 'pointer', border: 'none',
+                        cursor: p.id === selfId ? 'default' : 'pointer', border: 'none',
                       }}>
                       {p.is_admin ? <><Check size={11} /> Admin</> : 'Not admin'}
                     </button>
