@@ -5,7 +5,7 @@ import { usePortalData } from '../hooks/usePortalData.js'
 import { PortalScreens, InvoicePortalLayout } from '../components/invoices/PortalInvoiceParts.jsx'
 import { listPortalConversations, PORTAL_MESSAGES_CHANGED } from '../utils/portalMessages.js'
 import { lastMessageLine, needsSignature, sessionItems, sessionProgress, sessionStatus, todosFor } from '../utils/portalHome.js'
-import { ShotListCard, PoseGrid } from '../components/portal/PortalShotListBoard.jsx'
+import SessionShotList from '../components/portal/PortalShotListBoard.jsx'
 import { btnPrimary, Chip, coverUrl, SessionWhen } from '../components/portal/PortalBits.jsx'
 import CopyCode from '../components/portal/CopyCode.jsx'
 import OpenGalleryLink from '../components/portal/OpenGalleryLink.jsx'
@@ -96,12 +96,7 @@ function ShotLists({ items, data }) {
   if (!items.shotLists.length) return null
   return (
     <div data-testid="session-shotlist" className="flex flex-col gap-5">
-      {items.shotLists.map(l => (
-        <div key={l.id} className="flex flex-col gap-4">
-          <ShotListCard list={l} client={data.client} showSession={false} />
-          <PoseGrid list={l} client={data.client} title="Poses" />
-        </div>
-      ))}
+      {items.shotLists.map(l => <SessionShotList key={l.id} list={l} client={data.client} />)}
     </div>
   )
 }
