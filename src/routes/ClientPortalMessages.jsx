@@ -21,7 +21,7 @@ import ClientPortalLayout from '../components/layout/ClientPortalLayout.jsx'
 
 import { useLiveTopic } from '../hooks/useLiveTopic.js'
 import { LIVE_POLL_MS } from '../utils/liveBus.js'
-import { newGalleryCount, needsSignature } from '../utils/portalHome.js'
+import { newGalleryCount, needsSignature, lastMessageLine } from '../utils/portalHome.js'
 import { PortalShell } from '../components/portal/PortalKit.jsx'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
@@ -67,7 +67,7 @@ function SessionRow({ c, selected, onOpen }) {
       </span>
       <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <span style={{ fontSize: 13, color: c.unread ? 'var(--text)' : 'var(--text-muted)', fontWeight: c.unread ? 600 : 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {c.last_message_preview || dateLabel(c.session_date) || 'Say hello'}
+          {c.last_message_preview ? (m => (m.who ? `${m.who}: ${m.text}` : m.text))(lastMessageLine(c)) : (dateLabel(c.session_date) || 'Say hello')}
         </span>
         {c.unread && (
           <span aria-label={`${Math.max(c.unread_count || 0, 1)} unread`} data-testid="portal-messages-row-count"

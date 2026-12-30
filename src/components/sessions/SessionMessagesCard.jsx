@@ -4,6 +4,8 @@ import { MessageSquare } from 'lucide-react'
 import SessionSection from './SessionSection.jsx'
 import Chat from '../chat/Chat.jsx'
 import { updateSession } from '../../utils/sessionApi.js'
+import { supabase } from '../../supabaseClient.js'
+import { getClientAvatarUrl } from '../../utils/crmApi.js'
 import { useLiveTopic, usePhotographerTopic } from '../../hooks/useLiveTopic.js'
 import { LIVE_POLL_MS } from '../../utils/liveBus.js'
 import {
@@ -54,9 +56,20 @@ function Note({ children, testId }) {
   return <p data-testid={testId} style={{ margin: 0, padding: '16px 20px', fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{children}</p>
 }
 
-function CardChat({ conv, firstName, onChanged }) {
+function CardChat({ conv, firstName, avatarKey, onChanged }) {
   const id = conv.id
   const closed = !!conv.closed_at
+  // The client's photo, when they have one (the Messages page does the same).
+  const [avatarSrc, setAvatarSrc] = useState(null)
+  useEffect(() => {
+    if (!avatarKey) return undefined
+    let cancelled = false
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (cancelled || !session?.access_token) return
+      getClientAvatarUrl(avatarKey, session.access_token).then(u => { if (!cancelled) setAvatarSrc(u) })
+    })
+    return () => { cancelled = true }
+  }, [avatarKey])
   useEffect(() => {
     setViewingConversation(id)
     return () => setViewingConversation(null)
@@ -107,7 +120,7 @@ function CardChat({ conv, firstName, onChanged }) {
           <Chat testId="session-messages-thread" itemTestId="session-messages-message" comments={chat}
             canComment={!closed} onPost={handlePost} placeholder="Write a reply..."
             emptyText={`No messages yet. Say hello to ${firstName || 'your client'}.`} studioName="You"
-            avatarUrl={() => null} maxHeight={360} />
+            avatarUrl={() => (avatarKey ? avatarSrc : null)} maxHeight={360} />
         )}
       </div>
       <div style={{ padding: '10px 16px', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, fontSize: 12, color: 'var(--text-muted)' }}>
@@ -200,7 +213,7 @@ export default function SessionMessagesCard({ session, onSessionChange, onToast 
       </div>
     )
   } else {
-    body = <CardChat conv={conv} firstName={firstName} onChanged={loadConv} />
+    body = <CardChat conv={conv} firstName={firstName} avatarKey={session.clients?.avatar_r2_key || null} onChanged={loadConv} />
   }
 
   return (
