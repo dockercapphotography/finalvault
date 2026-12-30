@@ -5,6 +5,7 @@ import { supabase } from '../supabaseClient.js'
 import { getFolderAncestors, buildGalleryCrumbs, addPhotographerReply, getLockedGalleries } from '../utils/galleryApi.js'
 import { UnlockBar, LockedGalleryScreen } from '../components/poses/PoseUnlock.jsx'
 import { usePoseUnlock } from '../hooks/usePoseUnlock.js'
+import GalleryCommentCards from '../components/messages/GalleryCommentCards.jsx'
 import { markGalleryRead } from '../utils/messagesApi.js'
 import PortalMenu from '../components/ui/PortalMenu.jsx'
 import { formatDate } from '../utils/formatters.js'
@@ -698,6 +699,9 @@ export default function GalleryActivity() {
         ))}
       </div>
 
+      {filter === 'comment' ? (
+        <GalleryCommentCards galleryId={id} />
+      ) : (<>
       {loading ? (
         <div className="flex items-center justify-center py-12">
           <div className="w-5 h-5 border-2 border-t-transparent rounded-full animate-spin"
@@ -792,6 +796,7 @@ export default function GalleryActivity() {
         pageSize={pageSize} setPageSize={setPageSize}
         totalPages={totalPages} rangeStart={rangeStart} rangeEnd={rangeEnd} totalCount={totalCount}
       />
+      </>)}
     </div>
   )
 }
