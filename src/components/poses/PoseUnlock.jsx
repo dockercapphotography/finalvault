@@ -280,7 +280,7 @@ export function ChangePinDialog({ onClose, onDone }) {
 
 // Account page: remove the PIN. Needs the PIN, then every locked folder is
 // unlocked for good. lockedFolders is the count shown in the warning.
-export function RemovePinDialog({ lockedFolders = 0, onClose, onDone }) {
+export function RemovePinDialog({ lockedFolders = 0, lockedGalleries = 0, onClose, onDone }) {
   const [pin, setPin] = useState('')
   const [message, setMessage] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -301,14 +301,17 @@ export function RemovePinDialog({ lockedFolders = 0, onClose, onDone }) {
     }
   }
 
-  const what = lockedFolders > 0
-    ? `This unlocks ${lockedFolders === 1 ? 'your locked folder' : `all ${lockedFolders} of your locked folders`} for good, and deletes your PIN.`
+  const parts = []
+  if (lockedFolders > 0) parts.push(lockedFolders === 1 ? '1 locked pose folder' : `${lockedFolders} locked pose folders`)
+  if (lockedGalleries > 0) parts.push(lockedGalleries === 1 ? '1 locked gallery' : `${lockedGalleries} locked galleries`)
+  const what = parts.length > 0
+    ? `This unlocks ${parts.join(' and ')} for good, and deletes your PIN.`
     : 'This deletes your PIN.'
   return (
     <Modal title="Remove your pose PIN" onClose={onClose} size="sm">
       <form className="flex flex-col gap-4" onSubmit={e => { e.preventDefault(); if (pin.length === 6) remove() }} data-testid="pose-pin-remove">
         <p className="text-sm" style={{ color: 'var(--text-secondary)', margin: 0 }}>
-          {what} Anyone who can sign in to your account will be able to see those poses. You can set a new PIN and lock folders again any time.
+          {what} Anyone who can sign in to your account will be able to see them. You can set a new PIN and lock things again any time.
         </p>
         <div>
           <p className="text-xs font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>Enter your PIN to confirm</p>
@@ -357,12 +360,28 @@ export function UnlockBar({ onLocked }) {
       style={{ background: 'var(--accent-subtle, var(--surface-raised))', border: '1px solid var(--border)', color: 'var(--text)' }}>
       <span className="flex items-center gap-2 min-w-0">
         <LockOpen size={15} className="shrink-0" />
-        <span className="truncate">Locked folders unlocked · locks again in <strong>{clock((expiresAt || now) - now)}</strong></span>
+        <span className="truncate">Locked folders and galleries unlocked · locks again in <strong>{clock((expiresAt || now) - now)}</strong></span>
       </span>
       <button type="button" onClick={async () => { await lockNow(); onLocked?.() }}
         className="shrink-0 font-semibold" style={{ background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', padding: 0 }}>
         Lock now
       </button>
+    </div>
+  )
+}
+
+// What a locked gallery shows in place of its photos (v1.7.3).
+export function LockedGalleryScreen({ name, onUnlocked }) {
+  return (
+    <div className="max-w-sm mx-auto text-center py-12 flex flex-col gap-4" data-testid="gallery-locked-screen">
+      <div className="mx-auto w-12 h-12 rounded-full flex items-center justify-center" style={{ background: 'var(--surface-raised)', color: 'var(--text-muted)' }}>
+        <Lock size={20} />
+      </div>
+      <div>
+        <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>This gallery is locked</h2>
+        <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)', margin: 0 }}>Enter your PIN to open {name ? `“${name}”` : 'it'}.</p>
+      </div>
+      <div className="text-left"><PinEntry onUnlocked={onUnlocked} /></div>
     </div>
   )
 }

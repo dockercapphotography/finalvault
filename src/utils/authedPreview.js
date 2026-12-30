@@ -1,4 +1,5 @@
 import { supabase } from '../supabaseClient.js'
+import { poseUnlockHeaders } from './poseUnlockStore.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -8,7 +9,7 @@ const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 export async function fetchAuthedBlob(r2Key) {
   const { data: { session } } = await supabase.auth.getSession()
   const resp = await fetch(`${WORKER_URL}/preview/${encodeURIComponent(r2Key)}`, {
-    headers: { Authorization: `Bearer ${session.access_token}` }
+    headers: { Authorization: `Bearer ${session.access_token}`, ...poseUnlockHeaders() }
   })
   if (!resp.ok) throw new Error('Failed to fetch preview')
   return URL.createObjectURL(await resp.blob())

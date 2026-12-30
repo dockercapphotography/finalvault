@@ -179,7 +179,10 @@ export default function GalleryCard({ gallery, coverUrl, onCopyLink, isBookmarke
             </div>
           ) : (
             <>
-              <h3 className="font-medium text-sm truncate mb-0.5" style={{ color: 'var(--text)' }}>{gallery.title}</h3>
+              <h3 className="font-medium text-sm truncate mb-0.5 flex items-center gap-1.5" style={{ color: 'var(--text)' }}>
+                {gallery.is_locked && <Lock size={11} className="shrink-0" style={{ color: 'var(--text-muted)' }} aria-label="Locked with your PIN" data-testid="gallery-lock-badge" />}
+                <span className="truncate">{gallery.title}</span>
+              </h3>
               {gallery.client_name && (
                 <p className="text-xs truncate" style={{ color: 'var(--text-muted)' }}>{gallery.client_name}</p>
               )}
@@ -236,7 +239,10 @@ export default function GalleryCard({ gallery, coverUrl, onCopyLink, isBookmarke
             </div>
           ) : (
             <>
-              <h3 className="font-medium text-sm truncate mb-0.5" style={{ color: 'var(--text)' }}>{gallery.title}</h3>
+              <h3 className="font-medium text-sm truncate mb-0.5 flex items-center gap-1.5" style={{ color: 'var(--text)' }}>
+                {gallery.is_locked && <Lock size={11} className="shrink-0" style={{ color: 'var(--text-muted)' }} aria-label="Locked with your PIN" data-testid="gallery-lock-badge" />}
+                <span className="truncate">{gallery.title}</span>
+              </h3>
               {gallery.client_name && <p className="text-xs truncate" style={{ color: 'var(--text-muted)' }}>{gallery.client_name}</p>}
               {metaLine && <p className="text-xs truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>{metaLine}</p>}
               {!metaLine && <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>{formatDate(gallery.created_at)}</p>}

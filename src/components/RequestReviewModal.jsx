@@ -11,6 +11,7 @@ import {
   sendReviewRequest, reviewLink, getSessionPhotos, BUILT_IN_REVIEW_REQUEST,
 } from '../utils/reviewApi.js'
 import { useAuthToken } from '../hooks/useAuthToken.js'
+import { unlockParam } from '../utils/poseUnlockStore.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -223,7 +224,7 @@ export default function RequestReviewModal({ client, session, existing, onClose,
                     <div className="grid grid-cols-5 gap-2 mt-3 p-2 rounded-lg overflow-y-auto" style={{ maxHeight: 220, border: '1px solid var(--border)' }}>
                       {photos.map(img => {
                         const isSelected = img.preview_r2_key === photoKey
-                        const src = token ? `${WORKER_URL}/preview/${encodeURIComponent(img.preview_r2_key)}?token=${token}` : null
+                        const src = token ? `${WORKER_URL}/preview/${encodeURIComponent(img.preview_r2_key)}?token=${token}${unlockParam()}` : null
                         return (
                           <button key={img.id} onClick={() => { setPhotoKey(img.preview_r2_key); setShowPhotoGrid(false) }}
                             className="relative aspect-square rounded-lg overflow-hidden"

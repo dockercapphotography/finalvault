@@ -4,6 +4,7 @@ import { getGalleries } from '../../utils/galleryApi.js'
 import { getImages } from '../../utils/imageApi.js'
 import SearchSelect from '../ui/SearchSelect.jsx'
 import { useAuthToken } from '../../hooks/useAuthToken.js'
+import { unlockParam } from '../../utils/poseUnlockStore.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -92,7 +93,7 @@ export default function MicrositeImagePicker({ onSelect, onClose }) {
             ) : (
               <div className="grid grid-cols-4 gap-2">
                 {images.map(img => {
-                  const previewSrc = token ? `${WORKER_URL}/preview/${encodeURIComponent(img.preview_r2_key)}?token=${token}` : null
+                  const previewSrc = token ? `${WORKER_URL}/preview/${encodeURIComponent(img.preview_r2_key)}?token=${token}${unlockParam()}` : null
                   return (
                     <button
                       key={img.id}

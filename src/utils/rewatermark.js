@@ -2,6 +2,7 @@ import { supabase } from '../supabaseClient.js'
 import { generatePreview, generateWebJpeg } from './imageProcessor.js'
 import { uploadToR2, bustPreviewCache } from './r2.js'
 import { updateImageWatermark } from './imageApi.js'
+import { poseUnlockHeaders } from './poseUnlockStore.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -48,7 +49,7 @@ export async function rewatermarkImages({ images, watermark, onProgress, onImage
       const img = images[n]
       try {
         const origResp = await fetch(`${WORKER_URL}/original/${encodeURIComponent(img.original_r2_key)}`, {
-          headers: { Authorization: `Bearer ${token}`, 'X-Hires': 'true' },
+          headers: { Authorization: `Bearer ${token}`, 'X-Hires': 'true', ...poseUnlockHeaders() },
         })
         if (!origResp.ok) throw new Error('original not available')
         const original = await origResp.blob()

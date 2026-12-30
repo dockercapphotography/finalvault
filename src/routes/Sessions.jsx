@@ -47,6 +47,7 @@ import KanbanBoard from '../components/ui/KanbanBoard.jsx'
 import BottomSheet from '../components/layout/BottomSheet.jsx'
 import Modal from '../components/ui/Modal.jsx'
 import ClientPicker from '../components/ui/ClientPicker.jsx'
+import { poseUnlockHeaders } from '../utils/poseUnlockStore.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -59,7 +60,7 @@ const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 async function fetchAuthedBlob(r2Key) {
   const { data: { session } } = await supabase.auth.getSession()
   const resp = await fetch(`${WORKER_URL}/preview/${encodeURIComponent(r2Key)}`, {
-    headers: { Authorization: `Bearer ${session.access_token}` }
+    headers: { Authorization: `Bearer ${session.access_token}`, ...poseUnlockHeaders() }
   })
   if (!resp.ok) throw new Error('Failed to fetch preview')
   return URL.createObjectURL(await resp.blob())

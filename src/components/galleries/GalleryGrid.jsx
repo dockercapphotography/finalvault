@@ -1,5 +1,6 @@
 import GalleryCard from './GalleryCard.jsx'
 import { useAuthToken } from '../../hooks/useAuthToken.js'
+import { unlockParam } from '../../utils/poseUnlockStore.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -14,7 +15,7 @@ function useCoverUrls(galleries) {
   const coverUrls = {}
   for (const g of galleries) {
     const key = g.cover_r2_key || g.gallery_images?.preview_r2_key
-    if (key) coverUrls[g.id] = `${WORKER_URL}/preview/${encodeURIComponent(key)}?token=${token}`
+    if (key) coverUrls[g.id] = `${WORKER_URL}/preview/${encodeURIComponent(key)}?token=${token}${unlockParam()}`
   }
   return coverUrls
 }

@@ -2,7 +2,9 @@ import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { ArrowLeft, Eye, Heart, HeartOff, MessageCircle, Download, Package, CheckCircle, X, ChevronLeft, ChevronRight, MoreVertical, Trash2 } from 'lucide-react'
 import { supabase } from '../supabaseClient.js'
-import { getFolderAncestors, buildGalleryCrumbs, addPhotographerReply } from '../utils/galleryApi.js'
+import { getFolderAncestors, buildGalleryCrumbs, addPhotographerReply, getLockedGalleries } from '../utils/galleryApi.js'
+import { UnlockBar, LockedGalleryScreen } from '../components/poses/PoseUnlock.jsx'
+import { usePoseUnlock } from '../hooks/usePoseUnlock.js'
 import PortalMenu from '../components/ui/PortalMenu.jsx'
 import { formatDate } from '../utils/formatters.js'
 import BottomSheet from '../components/layout/BottomSheet.jsx'
@@ -11,6 +13,7 @@ import PageBreadcrumb from '../components/ui/PageBreadcrumb.jsx'
 import PaginationFooter from '../components/ui/PaginationFooter.jsx'
 import { usePagination } from '../hooks/usePagination.js'
 import { useAuthToken } from '../hooks/useAuthToken.js'
+import { unlockParam } from '../utils/poseUnlockStore.js'
 
 const ACTION_CONFIG = {
   view:            { icon: Eye,          label: 'Viewed gallery',        color: '#6366f1' },
@@ -112,7 +115,7 @@ function FavoritesLightbox({ images, startIndex, authToken, onClose }) {
         </button>
       )}
       <img
-        src={`${WORKER_URL}/preview/${encodeURIComponent(img.preview_r2_key)}?token=${authToken}`}
+        src={`${WORKER_URL}/preview/${encodeURIComponent(img.preview_r2_key)}?token=${authToken}${unlockParam()}`}
         alt={img.file_name}
         draggable={false}
         onClick={e => e.stopPropagation()}
@@ -253,7 +256,7 @@ function PanelContent({ viewer, color, lastUpdated, sortedFaves, totalImages, au
               className="flex-shrink-0 rounded-lg overflow-hidden"
               style={{ width: 52, height: 52, background: 'var(--surface-raised)', border: 'none', padding: 0, cursor: confirmDelete ? 'default' : 'pointer' }}>
               <img
-                src={`${WORKER_URL}/preview/${encodeURIComponent(fav.preview_r2_key)}?token=${authToken}`}
+                src={`${WORKER_URL}/preview/${encodeURIComponent(fav.preview_r2_key)}?token=${authToken}${unlockParam()}`}
                 alt={fav.file_name}
                 style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                 loading="lazy"
@@ -455,6 +458,8 @@ export default function GalleryActivity() {
   const navigate = useNavigate()
   const location = useLocation()
   const [gallery, setGallery] = useState(null)
+  const [lockedGate, setLockedGate] = useState(null)   // set while the gallery is locked and hidden
+  const { unlocked: poseUnlocked } = usePoseUnlock()
   const [folderAncestors, setFolderAncestors] = useState([])
   const [activity, setActivity] = useState([])
   const [totalCount, setTotalCount] = useState(0)
@@ -481,17 +486,24 @@ export default function GalleryActivity() {
   // totals for the WHOLE gallery (not scoped to the current filter tab
   // or page) so they only need to refresh when the gallery itself
   // changes -- not on every page/filter click.
-  useEffect(() => { loadGallery(); loadStats() }, [id])
+  useEffect(() => { loadGallery(); loadStats() }, [id, poseUnlocked])
   // The feed itself IS scoped to page/filter -- server-side, via the
   // gallery_activity_feed view (see sql/032) -- so it reloads whenever
   // any of those change.
-  useEffect(() => { loadFeed() }, [id, filter, page, pageSize])
+  useEffect(() => { loadFeed() }, [id, filter, page, pageSize, poseUnlocked])
 
   async function loadGallery() {
     try {
       const { data: g } = await supabase.from('galleries')
-        .select('id, title, folder_id, image_count:gallery_images!gallery_images_gallery_id_fkey(count)')
+        .select('id, title, folder_id, is_locked, image_count:gallery_images!gallery_images_gallery_id_fkey(count)')
         .eq('id', id).single()
+      if (!g) {
+        // Missing can mean locked right now: ask for the PIN instead of a blank page.
+        const stub = await getLockedGalleries().then(l => l.find(x => x.id === id)).catch(() => null)
+        setLockedGate(stub || null)
+        return
+      }
+      setLockedGate(null)
       setGallery(g)
       // Folder context: prefer what GalleryDetail relayed via navigation
       // state, otherwise fetch fresh from the gallery's folder_id. Fetching
@@ -625,8 +637,11 @@ export default function GalleryActivity() {
 
   const totalImages = gallery?.image_count?.[0]?.count ?? null
 
+  if (lockedGate) return <LockedGalleryScreen name={lockedGate.title} onUnlocked={() => {}} />
+
   return (
     <div className="max-w-3xl space-y-5">
+      {gallery?.is_locked && <UnlockBar />}
       <PageBreadcrumb crumbs={gallery ? buildGalleryCrumbs(gallery, folderAncestors, 'Activity') : [{ label: 'Galleries', to: '/' }, { label: 'Activity' }]} />
 
       <div>
@@ -706,7 +721,7 @@ export default function GalleryActivity() {
                 </div>
                 {previewKey && authToken && (
                   <img
-                    src={`${WORKER_URL}/preview/${encodeURIComponent(previewKey)}?token=${authToken}`}
+                    src={`${WORKER_URL}/preview/${encodeURIComponent(previewKey)}?token=${authToken}${unlockParam()}`}
                     alt={fileName}
                     className="w-7 h-7 rounded object-cover flex-shrink-0"
                     style={{ objectFit: 'cover' }}

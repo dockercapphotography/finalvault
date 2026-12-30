@@ -56,6 +56,13 @@ export function subscribeUnlock(fn) {
 }
 export function unlockVersion() { return version }
 
+// The same unlock for <img src> links, which cannot carry headers: "&unlock=..."
+// (or nothing while locked). Append it right after "?token=...".
+export function unlockParam() {
+  const token = getUnlockToken()
+  return token ? `&unlock=${encodeURIComponent(token)}` : ''
+}
+
 // Headers for the image worker. Empty while locked.
 export function poseUnlockHeaders() {
   const token = getUnlockToken()

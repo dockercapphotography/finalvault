@@ -24,6 +24,7 @@ import SortDropdown, { sortImages } from '../components/images/SortDropdown.jsx'
 import Button from '../components/ui/Button.jsx'
 import Badge from '../components/ui/Badge.jsx'
 import Toast from '../components/ui/Toast.jsx'
+import { UnlockBar, LockedGalleryScreen } from '../components/poses/PoseUnlock.jsx'
 import { formatDate } from '../utils/formatters.js'
 import CoverPickerModal from '../components/galleries/CoverPickerModal.jsx'
 import QuickEditGalleryModal from '../components/galleries/QuickEditGalleryModal.jsx'
@@ -31,12 +32,14 @@ import ShareButton from '../components/galleries/ShareButton.jsx'
 import { getActiveWatermark, getWatermarkUrl, getWatermarks } from '../utils/watermarkApi.js'
 import { getSets, createSet, updateSet, deleteSet, saveSetOrder, moveImageToSet, moveImagesToSet } from '../utils/gallerySetApi.js'
 import PageBreadcrumb from '../components/ui/PageBreadcrumb.jsx'
+import { poseUnlockHeaders } from '../utils/poseUnlockStore.js'
 
 export default function GalleryDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
   const [gallery, setGallery] = useState(null)
+  const [lockedGate, setLockedGate] = useState(null)   // set while the gallery is locked and hidden
   const [folderAncestors, setFolderAncestors] = useState([])
   const [images, setImages] = useState([])
   const [loading, setLoading] = useState(true)
@@ -178,6 +181,7 @@ export default function GalleryDetail() {
     try {
       setLoading(true)
       const [g, imgs, setsData] = await Promise.all([getGallery(id), getImages(id), getSets(id)])
+      setLockedGate(null)
       setGallery(g)
       // Folder context: use what was relayed via navigation state if present
       // (e.g. coming back from Settings/Activity), otherwise fetch fresh from
@@ -194,7 +198,8 @@ export default function GalleryDetail() {
       if (setsData.length > 0 && !activeSetId) setActiveSetId(setsData[0].id)
       loadWatermarkForGallery(g)
     } catch (err) {
-      setError(err.message)
+      if (err?.code === 'gallery_locked') setLockedGate(err.gallery)
+      else setError(err.message)
     } finally {
       setLoading(false)
     }
@@ -342,7 +347,7 @@ export default function GalleryDetail() {
       if (!hires && image.web_r2_key) params.set('web_key', encodeURIComponent(image.web_r2_key))
       const resp = await fetch(
         `${workerUrl}/download/${encodeURIComponent(image.original_r2_key)}?${params}`,
-        { headers: { Authorization: `Bearer ${token}` } }
+        { headers: { Authorization: `Bearer ${token}`, ...poseUnlockHeaders() } }
       )
       if (!resp.ok) {
         let detail = ''
@@ -398,7 +403,7 @@ export default function GalleryDetail() {
         const workerUrl = import.meta.env.VITE_R2_WORKER_URL
         const resp = await fetch(`${workerUrl}/download-zip`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...poseUnlockHeaders() },
           body: JSON.stringify({ galleryId: id, imageKeys: keys, fileNames: names, size: 'hires' }),
         })
         if (!resp.ok) throw new Error('ZIP failed')
@@ -442,7 +447,7 @@ export default function GalleryDetail() {
               if (waitMs > 0) await new Promise(r => setTimeout(r, waitMs))
               lastRequestAt = Date.now()
 
-              resp = await fetch(url, { headers: { Authorization: `Bearer ${token}` } })
+              resp = await fetch(url, { headers: { Authorization: `Bearer ${token}`, ...poseUnlockHeaders() } })
               if (resp.status !== 429) break
               if (attempt === MAX_429_RETRIES) break
 
@@ -736,6 +741,8 @@ export default function GalleryDetail() {
     </div>
   )
 
+  if (lockedGate) return <LockedGalleryScreen name={lockedGate.title} onUnlocked={() => { setLoading(true); load() }} />
+
   if (error) return (
     <div className="px-4 py-3 rounded-xl text-sm"
       style={{ background: 'var(--danger-subtle)', color: 'var(--danger)' }}>
@@ -768,6 +775,7 @@ export default function GalleryDetail() {
       )}
 
       <div className="max-w-5xl space-y-6">
+        {gallery.is_locked && <UnlockBar />}
         {/* ── Mobile top bar ── */}
         <div className="flex items-center gap-2 md:hidden -mx-0 mb-2">
           <button onClick={() => navigate(-1)} style={{ color: 'var(--text-muted)', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center', gap: 4, flex: 1, minWidth: 0 }}>

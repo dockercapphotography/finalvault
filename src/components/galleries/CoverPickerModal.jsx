@@ -2,13 +2,14 @@ import { useState, useEffect, useRef } from 'react'
 import { useScrollLock } from '../../hooks/useScrollLock.js'
 import { X, Upload } from 'lucide-react'
 import { supabase } from '../../supabaseClient.js'
+import { poseUnlockHeaders } from '../../utils/poseUnlockStore.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
 async function fetchAuthedBlob(r2Key) {
   const { data: { session } } = await supabase.auth.getSession()
   const resp = await fetch(`${WORKER_URL}/preview/${encodeURIComponent(r2Key)}`, {
-    headers: { Authorization: `Bearer ${session.access_token}` }
+    headers: { Authorization: `Bearer ${session.access_token}`, ...poseUnlockHeaders() }
   })
   if (!resp.ok) throw new Error('Failed to fetch preview')
   return URL.createObjectURL(await resp.blob())

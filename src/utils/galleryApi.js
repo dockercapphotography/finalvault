@@ -1,6 +1,7 @@
 import { supabase } from '../supabaseClient.js'
 import { supabaseAnon } from '../supabaseClientAnon.js'
 import { deleteFiles, galleryFileKeys, folderTreeFileKeys } from './fileCleanup.js'
+import { poseUnlockHeaders } from './poseUnlockStore.js'
 
 // Sync/async threshold for ZIP downloads (spec section 7, question 1,
 // decided Aug 22, 2026 for hi-res; reused as-is for web-size per the
@@ -39,6 +40,7 @@ export async function queueZipAsPhotographer(galleryId, imageKeys, fileNames, si
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
+      ...poseUnlockHeaders(),
     },
     body: JSON.stringify({ galleryId, imageKeys, fileNames, notifyEmail, size }),
   })
@@ -55,12 +57,29 @@ function generateShareToken() {
 
 // ── Galleries ─────────────────────────────────────────────────────────────────
 
-export async function getGalleries() {
+// Locked galleries (v1.7.3): while locked, the database hides a gallery and
+// everything in it. list_locked_galleries gives back a bare stub (title,
+// client, date, folder) so the home page can still show a locked card.
+export async function getLockedGalleries() {
+  const { data, error } = await supabase.rpc('list_locked_galleries')
+  if (error) throw error
+  return data ?? []
+}
+
+export async function setGalleryLocked(id, locked) {
+  const { error } = await supabase.rpc('set_gallery_locked', { p_gallery_id: id, p_locked: locked })
+  if (error) throw new Error(error.message || 'Could not change the lock')
+}
+
+// includeLocked: also add a stub card for each locked gallery that is hidden
+// right now. Only the home page asks for this; the pickers (website, session
+// link) never see locked galleries.
+export async function getGalleries({ includeLocked = false } = {}) {
   const { data, error } = await supabase
     .from('galleries')
     .select(`
       id, title, client_name, event_name, event_date, template,
-      is_active, share_token, require_password,
+      is_active, share_token, require_password, is_locked,
       created_at, updated_at, expires_at,
       cover_image_id, cover_r2_key, folder_id,
       gallery_images!cover_image_id (preview_r2_key),
@@ -71,10 +90,20 @@ export async function getGalleries() {
 
   if (error) throw error
   // Normalize nested tag shape: [{gallery_tags: {id, name, color}}] -> [{id, name, color}]
-  return (data ?? []).map(g => ({
+  const list = (data ?? []).map(g => ({
     ...g,
     tags: (g.tags ?? []).map(t => t.gallery_tags).filter(Boolean),
   }))
+  if (!includeLocked) return list
+  try {
+    const seen = new Set(list.map(g => g.id))
+    const stubs = (await getLockedGalleries())
+      .filter(g => !seen.has(g.id))
+      .map(g => ({ ...g, is_locked: true, locked_stub: true, tags: [] }))
+    return [...list, ...stubs]
+  } catch {
+    return list
+  }
 }
 
 export async function getGallery(id) {
@@ -84,7 +113,19 @@ export async function getGallery(id) {
     .eq('id', id)
     .single()
 
-  if (error) throw error
+  if (error) {
+    // Not found can also mean "locked right now": say so, so the page can ask for the PIN.
+    if (error.code === 'PGRST116') {
+      const stub = await getLockedGalleries().then(l => l.find(g => g.id === id)).catch(() => null)
+      if (stub) {
+        const err = new Error('This gallery is locked')
+        err.code = 'gallery_locked'
+        err.gallery = stub
+        throw err
+      }
+    }
+    throw error
+  }
   return data
 }
 
@@ -703,7 +744,7 @@ export async function expireZipJob(jobId) {
 
   const resp = await fetch(`${workerUrl}/zip-jobs/${jobId}`, {
     method: 'DELETE',
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${token}`, ...poseUnlockHeaders() },
   })
   if (!resp.ok) {
     const err = await resp.json().catch(() => ({}))

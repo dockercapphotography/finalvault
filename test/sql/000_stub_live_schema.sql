@@ -201,6 +201,7 @@ create table gallery_selections (id uuid primary key default gen_random_uuid(), 
 create table testimonial_requests (id uuid primary key default gen_random_uuid(), photographer_id uuid, suggested_photo_key text);
 create table testimonial_submissions (id uuid primary key default gen_random_uuid(), photographer_id uuid, gallery_image_id uuid references gallery_images(id) on delete set null, photo_r2_key text);
 alter table microsites add column hero_image_key text, add column about_photo_key text,
+  add column gallery_source_type text, add column gallery_source_gallery_id uuid,
   add column gallery_source_image_keys text[], add column hero_cycle_image_keys text[],
   add column hero_mosaic_image_keys text[], add column testimonials jsonb default '[]'::jsonb;
 create table questionnaire_templates (id uuid primary key default gen_random_uuid(), photographer_id uuid, name text);

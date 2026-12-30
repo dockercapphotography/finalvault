@@ -42,7 +42,7 @@ export async function uploadToR2({ file, key, token }) {
 export async function deleteFromR2({ key, token }) {
   const resp = await fetch(`${WORKER_URL}/delete/${encodeURIComponent(key)}`, {
     method: 'DELETE',
-    headers: { Authorization: `Bearer ${token}` }
+    headers: { Authorization: `Bearer ${token}`, ...poseUnlockHeaders() }
   })
 
   const data = await resp.json()

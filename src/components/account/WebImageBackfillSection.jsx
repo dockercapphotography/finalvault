@@ -4,6 +4,7 @@ import { supabase } from '../../supabaseClient.js'
 import { generateWebJpeg } from '../../utils/imageProcessor.js'
 import { uploadToR2, buildWebKey } from '../../utils/r2.js'
 import SettingsSection from '../ui/SettingsSection.jsx'
+import { poseUnlockHeaders } from '../../utils/poseUnlockStore.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -73,7 +74,7 @@ export default function WebImageBackfillSection({ user }) {
       const img = images[i]
       try {
         const originalResp = await fetch(`${WORKER_URL}/original/${encodeURIComponent(img.original_r2_key)}`, {
-          headers: { Authorization: `Bearer ${token}` },
+          headers: { Authorization: `Bearer ${token}`, ...poseUnlockHeaders() },
         })
         if (!originalResp.ok) throw new Error(`Fetch original failed (${originalResp.status})`)
         const originalBlob = await originalResp.blob()

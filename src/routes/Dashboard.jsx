@@ -11,6 +11,9 @@ import { getBookmarkedGalleryIds } from '../utils/bookmarkApi.js'
 import { supabase } from '../supabaseClient.js'
 import GalleryGrid from '../components/galleries/GalleryGrid.jsx'
 import GalleryCard from '../components/galleries/GalleryCard.jsx'
+import LockedGalleryCard from '../components/galleries/LockedGalleryCard.jsx'
+import { UnlockBar } from '../components/poses/PoseUnlock.jsx'
+import { usePoseUnlock } from '../hooks/usePoseUnlock.js'
 import { DndContext, MouseSensor, useSensor, useSensors, DragOverlay } from '@dnd-kit/core'
 import { FolderContext } from '../contexts/FolderContext.jsx'
 import FolderCard from '../components/galleries/FolderCard.jsx'
@@ -18,6 +21,7 @@ import Button from '../components/ui/Button.jsx'
 import Toast from '../components/ui/Toast.jsx'
 import { getPublicBaseUrl } from '../utils/publicBaseUrl.js'
 import { useAuthToken } from '../hooks/useAuthToken.js'
+import { unlockParam } from '../utils/poseUnlockStore.js'
 
 const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December']
@@ -409,6 +413,8 @@ function applyFilters(galleries, { search, status, eventDate, expiry, tags }) {
       const galleryTagIds = new Set((g.tags ?? []).map(t => t.id))
       if (!tags.every(tagId => galleryTagIds.has(tagId))) return false
     }
+    // A locked card is just a stub: no status or expiry to filter on.
+    if (g.locked_stub && (status || expiry)) return false
     if (status && getGalleryStatus(g) !== status) return false
     if (eventDate && !matchesDateFilter(g.event_date, eventDate)) return false
     if (expiry) {
@@ -453,7 +459,7 @@ function buildFolderCoverUrls(galleries, authToken) {
     if (map[g.folder_id].length < 4) {
       const key = g.gallery_images?.preview_r2_key || g.cover_r2_key
       if (key) {
-        map[g.folder_id].push(`${WORKER_URL}/preview/${encodeURIComponent(key)}?token=${authToken}`)
+        map[g.folder_id].push(`${WORKER_URL}/preview/${encodeURIComponent(key)}?token=${authToken}${unlockParam()}`)
       }
     }
   }
@@ -572,6 +578,10 @@ export default function Dashboard() {
   )
   // Kept current: the image links below carry it, and it expires hourly.
   const authToken = useAuthToken()
+  // v1.7.3: locked galleries. Unlocking (or locking again) changes which
+  // galleries the database shows, so fetch the list again when it flips.
+  const { unlocked: poseUnlocked } = usePoseUnlock()
+  const firstUnlockRun = useRef(true)
 
   // Folder navigation state
   const [currentFolderId, setCurrentFolderId] = useState(null)   // null = root
@@ -624,6 +634,11 @@ export default function Dashboard() {
     loadData()
   }, [])
 
+  useEffect(() => {
+    if (firstUnlockRun.current) { firstUnlockRun.current = false; return }
+    getGalleries({ includeLocked: true }).then(setGalleries).catch(() => {})
+  }, [poseUnlocked])
+
   // Single source of truth for folder navigation state. Runs on every
   // location change — whether that change came from a click (history push,
   // see handleNavigateToFolder/handleBreadcrumbNavigate below) or the
@@ -645,7 +660,7 @@ export default function Dashboard() {
     try {
       setLoading(true)
       const [galleriesData, foldersData, bIds, tagsData, { data: photog }, { data: watermarks }] = await Promise.all([
-        getGalleries(),
+        getGalleries({ includeLocked: true }),
         getFolders(),
         getBookmarkedGalleryIds(),
         getTags(),
@@ -903,6 +918,8 @@ export default function Dashboard() {
         />
       )}
 
+      {galleries.some(g => g.is_locked) && <UnlockBar />}
+
       {/* Breadcrumb — only shown when inside a folder */}
       {folderPath.length > 0 && (
         <Breadcrumb folderPath={folderPath} onNavigate={handleBreadcrumbNavigate} />
@@ -1004,13 +1021,15 @@ export default function Dashboard() {
                 onCoverChanged={handleFolderCoverChanged}
                 onMoved={handleFolderMoved}
               />
+            ) : item.locked_stub ? (
+              <LockedGalleryCard key={`gallery-${item.id}`} gallery={item} />
             ) : (
               <GalleryCard
                 key={`gallery-${item.id}`}
                 gallery={item}
                 coverUrl={(() => {
                   const key = item.gallery_images?.preview_r2_key || item.cover_r2_key
-                  return key && authToken ? `${import.meta.env.VITE_R2_WORKER_URL}/preview/${encodeURIComponent(key)}?token=${authToken}` : null
+                  return key && authToken ? `${import.meta.env.VITE_R2_WORKER_URL}/preview/${encodeURIComponent(key)}?token=${authToken}${unlockParam()}` : null
                 })()}
                 onCopyLink={handleCopyLink}
                 isBookmarked={bookmarkedIds.has(item.id)}
@@ -1075,7 +1094,7 @@ export default function Dashboard() {
             <div className="aspect-[4/3] relative overflow-hidden flex items-center justify-center" style={{ background: 'var(--surface-raised)' }}>
               {(() => {
                 const key = activeDragGallery.gallery_images?.preview_r2_key || activeDragGallery.cover_r2_key
-                const url = key && authToken ? `${import.meta.env.VITE_R2_WORKER_URL}/preview/${encodeURIComponent(key)}?token=${authToken}` : null
+                const url = key && authToken ? `${import.meta.env.VITE_R2_WORKER_URL}/preview/${encodeURIComponent(key)}?token=${authToken}${unlockParam()}` : null
                 return url ? <img src={url} alt={activeDragGallery.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : null
               })()}
             </div>

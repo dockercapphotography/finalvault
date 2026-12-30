@@ -4,7 +4,7 @@ import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import {ArrowLeft, CheckCircle, Plus, Trash2, X} from 'lucide-react'
 import ClientAvatarCircle from '../components/ui/ClientAvatarCircle.jsx'
 import PlainField from '../components/ui/PlainField.jsx'
-import { getGallery, updateGallery, getTags, getGalleryTags, assignTag, unassignTag, createAndAssignTag, deleteGallery, getFolderAncestors, buildGalleryCrumbs, linkGalleriesToClient, unlinkGalleryFromClient } from '../utils/galleryApi.js'
+import { getGallery, setGalleryLocked, updateGallery, getTags, getGalleryTags, assignTag, unassignTag, createAndAssignTag, deleteGallery, getFolderAncestors, buildGalleryCrumbs, linkGalleriesToClient, unlinkGalleryFromClient } from '../utils/galleryApi.js'
 import { getClients } from '../utils/crmApi.js'
 import { getImages } from '../utils/imageApi.js'
 import { THEMES } from '../utils/themes.js'
@@ -21,6 +21,8 @@ import { generatePin, generatePassword } from '../utils/secretGenerators.js'
 import { getWatermarks, getActiveWatermark } from '../utils/watermarkApi.js'
 import Modal from '../components/ui/Modal.jsx'
 import Toast from '../components/ui/Toast.jsx'
+import PinDialog, { UnlockBar, LockedGalleryScreen } from '../components/poses/PoseUnlock.jsx'
+import { getPinStatus } from '../utils/poseUnlock.js'
 import { rewatermarkImages, NO_WATERMARK } from '../utils/rewatermark.js'
 
 const TABS = [
@@ -52,6 +54,9 @@ export default function GallerySettings() {
   const navigate = useNavigate()
   const location = useLocation()
   const [gallery, setGallery] = useState(null)
+  const [lockedGate, setLockedGate] = useState(null)   // set while the gallery is locked and hidden
+  const [isLocked, setIsLocked] = useState(false)
+  const [pinDialog, setPinDialog] = useState(false)
   // v1.7.0: the gallery's watermark (what new uploads get). null = your
   // account's default watermark; NO_WATERMARK = none (galleries.no_watermark).
   const [watermarks, setWatermarks] = useState([])
@@ -120,7 +125,9 @@ export default function GallerySettings() {
     try {
       setLoading(true)
       const g = await getGallery(id)
+      setLockedGate(null)
       setGallery(g)
+      setIsLocked(!!g.is_locked)
       setWatermarkId(g.no_watermark ? NO_WATERMARK : (g.watermark_id || null))
       getWatermarks().then(setWatermarks).catch(() => {})
       getActiveWatermark().then(setAccountWatermark).catch(() => {})
@@ -161,12 +168,36 @@ export default function GallerySettings() {
       setGridSpacing(g.grid_spacing === 'regular' ? 'tight' : (g.grid_spacing || 'tight'))
       setLinkedClients((g.gallery_clients || []).map(gc => gc.clients).filter(Boolean))
       getClients().then(setAllClients).catch(() => {})
-    } catch {
-      setSaveState('error')
+    } catch (err) {
+      if (err?.code === 'gallery_locked') setLockedGate(err.gallery)
+      else setSaveState('error')
     } finally {
       setLoading(false)
       setTimeout(() => { isFirstLoad.current = false }, 100)
     }
+  }
+
+  // v1.7.3: lock this gallery with the account PIN (same PIN as the Pose Library).
+  async function applyLock(next) {
+    try {
+      await setGalleryLocked(id, next)
+      setIsLocked(next)
+      setToast({ message: next ? 'Gallery locked. It stays open here until the unlock timer runs out.' : 'Gallery unlocked for good.', type: 'success' })
+    } catch (err) {
+      setToast({ message: err.message || 'Could not change the lock', type: 'error' })
+    }
+  }
+  async function handleToggleLock(next) {
+    if (next) {
+      try {
+        const st = await getPinStatus()
+        if (!st.has_pin) { setPinDialog(true); return }
+      } catch (err) {
+        setToast({ message: err.message || 'Could not check your PIN', type: 'error' })
+        return
+      }
+    }
+    applyLock(next)
   }
 
   async function handleDeleteGallery() {
@@ -391,10 +422,13 @@ export default function GallerySettings() {
     </div>
   )
 
+  if (lockedGate) return <LockedGalleryScreen name={lockedGate.title} onUnlocked={() => { setLoading(true); load() }} />
+
   if (!gallery) return null
 
   return (
     <div className="max-w-2xl space-y-5">
+      {isLocked && <UnlockBar />}
       <PageBreadcrumb crumbs={buildGalleryCrumbs(gallery, folderAncestors, 'Settings')} />
 
       <div>
@@ -567,6 +601,11 @@ export default function GallerySettings() {
 
       {activeTab === 'access' && (
         <div className="space-y-4">
+          <SettingsSection title="Lock with PIN" description="Hide this gallery from your account until you enter your PIN. Clients with the link and password are not affected.">
+            <SettingsRow label="Lock this gallery" description="Photos, settings, passwords and activity stay hidden, even if someone signs in to your account">
+              <Toggle checked={isLocked} onChange={handleToggleLock} />
+            </SettingsRow>
+          </SettingsSection>
           <SettingsSection title="Password Protection" description="Require clients to enter a password before viewing the gallery">
             <SettingsRow label="Require password" description="Clients must enter a password to access">
               <Toggle checked={requirePassword} onChange={handleTogglePassword} />
@@ -801,6 +840,11 @@ export default function GallerySettings() {
       )}
 
       <SaveIndicator state={saveState} />
+      {pinDialog && (
+        <PinDialog mode="set" title="Choose a PIN"
+          description="This PIN guards locked galleries and locked pose folders."
+          onClose={() => setPinDialog(false)} onDone={() => applyLock(true)} />
+      )}
       {toast && (
         <div className="fixed bottom-20 right-6 z-50">
           <Toast message={toast.message} type={toast.type} onDismiss={() => setToast(null)} />
