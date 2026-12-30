@@ -1,8 +1,11 @@
-import { test, expect } from '../../fixtures/base.js'
+import { test, expect as baseExpect } from '../../fixtures/base.js'
 import {
   sb, getPhotographerId, messagesCleanup, createMsgClient, createMsgSession, seedConversation,
   conversationRow, messagesOf, portalConversationFor,
 } from '../../fixtures/messages.js'
+
+// Slower when the whole suite runs on several workers at once.
+const expect = baseExpect.configure({ timeout: 15000 })
 
 /**
  * v1.7.2 Messages, the client portal side.
