@@ -228,12 +228,13 @@ export async function updateBellNotificationPreference(photographerId, key, valu
 // email on, same convention as the bell and push preferences.
 export const EMAIL_PREFERENCE_DEFAULTS = {
   testimonial: true,
+  reply_email_delay_minutes: 10,
 }
 
 export async function getEmailNotificationPreferences(photographerId) {
   const { data, error } = await supabase
     .from('email_notification_preferences')
-    .select('testimonial')
+    .select('testimonial, reply_email_delay_minutes')
     .eq('photographer_id', photographerId)
     .maybeSingle()
   if (error) throw error
