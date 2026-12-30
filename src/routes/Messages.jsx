@@ -87,7 +87,9 @@ function ConversationRow({ c, selected, onOpen }) {
   const unread = isUnread(c) && !selected
   const count = Math.max(c.unread_count || 0, 1)
   const name = conversationName(c)
-  const youPrefix = c.last_message_from_photographer ? 'You: ' : ''
+  // Who wrote the last message: "You" for the studio, else the person's first name.
+  const theirName = (c.source === 'shot_list' ? (c.visitor_name || c.client?.first_name) : (c.client?.first_name || name)) || ''
+  const youPrefix = c.last_message_from_photographer ? 'You: ' : (theirName.trim().split(/\s+/)[0] ? `${theirName.trim().split(/\s+/)[0]}: ` : '')
   return (
     <button type="button" onClick={() => onOpen(c)} data-testid="messages-row" data-unread={unread ? 'true' : 'false'}
       aria-current={selected ? 'true' : undefined}
