@@ -75,6 +75,32 @@ export default function GalleryThread({ conv, isMobile, onBack, onChanged }) {
   const oneCommenter = useMemo(() => new Set((rows || []).filter(r => r.viewer_id)
     .map(r => (r.gallery_viewers?.email || r.gallery_viewers?.display_name || r.viewer_id).toLowerCase())).size <= 1, [rows])
 
+  // Each guest's own photo: a saved client with the same email as the guest.
+  const guestEmails = useMemo(() => [...new Set((rows || []).map(r => r.gallery_viewers?.email).filter(Boolean))].sort().join('|'), [rows])
+  const [keyByEmail, setKeyByEmail] = useState({})
+  const [photos, setPhotos] = useState({})
+  useEffect(() => {
+    if (!guestEmails) return
+    const list = guestEmails.split('|')
+    let cancelled = false
+    supabase.from('clients').select('email, avatar_r2_key').in('email', [...new Set([...list, ...list.map(e => e.toLowerCase())])])
+      .then(({ data }) => {
+        if (cancelled || !data) return
+        setKeyByEmail(Object.fromEntries(data.filter(c => c.email && c.avatar_r2_key).map(c => [c.email.toLowerCase(), c.avatar_r2_key])))
+      })
+    return () => { cancelled = true }
+  }, [guestEmails])
+  useEffect(() => {
+    const need = Object.values(keyByEmail).filter(k => !photos[k])
+    if (!need.length) return
+    let cancelled = false
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (cancelled || !session) return
+      need.forEach(k => getClientAvatarUrl(k, session.access_token).then(u => { if (!cancelled && u) setPhotos(p => ({ ...p, [k]: u })) }))
+    })
+    return () => { cancelled = true }
+  }, [keyByEmail, photos])
+
   const threads = useMemo(() => groupThreads(rows, images, readAt).map(t => (seen.includes(t.key) ? { ...t, unread: 0 } : t)), [rows, images, readAt, seen])
   const newestClientKey = useMemo(() => {
     let best = null
@@ -126,9 +152,12 @@ export default function GalleryThread({ conv, isMobile, onBack, onChanged }) {
         {!wide && <span style={{ marginLeft: 'auto' }}>{menu}</span>}
       </div>
       <div style={{ ...APP_CHAT_VARS, color: 'var(--text)', flex: 1, minHeight: 0, padding: '14px 20px' }}>
-        <Chat key={open.key} testId="gallery-thread-chat" itemTestId="gallery-thread-message" comments={toChat(open.cs)}
+        <Chat key={open.key} testId="gallery-thread-chat" itemTestId="gallery-thread-message" comments={toChat(open.cs).map((c, i) => {
+            const e = (open.cs[i].gallery_viewers?.email || '').toLowerCase()
+            return keyByEmail[e] ? { ...c, avatar_key: keyByEmail[e] } : c
+          })}
           canComment onPost={handlePost} placeholder={open.image ? 'Reply about this photo…' : 'Message about the whole gallery…'}
-          emptyText="No messages here yet." studioName="You" avatarUrl={() => (oneCommenter ? clientAvatar : null)} fill />
+          emptyText="No messages here yet." studioName="You" avatarUrl={key => (key ? photos[key] || null : (oneCommenter ? clientAvatar : null))} fill />
       </div>
     </div>
   )
