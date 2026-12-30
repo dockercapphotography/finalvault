@@ -2,7 +2,8 @@ import { test, expect } from '../../fixtures/base.js'
 import { createClient } from '@supabase/supabase-js'
 
 /**
- * v1.7.0 step 9 (sql/143): the client portal's Shot lists page. A list
+ * v1.7.0 step 9 (sql/143): a client's shot list in the portal. It shows on
+ * the session's page (the old /shot-lists link redirects there). A list
  * whose link is on shows with its pose count, note and access code; Open
  * goes to the shot list with the join form filled in; the sidebar dot and
  * "New" go away once the client has joined. Lists with the link off, and
@@ -69,7 +70,9 @@ test('the client sees their shot list, opens it with the form filled in, and the
   const cards = page.getByTestId('portal-shot-list')
   await expect(cards).toHaveCount(1, { timeout: 15000 })
   const card = cards.first()
-  await expect(card).toContainText(on.name)
+  // The old Shot lists link lands on the session's page, which shows the list.
+  await expect(page).toHaveURL(new RegExp(`/client/${client.portal_token}/sessions/${on.id}`))
+  await expect(page.getByTestId('portal-session')).toContainText(on.name)
   await expect(card).toContainText('1 pose')
   await expect(card).toContainText('pw note for the portal')
   await expect(card).toContainText('New')

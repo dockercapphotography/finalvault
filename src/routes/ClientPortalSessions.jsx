@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { MapPin, Search } from 'lucide-react'
+import { ListChecks, MapPin, Search } from 'lucide-react'
 import { usePortalData } from '../hooks/usePortalData.js'
 import { PortalScreens, InvoicePortalLayout } from '../components/invoices/PortalInvoiceParts.jsx'
 import { listPortalConversations, PORTAL_MESSAGES_CHANGED } from '../utils/portalMessages.js'
@@ -13,8 +13,16 @@ import { Chip, DateTile } from '../components/portal/PortalBits.jsx'
 
 const FILTER_LABEL = { all: 'All', upcoming: 'Upcoming', delivered: 'Delivered', past: 'Past' }
 
+// "Shot list: 7 of 12 picked" once the client has joined, "Shot list: 12 poses" before that.
+function shotListLine(l) {
+  const total = Number(l.pose_count || 0)
+  if (l.code_withheld && !l.joined) return 'Shot list: locked'
+  if (l.joined) return `Shot list: ${l.picked_count || 0} of ${total} picked`
+  return `Shot list: ${total} pose${total === 1 ? '' : 's'}`
+}
+
 function Row({ row, token }) {
-  const { session, status, open, galleries } = row
+  const { session, status, open, galleries, shotList } = row
   return (
     <Link to={`/client/${token}/sessions/${session.id}`} data-testid="sessions-row"
       className="flex items-center gap-3.5 flex-wrap"
@@ -29,6 +37,12 @@ function Row({ row, token }) {
           <p data-testid="sessions-row-place" className="flex items-start gap-1.5" style={{ margin: '3px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
             <MapPin size={14} style={{ flexShrink: 0, marginTop: 2 }} />
             <span style={{ minWidth: 0 }}>{session.location}</span>
+          </p>
+        )}
+        {shotList && (
+          <p data-testid="sessions-row-shotlist" className="flex items-center gap-1.5" style={{ margin: '3px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
+            <ListChecks size={14} style={{ flexShrink: 0 }} />
+            <span>{shotListLine(shotList)}</span>
           </p>
         )}
       </div>

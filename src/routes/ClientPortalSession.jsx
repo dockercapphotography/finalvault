@@ -5,7 +5,7 @@ import { usePortalData } from '../hooks/usePortalData.js'
 import { PortalScreens, InvoicePortalLayout } from '../components/invoices/PortalInvoiceParts.jsx'
 import { listPortalConversations, PORTAL_MESSAGES_CHANGED } from '../utils/portalMessages.js'
 import { lastMessageLine, needsSignature, sessionItems, sessionProgress, sessionStatus, todosFor } from '../utils/portalHome.js'
-import { portalShotListUrl } from '../utils/portalShotLists.js'
+import { ShotListCard, PoseGrid } from '../components/portal/PortalShotListBoard.jsx'
 import { btnPrimary, Chip, coverUrl, SessionWhen } from '../components/portal/PortalBits.jsx'
 import CopyCode from '../components/portal/CopyCode.jsx'
 import OpenGalleryLink from '../components/portal/OpenGalleryLink.jsx'
@@ -95,15 +95,14 @@ function Paperwork({ items, token }) {
 function ShotLists({ items, data }) {
   if (!items.shotLists.length) return null
   return (
-    <section data-testid="session-shotlist" style={card}>
-      <h2 style={{ ...cardTitle, marginBottom: 2 }}>Shot list</h2>
+    <div data-testid="session-shotlist" className="flex flex-col gap-5">
       {items.shotLists.map(l => (
-        <Line key={l.id} title={l.pose_count == null ? 'Shot list' : `${l.pose_count} pose${Number(l.pose_count) === 1 ? '' : 's'}`}
-          detail={l.intro_note ? l.intro_note : (l.joined ? 'You have joined' : 'Pick poses you like')}
-          chip={l.access_code ? <CopyCode label="Code" value={l.access_code} /> : (l.joined ? <Chip tone="ok">Joined</Chip> : <Chip tone="warn">Not joined</Chip>)}
-          action={<a href={portalShotListUrl(l, data.client)} style={linkStyle}>Open</a>} />
+        <div key={l.id} className="flex flex-col gap-4">
+          <ShotListCard list={l} client={data.client} showSession={false} />
+          <PoseGrid list={l} client={data.client} title="Poses" />
+        </div>
       ))}
-    </section>
+    </div>
   )
 }
 

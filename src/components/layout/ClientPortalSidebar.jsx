@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom'
-import { House, CalendarDays, Images, MessageSquare, FileText, Receipt, ClipboardList, ListChecks, MoreHorizontal } from 'lucide-react'
+import { House, CalendarDays, Images, MessageSquare, FileText, Receipt, ClipboardList, MoreHorizontal } from 'lucide-react'
 import PortalLogo from './PortalLogo.jsx'
 import PortalThemeToggle from './PortalThemeToggle.jsx'
 
@@ -44,23 +44,22 @@ export default function ClientPortalSidebar({
 
   const navItems = [
     { to: `/client/${token}/home`, label: 'Home', icon: House, count: 0 },
-    { to: `/client/${token}/sessions`, label: 'Sessions', icon: CalendarDays, count: 0 },
+    { to: `/client/${token}/sessions`, label: 'Sessions', icon: CalendarDays, count: pendingShotLists },
     { to: `/client/${token}/galleries`, label: 'Galleries', icon: Images, count: pendingGalleries },
     { to: `/client/${token}/messages`, label: 'Messages', icon: MessageSquare, count: pendingMessages },
     { to: `/client/${token}/contracts`, label: 'Contracts', icon: FileText, count: pendingContracts },
     { to: `/client/${token}/invoices`, label: 'Invoices', icon: Receipt, count: pendingInvoices },
     { to: `/client/${token}/questionnaires`, label: 'Questionnaires', icon: ClipboardList, count: pendingQuestionnaires },
-    { to: `/client/${token}/shot-lists`, label: 'Shot lists', icon: ListChecks, count: pendingShotLists },
   ]
 
   // The phone bar has room for a few sections. Everything else is behind
   // "More", whose badge adds up what is waiting inside it.
-  const moreCount = pendingContracts + pendingInvoices + pendingQuestionnaires + pendingShotLists
-  const moreActive = /\/(more|contracts|invoices|questionnaires|shot-lists)(\/|$)/.test(pathname)
+  const moreCount = pendingContracts + pendingInvoices + pendingQuestionnaires
+  const moreActive = /\/(more|contracts|invoices|questionnaires)(\/|$)/.test(pathname)
 
   const phoneItems = [
     { to: `/client/${token}/home`, label: 'Home', icon: House, count: 0 },
-    { to: `/client/${token}/sessions`, label: 'Sessions', icon: CalendarDays, count: 0 },
+    { to: `/client/${token}/sessions`, label: 'Sessions', icon: CalendarDays, count: pendingShotLists },
     { to: `/client/${token}/galleries`, label: 'Galleries', icon: Images, count: pendingGalleries },
     { to: `/client/${token}/messages`, label: 'Messages', icon: MessageSquare, count: pendingMessages },
   ]

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { FileText, Receipt, ClipboardList, ListChecks, ChevronRight } from 'lucide-react'
+import { FileText, Receipt, ClipboardList, ChevronRight } from 'lucide-react'
 import { getPortalData } from '../utils/clientApi.js'
 import { pendingInvoiceCount, invoicesOf, needsPayment } from '../utils/portalInvoices.js'
 import { formatMoney } from '../utils/invoiceApi.js'
@@ -113,7 +113,6 @@ export default function ClientPortalMore() {
 
   const sub = (n, one, none) => (n > 0 ? one : none)
   const owed = invoicesOf(data).filter(needsPayment).reduce((t, i) => t + Math.round(Number(i.balance_due) * 100), 0) / 100
-  const listCount = (data.shot_lists || []).length
 
   return (
     <ClientPortalLayout
@@ -134,9 +133,7 @@ export default function ClientPortalMore() {
           <Row to={`/client/${token}/invoices`} Icon={Receipt} label="Invoices"
             sub={sub(invoices, `${formatMoney(owed)} due`, 'Nothing to pay')} count={invoices} />
           <Row to={`/client/${token}/questionnaires`} Icon={ClipboardList} label="Questionnaires"
-            sub={sub(forms, `${forms} to fill in`, 'Nothing to fill in')} count={forms} />
-          <Row to={`/client/${token}/shot-lists`} Icon={ListChecks} label="Shot lists"
-            sub={listCount > 0 ? `${listCount} ${listCount === 1 ? 'list' : 'lists'}` : 'No lists yet'} count={0} last />
+            sub={sub(forms, `${forms} to fill in`, 'Nothing to fill in')} count={forms} last />
         </div>
 
         <div className="rounded-2xl p-4" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>

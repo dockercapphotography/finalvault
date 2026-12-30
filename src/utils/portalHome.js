@@ -223,7 +223,8 @@ export function buildSessionsList(data, token, conversations = [], { filter = 'a
   const rows = (data?.sessions || []).map(s => {
     const todos = todosFor(data, s.id, token)
     const open = todos.length + (unread.has(s.id) ? 1 : 0)
-    return { session: s, bucket: sessionBucket(s, now), status: sessionStatus(s, now), open, galleries: sessionItems(data, s.id).galleries.length }
+    const items = sessionItems(data, s.id)
+    return { session: s, bucket: sessionBucket(s, now), status: sessionStatus(s, now), open, galleries: items.galleries.length, shotList: items.shotLists[0] || null }
   })
   const counts = { all: rows.length, upcoming: 0, delivered: 0, past: 0 }
   for (const r of rows) counts[r.bucket] += 1
