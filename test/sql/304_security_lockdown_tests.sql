@@ -26,7 +26,7 @@ select t_eq('anon holds no table privileges except the public-page ones',
 select t_eq('anon column reads left: gallery id/owner and the public profile',
   (select json_agg(table_name || '.' || column_name order by table_name, column_name)::text from information_schema.column_privileges
     where table_schema = 'public' and grantee = 'anon'),
-  '["galleries.id", "galleries.photographer_id", "photographers.avatar_r2_key", "photographers.business_name", "photographers.display_name", "photographers.id", "photographers.logo_r2_key"]');
+  '["galleries.id", "galleries.photographer_id", "photographers.avatar_r2_key", "photographers.business_name", "photographers.display_name", "photographers.id", "photographers.logo_dark_r2_key", "photographers.logo_r2_key"]');
 select t_eq('signed-in users hold no TRUNCATE / TRIGGER / REFERENCES',
   (select count(*) from information_schema.role_table_grants
     where table_schema = 'public' and grantee = 'authenticated' and privilege_type in ('TRUNCATE', 'TRIGGER', 'REFERENCES')), 0::bigint);

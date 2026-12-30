@@ -9,10 +9,11 @@ end $$;
 grant execute on function t_eq(text, anyelement, anyelement) to authenticated, anon, service_role;
 
 -- A has an enabled microsite; B has none (only an account logo); C's microsite is off.
-insert into photographers (id, display_name, business_name, logo_r2_key) values
-  ('aaaaaaaa-0000-0000-0000-000000000001', 'Ann', 'Ann Studio', 'photographers/a/logo.png'),
-  ('bbbbbbbb-0000-0000-0000-000000000001', 'Bob', null, 'photographers/b/logo.png'),
-  ('cccccccc-0000-0000-0000-000000000001', 'Cat', 'Cat Co', null);
+-- Since 168 the dark logo lives on the photographer and the microsite follows it.
+insert into photographers (id, display_name, business_name, logo_r2_key, logo_dark_r2_key) values
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'Ann', 'Ann Studio', 'photographers/a/logo.png', 'photographers/a/dark.png'),
+  ('bbbbbbbb-0000-0000-0000-000000000001', 'Bob', null, 'photographers/b/logo.png', null),
+  ('cccccccc-0000-0000-0000-000000000001', 'Cat', 'Cat Co', null, null);
 insert into microsites (photographer_id, enabled, studio_name, logo_r2_key, logo_dark_r2_key, theme, accent_color) values
   ('aaaaaaaa-0000-0000-0000-000000000001', true, 'Ann Photography', null, 'photographers/a/dark.png', 'linen', '#aa5500'),
   ('cccccccc-0000-0000-0000-000000000001', false, 'Should not show', 'x', 'y', 'noir', '#000000');
