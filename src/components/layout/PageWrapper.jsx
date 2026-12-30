@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom'
 import Header from './Header.jsx'
 import Sidebar from './Sidebar.jsx'
 
-const VERSION = '1.7.1'
+const VERSION = '1.7.2'
 // __BUILD_DATE__ is injected by Vite's `define` at build time (see
 // vite.config.js) -- NOT computed here. Computing it here with `new
 // Date()` would run in the browser at page-load time, so it would show
@@ -115,6 +115,30 @@ export default function PageWrapper({ session, children, fill = false }) {
               </div>
               {/* Scrollable content */}
               <div className="overflow-y-auto px-6 py-4 space-y-5 text-sm" style={{ color: 'var(--text)' }}>
+                <Section title="v1.7.2 — December 29, 2026">
+                  <Group label="Messages">
+                    <Item>A new Messages inbox for every conversation with your clients, with an unread badge and a Source filter</Item>
+                    <Item>Chat with a client from their Client Portal, and from a Messages card on each session, with a chat on/off switch</Item>
+                    <Item>New messages arrive live, in the bell and as push notifications</Item>
+                    <Item>Clients get one email after you reply and go quiet, with a link back to the chat</Item>
+                    <Item>Hide a message, or lock a chat when the conversation is over</Item>
+                    <Item>Shot list comments show up in the same inbox</Item>
+                  </Group>
+                  <Group label="Client Portal">
+                    <Item>A fresh Client Portal with your logo, a Home page and a bottom bar on phones</Item>
+                    <Item>Each session gathers its galleries, invoices, contracts, questionnaires, shot list and messages in one place</Item>
+                    <Item>Add a dark logo on your Profile and the Client Portal uses it in dark theme</Item>
+                  </Group>
+                  <Group label="Pose Library and Sessions">
+                    <Item>The Pose Library opens on folder cards, and a folder can be locked with a PIN</Item>
+                    <Item>Tidy up your tags, with suggestions when a new tag looks like one you have</Item>
+                    <Item>Switch Sessions between Current and Past</Item>
+                  </Group>
+                  <Group label="Improvements">
+                    <Item>Chat shows who wrote the last message and the client's photo</Item>
+                    <Item>Security and reliability improvements throughout</Item>
+                  </Group>
+                </Section>
                 <Section title="v1.7.1 — December 26, 2026">
                   <Group label="Pose Library">
                     <Item>The Pose Library opens on folder cards with cover photos; open a folder to see its poses and tags</Item>
