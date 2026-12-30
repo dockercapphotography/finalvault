@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 import Header from './Header.jsx'
 import Sidebar from './Sidebar.jsx'
+import { useAppHeight, APP_HEIGHT } from '../../hooks/useAppHeight.js'
 
 const VERSION = '1.7.2'
 // __BUILD_DATE__ is injected by Vite's `define` at build time (see
@@ -14,6 +15,7 @@ const BUILD_DATE = new Date(__BUILD_DATE__).toLocaleDateString('en-US', {
 })
 
 export default function PageWrapper({ session, children, fill = false }) {
+  useAppHeight()
   const [showChangelog, setShowChangelog] = useState(false)
   const [notesCopied, setNotesCopied] = useState(false)
   const notesRef = useRef(null)
@@ -72,7 +74,7 @@ export default function PageWrapper({ session, children, fill = false }) {
   }, [location.key])
 
   return (
-    <div className="h-dvh flex" style={{ background: 'var(--bg)' }}>
+    <div className="flex" style={{ height: APP_HEIGHT, background: 'var(--bg)' }}>
       <Sidebar />
       <div className="flex-1 flex flex-col min-w-0">
         <Header session={session} />

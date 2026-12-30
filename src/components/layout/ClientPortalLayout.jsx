@@ -3,6 +3,7 @@ import ClientPortalSidebar from './ClientPortalSidebar.jsx'
 import { getPhotographerBranding } from '../../utils/clientApi.js'
 import { usePortalMessagesUnread } from '../../hooks/usePortalMessagesUnread.js'
 import { usePortalTheme } from '../../hooks/usePortalTheme.js'
+import { useAppHeight, APP_HEIGHT } from '../../hooks/useAppHeight.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -25,6 +26,7 @@ const brandingCache = new Map()
 // Sidebar directly rather than accepting it as a prop -- so this is a
 // parallel wrapper rather than a parameterized version of that one.
 export default function ClientPortalLayout({ token, photographerId, pendingContracts, pendingQuestionnaires, pendingInvoices, pendingShotLists, pendingGalleries = 0, fill = false, children }) {
+  useAppHeight()
   const unreadMessages = usePortalMessagesUnread(token)
   const { resolved: portalTheme } = usePortalTheme()
   const [branding, setBranding] = useState(() =>
@@ -51,7 +53,7 @@ export default function ClientPortalLayout({ token, photographerId, pendingContr
   }, [photographerId])
 
   return (
-    <div className={`fv-portal ${fill ? 'h-dvh' : 'min-h-screen'} flex`} data-pt={portalTheme} style={{ background: 'var(--bg)', color: 'var(--text)' }}>
+    <div className={`fv-portal ${fill ? '' : 'min-h-screen'} flex`} data-pt={portalTheme} style={{ ...(fill ? { height: APP_HEIGHT } : {}), background: 'var(--bg)', color: 'var(--text)' }}>
       <ClientPortalSidebar
         token={token}
         branding={branding}
