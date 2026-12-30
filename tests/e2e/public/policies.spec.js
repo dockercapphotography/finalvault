@@ -76,3 +76,27 @@ test.describe('Policy links — app footer', () => {
     await expect(page.getByRole('heading', { name: /terms of service/i })).toBeVisible()
   })
 })
+
+
+// ---------------------------------------------------------------------------
+// v1.7.2: the policies cover Messages, the Client Portal and shot lists
+// ---------------------------------------------------------------------------
+
+test.describe('Policy pages - v1.7.2 updates', () => {
+  test('Privacy Policy covers messages, shot lists and push notifications', async ({ page }) => {
+    await page.goto('/privacy')
+    await page.waitForLoadState('networkidle')
+    await expect(page.getByText('Last updated: December 29, 2026')).toBeVisible()
+    await expect(page.getByText('Messages sent to a photographer')).toBeVisible()
+    await expect(page.getByText('Browser push services')).toBeVisible()
+    await expect(page.getByText('A disabled account keeps its data')).toBeVisible()
+  })
+
+  test('Terms of Service cover messaging and disabled accounts', async ({ page }) => {
+    await page.goto('/terms')
+    await page.waitForLoadState('networkidle')
+    await expect(page.getByText('Last updated: December 29, 2026')).toBeVisible()
+    await expect(page.getByText('messaging between photographers and clients')).toBeVisible()
+    await expect(page.getByText('A disabled account cannot sign in')).toBeVisible()
+  })
+})

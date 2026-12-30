@@ -9,7 +9,7 @@ export default function PrivacyPolicy() {
             FinalVault
           </a>
           <h1 style={{ fontSize: 32, fontWeight: 700, color: '#1a0a3c', marginBottom: 8 }}>Privacy Policy</h1>
-          <p style={{ color: 'rgba(60,32,112,0.55)', fontSize: 14 }}>Last updated: June 1, 2026</p>
+          <p style={{ color: 'rgba(60,32,112,0.55)', fontSize: 14 }}>Last updated: December 29, 2026</p>
         </div>
 
         <div style={{ color: '#2a1254', fontSize: 15, lineHeight: 1.8 }}>
@@ -23,7 +23,7 @@ export default function PrivacyPolicy() {
             This policy applies to two types of users:
             <ul>
               <li><strong>Photographers</strong> — individuals who create accounts, upload images, and manage galleries.</li>
-              <li><strong>Clients</strong> — individuals who access galleries shared with them by a photographer. Clients do not create accounts.</li>
+              <li><strong>Clients</strong> — individuals who access galleries, shot lists, or a Client Portal shared with them by a photographer, and anyone who sends a photographer a message through FinalVault. Clients do not create accounts.</li>
             </ul>
           </Section>
 
@@ -37,11 +37,18 @@ export default function PrivacyPolicy() {
               <li>Images and files uploaded to galleries</li>
               <li>Gallery settings, watermark configurations, and email templates</li>
               <li>Notification preferences</li>
+              <li>Sessions, shot lists, pose library photos and tags, invoices, contracts, and questionnaires you create</li>
+              <li>Messages you send to clients</li>
+              <li>A push notification subscription for your browser or device, if you turn push notifications on</li>
             </ul>
             <strong>From clients:</strong>
             <ul>
               <li>Email address (entered at the gallery gate to access a shared gallery)</li>
               <li>Favorites and comments left on gallery images</li>
+              <li>Name and email address (entered to join a shot list or to open a Client Portal)</li>
+              <li>Messages sent to a photographer, and shot list favorites, comments, and photos a client uploads</li>
+              <li>Answers to questionnaires, and the typed name, signature, date, time, and IP address recorded when a contract is signed</li>
+              <li>Which messages, invoices, and shot lists have been opened or read, so the photographer can see what is new</li>
               <li>Gallery access activity (views, downloads, favorites, comments) — logged and visible to the photographer</li>
             </ul>
             <strong>Automatically collected:</strong>
@@ -58,6 +65,9 @@ export default function PrivacyPolicy() {
               <li>To deliver gallery access to clients on behalf of photographers</li>
               <li>To send activity digest emails and gallery expiry reminders to photographers</li>
               <li>To send gallery share emails to clients on behalf of photographers</li>
+              <li>To deliver messages between photographers and clients, and to send notifications about them, including a reply email to a client after a photographer replies</li>
+              <li>To send push notifications, bell notifications, and emails you have chosen to receive</li>
+              <li>To suggest tags, names, and descriptions for pose photos when a premium photographer asks for them</li>
               <li>To monitor application health and fix errors (via Sentry)</li>
               <li>To enforce rate limits and prevent abuse</li>
             </ul>
@@ -72,19 +82,21 @@ export default function PrivacyPolicy() {
             We share data only as necessary to operate the service:
             <ul>
               <li><strong>Supabase</strong> — database, authentication, and Edge Functions (United States)</li>
-              <li><strong>Cloudflare</strong> — R2 storage, Workers, and Pages (global CDN)</li>
+              <li><strong>Cloudflare</strong> — R2 storage, Workers, Pages (global CDN), and Workers AI, which is used only when a premium photographer asks for tag suggestions and processes that pose photo</li>
               <li><strong>Resend</strong> — transactional email delivery</li>
               <li><strong>Sentry</strong> — error monitoring and session replay</li>
+              <li><strong>Google</strong> — address lookup (Google Places) when an address is typed into a form</li>
+              <li><strong>Browser push services</strong> (such as those run by Apple, Google, and Mozilla) — deliver push notifications you turn on; they receive the notification text</li>
             </ul>
             We do not share your data with any other third parties.
           </Section>
 
           <Section title="Client Data and Photographer Responsibility">
-            When a photographer shares a gallery with a client, the client's email address and activity data are stored and made visible to that photographer. Photographers are responsible for ensuring they have appropriate permission to collect and display this data to their clients. FinalVault processes this data on behalf of photographers.
+            When a photographer shares a gallery with a client, the client's email address and activity data are stored and made visible to that photographer. Photographers are responsible for ensuring they have appropriate permission to collect and display this data to their clients. Messages, shot list comments, and photos a client sends are likewise stored and visible to the photographer, and a client can see the photographer's replies. FinalVault processes this data on behalf of photographers.
           </Section>
 
           <Section title="Data Retention">
-            Photographer account data is retained for as long as the account is active. If you delete your account, your data will be removed from our systems within 30 days, except where retention is required by law. Client email addresses and activity logs are retained as long as the associated gallery exists.
+            Photographer account data is retained for as long as the account is active. If you delete your account, your data will be removed from our systems within 30 days, except where retention is required by law. Client email addresses and activity logs are retained as long as the associated gallery exists. Messages, shot lists, and the activity around them are kept while the client, session, and photographer account they belong to exist, and are deleted when those are deleted. A message a photographer hides is removed from the conversation but kept until then. A disabled account keeps its data until it is re-enabled or deleted.
           </Section>
 
           <Section title="Security">

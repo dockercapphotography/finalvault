@@ -9,7 +9,7 @@ export default function TermsOfService() {
             FinalVault
           </a>
           <h1 style={{ fontSize: 32, fontWeight: 700, color: '#1a0a3c', marginBottom: 8 }}>Terms of Service</h1>
-          <p style={{ color: 'rgba(60,32,112,0.55)', fontSize: 14 }}>Last updated: June 1, 2026</p>
+          <p style={{ color: 'rgba(60,32,112,0.55)', fontSize: 14 }}>Last updated: December 29, 2026</p>
         </div>
 
         <div style={{ color: '#2a1254', fontSize: 15, lineHeight: 1.8 }}>
@@ -20,7 +20,7 @@ export default function TermsOfService() {
           </Section>
 
           <Section title="Description of Service">
-            FinalVault is a client gallery delivery platform that allows photographers to upload, organize, and share photo galleries with their clients. The Service includes gallery management, watermarking, client access controls, email delivery, and related features.
+            FinalVault is a client gallery delivery platform that allows photographers to upload, organize, and share photo galleries with their clients. The Service includes gallery management, watermarking, client access controls, shot lists, a pose library, a Client Portal, messaging between photographers and clients, invoices, contracts, email delivery, and related features.
           </Section>
 
           <Section title="Accounts">
@@ -29,7 +29,7 @@ export default function TermsOfService() {
               <li>You are responsible for maintaining the security of your account credentials.</li>
               <li>You must be at least 18 years old to create an account.</li>
               <li>You may not create accounts on behalf of others without their explicit permission.</li>
-              <li>We reserve the right to suspend or terminate accounts that violate these Terms.</li>
+              <li>We reserve the right to suspend, disable, or terminate accounts that violate these Terms, or that we reasonably believe are being used for spam or abuse. A disabled account cannot sign in, and its data is kept until the account is re-enabled or deleted.</li>
             </ul>
           </Section>
 
@@ -41,6 +41,8 @@ export default function TermsOfService() {
               <li>Harass, threaten, or harm other users or clients</li>
               <li>Attempt to gain unauthorized access to the Service or other users' data</li>
               <li>Use the Service to send unsolicited commercial email (spam)</li>
+              <li>Use messages, shot list comments, or any other feature to send unsolicited, deceptive, threatening, or abusive messages</li>
+              <li>Create accounts in bulk or with automated tools</li>
               <li>Attempt to circumvent rate limits, security measures, or access controls</li>
               <li>Use automated tools to scrape or abuse the Service</li>
             </ul>
@@ -55,10 +57,11 @@ export default function TermsOfService() {
           </Section>
 
           <Section title="Client Data">
-            When you share a gallery with a client, you are responsible for:
+            When you share a gallery, shot list, or Client Portal with a client, or message them through FinalVault, you are responsible for:
             <ul>
-              <li>Having appropriate permission to collect and process your client's email address</li>
-              <li>Informing your clients that their activity (views, favorites, downloads, comments) is logged and visible to you</li>
+              <li>Having appropriate permission to collect and process your client's name, email address, and messages</li>
+              <li>The messages you send through FinalVault and their content</li>
+              <li>Informing your clients that their activity (views, favorites, downloads, comments, shot list activity, messages) is logged and visible to you</li>
               <li>Complying with applicable privacy laws in your jurisdiction regarding client data</li>
             </ul>
           </Section>
