@@ -6,6 +6,7 @@ import Button from '../ui/Button.jsx'
 import RenameModal from '../ui/RenameModal.jsx'
 import Toggle from '../ui/Toggle.jsx'
 import CoverPhoto from './CoverPhoto.jsx'
+import SignStyle from './SignStyle.jsx'
 import { drawSign, printSign, saveBlob, SIGN_H, SIGN_W, signPdf } from './sign.js'
 import { ORDER_METHODS, methodLabel, printedOrderUrl } from '../../utils/orderApi.js'
 import { parseMoneyInput } from '../../utils/invoiceApi.js'
@@ -51,12 +52,13 @@ export default function OrderCode({ page, event, rows, profile, userId, onPage, 
     studio: profile.business_name || profile.display_name || '', logoKeys: [profile.logo_dark_r2_key, profile.logo_r2_key], headline: page.headline, url,
     items: rows.filter(r => r.visible && r.on_sign && r.item.active).map(r => ({ name: r.item.name, price: r.item.default_unit_price, blurb: r.blurb || r.choices.map(c => c.name).join(', ') })),
     methods: on.map(m => (m.id === 'cash' ? 'cash' : m.label)),
-    tips: page.tips_on && page.tip_on_sign,
+    tips: page.tips_on && page.tip_on_sign, style: page.sign_style,
   })
   useEffect(() => {
     let stale = false
-    drawSign(JSON.parse(signData)).then(cv => { if (!stale) { setSign(cv); setSignError(false) } }).catch(() => { if (!stale) setSignError(true) })
-    return () => { stale = true }
+    // A color picker sends many changes in a row; draw once it slows down.
+    const timer = setTimeout(() => drawSign(JSON.parse(signData)).then(cv => { if (!stale) { setSign(cv); setSignError(false) } }).catch(() => { if (!stale) setSignError(true) }), 80)
+    return () => { stale = true; clearTimeout(timer) }
   }, [signData])
   useEffect(() => {
     const cv = preview.current
@@ -112,12 +114,13 @@ export default function OrderCode({ page, event, rows, profile, userId, onPage, 
             <Toggle checked={page.tip_on_sign} onChange={tip_on_sign => onPage({ tip_on_sign })} label="Say “Tips welcome” on the sign" testId="tips-sign" />
           </>}
         </Box>
-        <Box title="Look">
+        <Box title="Order page look">
           <label className="block text-sm font-medium" style={text}>Headline<span className="block mt-1.5 font-normal"><SavedField value={page.headline} maxLength={40} onSave={headline => onPage({ headline })} /></span></label>
           <div><h3 className="text-sm font-medium" style={{ ...text, margin: '0 0 8px' }}>Photo at the top</h3>
             <CoverPhoto page={page} userId={userId} onPage={onPage} onOldPhoto={onOldPhoto} />
           </div>
         </Box>
+        <Box title="Sign style"><SignStyle saved={page.sign_style} onChange={(sign_style, soon) => onPage({ sign_style }, soon)} /></Box>
         <Box title="Receipts"><Toggle checked={page.cash_receipts} onChange={cash_receipts => onPage({ cash_receipts })} label="Email a receipt for cash orders" description="Sent when you mark the order paid. Venmo and PayPal send their own." /></Box>
       </div>
       <section aria-label="Sign" className="w-full lg:w-[400px] shrink-0 rounded-xl p-6 flex flex-col items-center gap-5 lg:sticky lg:top-4" style={{ background: 'var(--surface-raised)' }}>

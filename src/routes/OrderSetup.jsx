@@ -50,9 +50,11 @@ export default function OrderSetup({ session }) {
       const l = later.current
       clearTimeout(l.timer)
       l.fields = { ...l.fields, ...fields }
-      l.timer = setTimeout(() => { const f = l.fields; l.fields = {}; updateOrderPage(userId, f).catch(() => setError(FAILED)) }, 500)
+      l.timer = setTimeout(() => { const f = l.fields; l.fields = {}; if (Object.keys(f).length) updateOrderPage(userId, f).catch(() => setError(FAILED)) }, 500)
       return true
     }
+    // A slower save that is still waiting must not undo this one.
+    for (const k of Object.keys(fields)) delete later.current.fields[k]
     try {
       await updateOrderPage(userId, fields)
       return true
