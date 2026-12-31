@@ -84,13 +84,21 @@ function SessionsBody({ token, data }) {
         <p style={{ margin: '6px 0 0', fontSize: 15, color: 'var(--text-muted)' }}>Everything for each of your shoots, in one place.</p>
       </header>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter sessions">
+      {/* Search sits above the filters, full width (capped on big screens), so it
+          never drops onto its own ragged line when the filters wrap. The filters
+          stay on one swipeable row. */}
+      <div className="space-y-3">
+        <label className="flex items-center gap-2.5" style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: '11px 14px', maxWidth: 460 }}>
+          <Search size={16} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+          <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search sessions" aria-label="Search sessions" data-testid="sessions-search"
+            style={{ border: 'none', outline: 'none', background: 'transparent', color: 'var(--text)', fontSize: 15, width: '100%', minWidth: 0 }} />
+        </label>
+        <div className="flex gap-1.5" role="tablist" aria-label="Filter sessions" style={{ overflowX: 'auto', paddingBottom: 2, scrollbarWidth: 'none' }}>
           {SESSION_FILTERS.map(f => (
             <button key={f} type="button" role="tab" aria-selected={filter === f} data-testid={`sessions-filter-${f}`}
               onClick={() => setFilter(f)}
               style={{
-                border: '1px solid var(--border)', borderRadius: 999, padding: '6px 13px', fontSize: 13, fontWeight: 600, cursor: 'pointer',
+                border: '1px solid var(--border)', borderRadius: 999, padding: '6px 13px', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0,
                 background: filter === f ? 'var(--accent)' : 'var(--surface)',
                 color: filter === f ? 'var(--accent-fg)' : 'var(--text-secondary)',
               }}>
@@ -98,11 +106,6 @@ function SessionsBody({ token, data }) {
             </button>
           ))}
         </div>
-        <label className="flex items-center gap-2" style={{ marginLeft: 'auto', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, padding: '7px 12px', flex: '0 1 240px' }}>
-          <Search size={15} style={{ color: 'var(--text-muted)' }} />
-          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search sessions" data-testid="sessions-search"
-            style={{ border: 'none', outline: 'none', background: 'transparent', color: 'var(--text)', fontSize: 14, width: '100%' }} />
-        </label>
       </div>
 
       <section style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 16, overflow: 'hidden' }}>
