@@ -100,7 +100,7 @@ Deno.serve(async (req) => {
     }
 
     const baseUrl = await getPublicBaseUrl(supabase, conv.photographer_id)
-    const openUrl = `${baseUrl}/client/${encodeURIComponent(client.portal_token)}/messages/${encodeURIComponent(conv.session_id)}`
+    const openUrl = `${baseUrl}/client/${encodeURIComponent(client.portal_token)}/messages/${conv.session_id ? encodeURIComponent(conv.session_id) : 'general'}`
     const stopUrl = `${baseUrl}/stop-message-emails?u=${encodeURIComponent(conv.unsubscribe_token)}`
     const fnUrl = `${Deno.env.get('SUPABASE_URL')}/functions/v1/send-message-replies`
     const sessionName = (conv.session as { name?: string } | null)?.name || ''

@@ -10,6 +10,11 @@ import { getStoredPortalPassword } from './clientApi.js'
 
 export const PORTAL_MESSAGES_CHANGED = 'fv-portal-messages-changed'
 
+// The General conversation (no session) has no id in the database; the page
+// and the web address call it 'general', and the functions get null.
+export const GENERAL = 'general'
+const sid = id => (id === GENERAL ? null : id)
+
 // The "Stop these emails" link in a reply email (sql/162). Returns { ok, session_name }.
 export async function stopMessageReplyEmails(unsubscribeToken) {
   const { data, error } = await supabase.rpc('stop_message_reply_emails', { p_unsubscribe: unsubscribeToken })
@@ -47,25 +52,25 @@ async function call(fn, token, args = {}) {
 // The client's sessions that have chat on, with where each conversation stands.
 export async function listPortalConversations(token) {
   const data = await call('portal_get_conversations', token)
-  return data.conversations || []
+  return (data.conversations || []).map(c => ({ ...c, session_id: c.session_id ?? GENERAL }))
 }
 
 // One session's messages (an empty list when nobody has written yet).
 export async function getPortalMessages(token, sessionId) {
-  return call('portal_get_messages', token, { p_session_id: sessionId })
+  return call('portal_get_messages', token, { p_session_id: sid(sessionId) })
 }
 
 // clientMsgId makes a repeated send (double tap, retry) add one message.
 export async function sendPortalMessage(token, sessionId, body, clientMsgId = crypto.randomUUID()) {
   const data = await call('portal_send_message', token, {
-    p_session_id: sessionId, p_body: body, p_client_msg_id: clientMsgId,
+    p_session_id: sid(sessionId), p_body: body, p_client_msg_id: clientMsgId,
   })
   announcePortalMessagesChanged()
   return data
 }
 
 export async function markPortalRead(token, sessionId) {
-  await call('portal_mark_read', token, { p_session_id: sessionId })
+  await call('portal_mark_read', token, { p_session_id: sid(sessionId) })
   announcePortalMessagesChanged()
 }
 

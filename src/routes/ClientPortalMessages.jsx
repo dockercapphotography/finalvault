@@ -4,7 +4,7 @@ import { ChevronLeft, MessageSquare } from 'lucide-react'
 import Chat from '../components/chat/Chat.jsx'
 import { getPortalData } from '../utils/clientApi.js'
 import {
-  listPortalConversations, getPortalMessages, sendPortalMessage, markPortalRead,
+  listPortalConversations, getPortalMessages, sendPortalMessage, markPortalRead, GENERAL,
 } from '../utils/portalMessages.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
@@ -134,10 +134,12 @@ function Thread({ token, conv, place, showBack, onBack, onChanged }) {
             <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{[conv.session_date && dateLabel(conv.session_date), place].filter(Boolean).join(' \u00b7 ')}</div>
           )}
         </div>
-        <Link to={`/client/${token}/sessions/${sessionId}`} data-testid="portal-messages-open-session"
-          style={{ marginLeft: 'auto', flexShrink: 0, fontSize: 13, fontWeight: 600, color: 'var(--link)', textDecoration: 'none' }}>
-          Open session
-        </Link>
+        {sessionId !== GENERAL && (
+          <Link to={`/client/${token}/sessions/${sessionId}`} data-testid="portal-messages-open-session"
+            style={{ marginLeft: 'auto', flexShrink: 0, fontSize: 13, fontWeight: 600, color: 'var(--link)', textDecoration: 'none' }}>
+            Open session
+          </Link>
+        )}
       </div>
 
       <div style={{ ...CHAT_VARS, color: 'var(--text)', flex: 1, minHeight: 0, padding: '14px 16px' }}>
@@ -280,7 +282,7 @@ export default function ClientPortalMessages() {
             <h1 style={{ margin: 0, fontSize: 30, fontWeight: 700, letterSpacing: '-.02em', color: 'var(--text)' }}>Messages</h1>
             {list.length > 0 && (
               <p style={{ color: 'var(--text-muted)', margin: '6px 0 0', fontSize: 15 }}>
-                Write to your photographer about your session.
+                Write to your photographer, in General or about a session.
               </p>
             )}
           </div>
@@ -293,7 +295,7 @@ export default function ClientPortalMessages() {
             <MessageSquare size={28} style={{ color: 'var(--text-muted)', marginBottom: 10 }} />
             <p className="text-sm font-medium" style={{ color: 'var(--text)', margin: 0 }}>No messages yet</p>
             <p className="text-xs" style={{ color: 'var(--text-muted)', margin: '4px 0 0', maxWidth: 320 }}>
-              When your photographer has a session with you, you can write to them here.
+              Messages are turned off for now. Contact your photographer another way.
             </p>
             {error && <p role="alert" style={{ margin: '12px 0 0', fontSize: 12, color: 'var(--danger)' }}>{error}</p>}
           </div>

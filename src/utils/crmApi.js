@@ -24,7 +24,7 @@ export async function getClient(id) {
   return data
 }
 
-export async function createClient({ firstName, lastName, email, phone, address, city, state, zip, notes, tags, pronouns }) {
+export async function createClient({ firstName, lastName, email, phone, address, city, state, zip, notes, tags, pronouns, chatEnabled }) {
   const { data: { user } } = await supabase.auth.getUser()
   const { data, error } = await supabase
     .from('clients')
@@ -63,6 +63,7 @@ export async function updateClient(id, { firstName, lastName, email, phone, addr
   if (notes !== undefined) updates.notes = notes?.trim() || null
   if (tags !== undefined) updates.tags = tags?.length ? tags : null
   if (pronouns !== undefined) updates.pronouns = pronouns || null
+  if (chatEnabled !== undefined) updates.chat_enabled = !!chatEnabled
 
   const { data, error } = await supabase
     .from('clients')

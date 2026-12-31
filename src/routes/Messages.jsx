@@ -83,7 +83,8 @@ function whenLabel(iso) {
 
 function subjectOf(c) {
   if (c.session?.name) return c.session.name
-  return c.source === 'website' ? 'Website message' : ''
+  if (c.source === 'website') return 'Website message'
+  return c.source === 'portal' ? 'General' : ''
 }
 
 function ConversationRow({ c, selected, onOpen }) {

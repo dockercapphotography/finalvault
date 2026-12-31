@@ -41,8 +41,8 @@ insert into sessions (id, photographer_id, client_id, name, session_date, chat_e
 \echo '── chat is on by default; the client sees only sessions with chat on'
 select t_eq('sessions.chat_enabled defaults to true',
   (select column_default from information_schema.columns where table_name = 'sessions' and column_name = 'chat_enabled'), 'true');
-select t_eq('the client lists one session (chat-off one is left out)',
-  json_array_length(portal_get_conversations('tok-c1', null)->'conversations'), 1);
+select t_eq('the client lists General and one session (chat-off one is left out)',
+  json_array_length(portal_get_conversations('tok-c1', null)->'conversations'), 2);
 select t_eq('no conversation yet', (portal_get_conversations('tok-c1', null)->'conversations'->0->>'conversation_id') is null, true);
 
 \echo '── the client sends'

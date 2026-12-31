@@ -43,7 +43,10 @@ export async function createMsgClient(pid, overrides = {}) {
   const id = uid()
   const { data, error } = await sb().from('clients').insert({
     photographer_id: pid, first_name: PW_MSG_CLIENT, last_name: `Client ${id}`, email: `pw-msg-v172-${id}@example.com`,
-    portal_token: crypto.randomUUID().replace(/-/g, ''), updated_at: new Date().toISOString(), ...overrides,
+    portal_token: crypto.randomUUID().replace(/-/g, ''), updated_at: new Date().toISOString(),
+    // The General conversation (v1.7.3) is off for these test clients so the session specs keep their lists;
+    // the General specs turn it on with { chat_enabled: true }.
+    chat_enabled: false, ...overrides,
   }).select().single()
   if (error) throw new Error(error.message)
   return { ...data, fullName: `${data.first_name} ${data.last_name}` }
@@ -124,6 +127,12 @@ export async function conversationRow(id) {
 export async function messagesOf(conversationId) {
   const { data } = await sb().from('messages').select('*').eq('conversation_id', conversationId).order('created_at')
   return data || []
+}
+
+// The General conversation (no session) for a client.
+export async function generalConversationFor(clientId) {
+  const { data } = await sb().from('conversations').select('*').is('session_id', null).eq('client_id', clientId).eq('source', 'portal').maybeSingle()
+  return data
 }
 
 export async function portalConversationFor(sessionId, clientId) {

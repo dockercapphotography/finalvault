@@ -25,6 +25,7 @@ import { getClientReviews, REVIEW_PILLS, reviewState } from '../utils/reviewApi.
 import { formatDate, formatPhone } from '../utils/formatters.js'
 import Button from '../components/ui/Button.jsx'
 import Badge from '../components/ui/Badge.jsx'
+import Toggle from '../components/ui/Toggle.jsx'
 import Toast from '../components/ui/Toast.jsx'
 import PageBreadcrumb from '../components/ui/PageBreadcrumb.jsx'
 
@@ -878,7 +879,7 @@ function PortalPasswordSection({ client, onToast }) {
   )
 }
 
-function PortalLinkCard({ client, onToast, onTokenChange }) {
+function PortalLinkCard({ client, onToast, onTokenChange, onChatChange }) {
   const [loading, setLoading] = useState(false)
   const [copied, setCopied] = useState(false)
   const [confirmRegen, setConfirmRegen] = useState(false)
@@ -899,6 +900,15 @@ function PortalLinkCard({ client, onToast, onTokenChange }) {
       onToast({ message: err.message, type: 'error' })
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function handleChat(on) {
+    try {
+      await updateClient(client.id, { chatEnabled: on })
+      onChatChange(on)
+    } catch (err) {
+      onToast({ message: err.message, type: 'error' })
     }
   }
 
@@ -972,6 +982,13 @@ function PortalLinkCard({ client, onToast, onTokenChange }) {
           </div>
         )}
       </div>
+      {portalUrl && (
+        <div className="px-5 py-4" style={{ background: 'var(--surface)', borderTop: '1px solid var(--border)' }}>
+          <Toggle checked={client.chat_enabled !== false} onChange={handleChat} testId="client-chat-toggle"
+            label="Messages"
+            description="Let this client write to you from their portal, even without a session (shown as General). Off hides General in their portal; what is already said stays. Each session has its own Messages setting." />
+        </div>
+      )}
       {portalUrl && <PortalPasswordSection client={client} onToast={onToast} />}
     </div>
   )
@@ -1313,6 +1330,7 @@ export default function ClientDetail() {
         client={client}
         onToast={setToast}
         onTokenChange={token => setClient(prev => ({ ...prev, portal_token: token }))}
+        onChatChange={on => setClient(prev => ({ ...prev, chat_enabled: on }))}
       />
 
       {/* Galleries */}

@@ -128,7 +128,7 @@ test.describe('Client portal Messages: the list', () => {
     await page.goto(`/client/${client.portal_token}/messages`)
     await ready(page)
     await expect(page.getByTestId('portal-messages-empty')).toContainText('No messages yet')
-    await expect(page.getByTestId('portal-messages-empty')).toContainText('When your photographer has a session with you, you can write to them here.')
+    await expect(page.getByTestId('portal-messages-empty')).toContainText('Messages are turned off for now.')
   })
 
   test('a session with chat turned off is not listed and its thread is not available', async ({ page }) => {
