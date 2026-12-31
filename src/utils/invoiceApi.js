@@ -303,7 +303,7 @@ export async function getSessionInvoices(sessionId) {
 export async function getClientInvoicesForContracts(clientId) {
   const [{ data: rows, error }, { data: totals, error: tErr }] = await Promise.all([
     supabase.from('invoices')
-      .select('id, invoice_number, status, session_id, due_date, invoice_payment_schedule(sequence, amount, due_date), invoice_line_items(title, sort_order)')
+      .select('id, invoice_number, status, session_id, due_date, invoice_payment_schedule(sequence, amount, due_date), invoice_line_items(title, quantity, unit_price, unit_label, sort_order)')
       .eq('client_id', clientId)
       .neq('status', 'void')
       .order('invoice_number', { ascending: false }),
@@ -316,9 +316,11 @@ export async function getClientInvoicesForContracts(clientId) {
   const byId = Object.fromEntries((totals || []).map(t => [t.invoice_id, t]))
   return (rows || []).map(r => {
     const sched = [...(r.invoice_payment_schedule || [])].sort((a, b) => a.sequence - b.sequence)
-    const firstLine = [...(r.invoice_line_items || [])].sort((a, b) => a.sort_order - b.sort_order)[0]
+    const sortedLines = [...(r.invoice_line_items || [])].sort((a, b) => a.sort_order - b.sort_order)
+    const firstLine = sortedLines[0]
     const t = byId[r.id] || {}
     return {
+      line_items: sortedLines,
       id: r.id, invoice_number: r.invoice_number, status: r.status, session_id: r.session_id,
       label: firstLine?.title || '',
       total: Number(t.total || 0),

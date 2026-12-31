@@ -300,6 +300,29 @@ export function resolveTemplateVariables(body, { photographer, client, gallery, 
   const fmtInvoiceMoney = (v) => v != null && v !== ''
     ? Number(v).toLocaleString('en-US', { style: 'currency', currency: 'USD' })
     : ''
+  // v1.7.3: {{invoice_summary}} and {{invoice_details}}, one item per line, from
+  // the invoice picked when sending. Both are blank with no invoice picked.
+  let invoiceSummary = ''
+  let invoiceDetails = ''
+  if (invoice) {
+    const sum = [`Invoice #${invoice.invoice_number}`, `Total: ${fmtInvoiceMoney(invoice.total)}`]
+    // Only an invoice with a payment schedule has a first and a final payment.
+    if (invoice.first_payment != null) {
+      sum.push(`First payment: ${fmtInvoiceMoney(invoice.first_payment)}`)
+      sum.push(`Final payment: ${fmtInvoiceMoney(invoice.final_payment)}${invoice.final_due_date ? `, due ${fmtDate(invoice.final_due_date)}` : ''}`)
+    }
+    sum.push(`Balance due: ${fmtInvoiceMoney(invoice.balance_due)}${invoice.due_date ? ` by ${fmtDate(invoice.due_date)}` : ''}`)
+    invoiceSummary = sum.join('\n')
+
+    invoiceDetails = (invoice.line_items || []).map(l => {
+      const qty = Number(l.quantity)
+      const price = Number(l.unit_price)
+      const amount = Math.round(qty * price * 100) / 100
+      const unit = (l.unit_label || '').trim()
+      const how = qty === 1 && !unit ? '' : ` (${qty} x ${fmtInvoiceMoney(price)}${unit ? ` / ${unit}` : ''})`
+      return `${l.title}${how}: ${fmtInvoiceMoney(amount)}`
+    }).join('\n')
+  }
   // "14:30:00" -> "2:30 PM"
   const fmtTime = (t) => { const [h, m] = t.split(':'); const hour = parseInt(h); return `${hour % 12 || 12}:${m} ${hour >= 12 ? 'PM' : 'AM'}` }
 
@@ -340,12 +363,32 @@ export function resolveTemplateVariables(body, { photographer, client, gallery, 
     invoice_first_payment: fmtInvoiceMoney(invoice?.first_payment),
     invoice_final_payment: fmtInvoiceMoney(invoice?.final_payment),
     invoice_final_due_date: invoice?.final_due_date ? fmtDate(invoice.final_due_date) : '',
+    invoice_summary: invoiceSummary,
+    invoice_details: invoiceDetails,
     // Never had a source -- hidden from the variable picker, but kept
     // resolving to blank so a saved template using it doesn't show the raw tag.
     cancellation_days: '',
   }
 
-  return body.replace(/\{\{(\w+)\}\}/g, (match, key) => {
+  // A line that holds only {{invoice_summary}} or {{invoice_details}} goes away
+  // entirely when there is nothing to put in it (no invoice picked), with one
+  // of the blank lines around it, so no gap is left in the contract.
+  const lines = body.split('\n')
+  const kept = []
+  let skipBlank = false
+  for (const line of lines) {
+    const only = line.trim().match(/^\{\{(invoice_summary|invoice_details)\}\}$/)
+    if (only && !vars[only[1]]) {
+      skipBlank = kept.length > 0 && kept[kept.length - 1].trim() === ''
+      continue
+    }
+    if (skipBlank && line.trim() === '') { skipBlank = false; continue }
+    skipBlank = false
+    kept.push(line)
+  }
+  const resolvedBody = kept.join('\n')
+
+  return resolvedBody.replace(/\{\{(\w+)\}\}/g, (match, key) => {
     return Object.prototype.hasOwnProperty.call(vars, key) ? vars[key] : match
   })
 }

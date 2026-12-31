@@ -63,6 +63,62 @@ test('Send Contract fills session and invoice variables in the preview', async (
   }
 })
 
+test('{{invoice_summary}} and {{invoice_details}} fill in one item per line', async ({ page }) => {
+  const client = await createInvoiceClient()
+  const session = await createInvoiceSession(client.id)
+  const inv = await createInvoice({
+    clientId: client.id, sessionId: session.id,
+    lines: [{ title: 'Wedding coverage', unit_price: 1200 }, { title: 'Second shooter', unit_price: 150, quantity: 2 }],
+    schedule: [{ amount: 500, due_date: '2026-12-01' }, { amount: 1000, due_date: '2027-06-01' }],
+  })
+  const template = await createTemplate('Before\n\n{{invoice_summary}}\n\n{{invoice_details}}\n\nAfter')
+  try {
+    await page.goto(`/sessions/${session.id}`)
+    await page.getByRole('button', { name: 'Send Contract' }).click()
+    await expect(page.getByTestId('contract-invoice-picker')).toHaveValue(inv.id)
+    await page.getByText('Select a template...').click()
+    await page.getByText(template.name).click()
+    await page.getByRole('button', { name: /Continue/ }).click()
+
+    const preview = page.getByTestId('contract-review-body')
+    await expect(preview.getByText(`Invoice #${inv.invoice_number}`, { exact: true })).toBeVisible()
+    await expect(preview.getByText('Total: $1,500.00', { exact: true })).toBeVisible()
+    await expect(preview.getByText('First payment: $500.00', { exact: true })).toBeVisible()
+    await expect(preview.getByText('Final payment: $1,000.00, due June 1, 2027', { exact: true })).toBeVisible()
+    await expect(preview.getByText('Balance due: $1,500.00', { exact: false })).toBeVisible()
+    await expect(preview.getByText('Wedding coverage: $1,200.00', { exact: true })).toBeVisible()
+    await expect(preview.getByText('Second shooter (2 x $150.00): $300.00', { exact: true })).toBeVisible()
+    await expect(page.getByText("Some variables couldn't be filled in")).toHaveCount(0)
+  } finally {
+    await sb().from('contract_templates').delete().eq('id', template.id)
+    await cleanupInvoices({ clientIds: [client.id], sessionIds: [session.id] })
+  }
+})
+
+test('with no invoice, the two invoice tags leave no empty gap in the contract', async ({ page }) => {
+  const client = await createInvoiceClient()
+  const session = await createInvoiceSession(client.id)
+  const template = await createTemplate('Before\n\n{{invoice_summary}}\n\n{{invoice_details}}\n\nAfter')
+  try {
+    await page.goto(`/sessions/${session.id}`)
+    await page.getByRole('button', { name: 'Send Contract' }).click()
+    await page.getByText('Select a template...').click()
+    await page.getByText(template.name).click()
+    await page.getByRole('button', { name: /Continue/ }).click()
+
+    const preview = page.getByTestId('contract-review-body')
+    await expect(preview).toContainText('Before')
+    await expect(preview).toContainText('After')
+    await expect(preview).not.toContainText('Invoice #')
+    await expect(preview).not.toContainText('{{')
+    // Before, one blank spacer, After: the two tag lines are gone, not left empty.
+    await expect(preview.locator('div[style*="height:0.8em"]')).toHaveCount(1)
+  } finally {
+    await sb().from('contract_templates').delete().eq('id', template.id)
+    await cleanupInvoices({ clientIds: [client.id], sessionIds: [session.id] })
+  }
+})
+
 test('inserting a variable keeps the contract body scrolled in place', async ({ page }) => {
   await page.goto('/account?tab=templates')
   const section = page.locator('div.rounded-xl').filter({ has: page.getByRole('heading', { name: 'Contract Templates' }) })
