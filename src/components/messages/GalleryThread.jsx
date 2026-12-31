@@ -4,6 +4,7 @@ import { ChevronLeft, ExternalLink, MoreHorizontal } from 'lucide-react'
 import Chat, { ChatAvatar } from '../chat/Chat.jsx'
 import PortalMenu from '../ui/PortalMenu.jsx'
 import GalleryPhotoThumb from './GalleryPhotoThumb.jsx'
+import GalleryCoverAvatar from './GalleryCoverAvatar.jsx'
 import { addPhotographerReply } from '../../utils/galleryApi.js'
 import { getClientAvatarUrl } from '../../utils/crmApi.js'
 import { supabase } from '../../supabaseClient.js'
@@ -170,7 +171,7 @@ export default function GalleryThread({ conv, isMobile, onBack, onChanged }) {
             <button type="button" onClick={onBack} aria-label="Back to messages" data-testid="messages-back"
               style={{ background: 'none', border: 'none', color: 'var(--text)', cursor: 'pointer', padding: 4, display: 'inline-flex' }}><ChevronLeft size={22} /></button>
           )}
-          <ChatAvatar name={title} url={null} size={36} />
+          <GalleryCoverAvatar name={title} coverKey={conv.cover_r2_key} size={36} />
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Gallery comments{rows ? ` · ${count} ${count === 1 ? 'comment' : 'comments'}` : ''}</div>

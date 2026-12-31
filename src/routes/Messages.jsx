@@ -6,6 +6,7 @@ import PortalMenu from '../components/ui/PortalMenu.jsx'
 import Chat, { ChatAvatar } from '../components/chat/Chat.jsx'
 import GalleryThread from '../components/messages/GalleryThread.jsx'
 import ClientAvatarCircle from '../components/ui/ClientAvatarCircle.jsx'
+import GalleryCoverAvatar from '../components/messages/GalleryCoverAvatar.jsx'
 import { supabase } from '../supabaseClient.js'
 import { getClientAvatarUrl } from '../utils/crmApi.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
@@ -102,7 +103,9 @@ function ConversationRow({ c, selected, onOpen }) {
         border: 'none', borderBottom: '1px solid var(--border)', fontFamily: 'inherit', color: 'var(--text)',
         background: selected ? 'rgba(99,102,241,0.08)' : 'var(--surface)',
       }}>
-      {c.client ? <ClientAvatarCircle client={c.client} size={40} /> : <ChatAvatar name={name} url={null} size={40} />}
+      {c.client ? <ClientAvatarCircle client={c.client} size={40} />
+        : c.source === 'gallery' ? <GalleryCoverAvatar name={name} coverKey={c.cover_r2_key} size={40} />
+        : <ChatAvatar name={name} url={null} size={40} />}
       <span style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 3 }}>
         <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
           <span style={{ fontSize: 14, fontWeight: unread ? 600 : 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>

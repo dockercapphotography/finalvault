@@ -87,10 +87,23 @@ async function listGalleryThreads() {
   try {
     const { data, error } = await supabase.rpc('photographer_gallery_threads')
     if (error) return []
+    // Each gallery's cover photo, for the round picture. Best effort: with no
+    // cover (or if this lookup fails) the row just shows the initials.
+    const covers = {}
+    try {
+      const ids = [...new Set((data || []).map(t => t.gallery_id).filter(Boolean))]
+      if (ids.length) {
+        const { data: gs } = await supabase.from('galleries')
+          .select('id, cover_r2_key, gallery_images!cover_image_id (preview_r2_key)')
+          .in('id', ids)
+        for (const g of gs || []) covers[g.id] = g.cover_r2_key || g.gallery_images?.preview_r2_key || null
+      }
+    } catch { /* initials it is */ }
     return (data || []).map(t => ({
       id: `gallery:${t.gallery_id}`,
       source: 'gallery',
       gallery_id: t.gallery_id,
+      cover_r2_key: covers[t.gallery_id] || null,
       client: (t.first_name || t.last_name)
         ? { first_name: t.first_name, last_name: t.last_name, email: null, avatar_r2_key: t.avatar_r2_key }
         : null,
