@@ -38,6 +38,7 @@ import ClientPortalGalleries from './routes/ClientPortalGalleries.jsx'
 import ClientPortalContracts from './routes/ClientPortalContracts.jsx'
 import ClientPortalContractDetail from './routes/ClientPortalContractDetail.jsx'
 import ClientPortalQuestionnaires from './routes/ClientPortalQuestionnaires.jsx'
+import ClientPortalQuestionnaireAnswers from './routes/ClientPortalQuestionnaireAnswers.jsx'
 import ClientPortalInvoices from './routes/ClientPortalInvoices.jsx'
 import ClientPortalInvoiceDetail from './routes/ClientPortalInvoiceDetail.jsx'
 import ClientPortalRedirect from './routes/ClientPortalRedirect.jsx'
@@ -227,6 +228,7 @@ export default function App() {
       <Route path="/client/:token/contracts" element={<ClientPortalContracts />} />
       <Route path="/client/:token/contracts/:contractId" element={<ClientPortalContractDetail />} />
       <Route path="/client/:token/questionnaires" element={<ClientPortalQuestionnaires />} />
+      <Route path="/client/:token/questionnaires/:submissionId" element={<ClientPortalQuestionnaireAnswers />} />
       <Route path="/client/:token/shot-lists" element={<ClientPortalShotLists />} />
       <Route path="/client/:token/messages" element={<ClientPortalMessages />} />
       <Route path="/client/:token/messages/:sessionId" element={<ClientPortalMessages />} />

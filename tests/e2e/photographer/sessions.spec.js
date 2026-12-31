@@ -758,7 +758,7 @@ test.describe('Session page questionnaires (v1.7.3)', () => {
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.goto(`/sessions/${session.id}`)
     await page.getByTestId('session-questionnaires-add').click()
-    await page.getByText('Add a questionnaire...').click()
+    // Nothing left to add, so the picker says so straight away (no box to open).
     await expect(page.getByText('Every questionnaire is already attached.')).toBeVisible({ timeout: 8000 })
   })
 

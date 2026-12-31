@@ -188,8 +188,9 @@ test.describe('Client portal — questionnaire completion matching', () => {
     try {
       await page.goto(`/client/${client.portal_token}/questionnaires`)
       await waitForPortalReady(page)
-      await expect(page.getByText('Nothing outstanding')).toBeVisible()
-      await expect(page.getByText(questionnaire.name)).not.toBeVisible()
+      // v1.7.3: it moves to the Submitted group instead of disappearing.
+      await expect(page.getByTestId('portal-questionnaires-submitted')).toContainText(questionnaire.name)
+      await expect(page.getByRole('link', { name: 'Start' })).toHaveCount(0)
     } finally {
       await sb().from('session_submissions').delete().eq('id', submission.id)
       await cleanup({ clientId: client.id, sessionId: session.id, questionnaireId: questionnaire.id })
@@ -209,7 +210,8 @@ test.describe('Client portal — questionnaire completion matching', () => {
     try {
       await page.goto(`/client/${client.portal_token}/questionnaires`)
       await waitForPortalReady(page)
-      await expect(page.getByText('Nothing outstanding')).toBeVisible()
+      await expect(page.getByTestId('portal-questionnaires-submitted')).toContainText(questionnaire.name)
+      await expect(page.getByRole('link', { name: 'Start' })).toHaveCount(0)
     } finally {
       await sb().from('session_submissions').delete().eq('id', submission.id)
       await cleanup({ clientId: client.id, sessionId: session.id, questionnaireId: questionnaire.id })
@@ -228,7 +230,8 @@ test.describe('Client portal — questionnaire completion matching', () => {
     try {
       await page.goto(`/client/${client.portal_token}/questionnaires`)
       await waitForPortalReady(page)
-      await expect(page.getByText('Nothing outstanding')).toBeVisible()
+      await expect(page.getByTestId('portal-questionnaires-submitted')).toContainText(questionnaire.name)
+      await expect(page.getByRole('link', { name: 'Start' })).toHaveCount(0)
     } finally {
       await sb().from('session_submissions').delete().eq('id', submission.id)
       await cleanup({ clientId: client.id, sessionId: session.id, questionnaireId: questionnaire.id })
@@ -253,6 +256,95 @@ test.describe('Client portal — questionnaire completion matching', () => {
       await sb().from('session_submissions').delete().eq('id', submission.id)
       await cleanup({ clientId: client.id, sessionId: session.id, questionnaireId: questionnaire.id })
       await cleanup({ clientId: otherClient.id })
+    }
+  })
+})
+
+// ── v1.7.3: Submitted and View answers ───────────────────────────────────────
+
+test.describe('Client portal — submitted questionnaires and View answers', () => {
+  const QUESTIONS = [
+    { id: 'q-venue', type: 'short_text', label: 'Where is the shoot?', options: null },
+    { id: 'q-tags', type: 'multi_choice', label: 'Which looks do you want?', options: ['Candid', 'Posed', 'Detail'] },
+    { id: 'q-skip', type: 'long_text', label: 'Anything else?', options: null },
+  ]
+
+  test('a submitted questionnaire is listed as Submitted with View answers, and the answers page shows the questions', async ({ page }) => {
+    const client = await createTestClient()
+    const session = await createTestSession({ client_id: client.id })
+    const questionnaire = await createTestQuestionnaireTemplate()
+    await linkQuestionnaireToSession(session.id, questionnaire.id)
+    const submission = await createTestSubmission(session.id, questionnaire.id, client.email, {
+      questions: QUESTIONS, answers: { 'q-venue': 'The Old Barn', 'q-tags': ['Candid', 'Detail'] },
+    })
+
+    try {
+      await page.goto(`/client/${client.portal_token}/questionnaires`)
+      await waitForPortalReady(page)
+      const row = page.getByTestId('portal-questionnaire-submitted')
+      await expect(row).toContainText(questionnaire.name)
+      await expect(row).toContainText('Submitted')
+      await expect(row).toContainText(session.name)
+
+      await page.getByTestId('portal-questionnaire-view').click()
+      await expect(page).toHaveURL(new RegExp(`/client/${client.portal_token}/questionnaires/${submission.id}`))
+      await expect(page.getByTestId('portal-questionnaire-answers')).toContainText(questionnaire.name)
+      const answers = page.getByTestId('portal-answer')
+      await expect(answers).toHaveCount(3)
+      await expect(answers.nth(0)).toContainText('Where is the shoot?')
+      await expect(answers.nth(0)).toContainText('The Old Barn')
+      await expect(answers.nth(1)).toContainText('Candid, Detail')
+      await expect(answers.nth(2)).toContainText('No answer')
+
+      await page.getByTestId('portal-answers-back').click()
+      await expect(page).toHaveURL(new RegExp(`/client/${client.portal_token}/questionnaires$`))
+    } finally {
+      await cleanup({ clientId: client.id, sessionId: session.id, questionnaireId: questionnaire.id })
+    }
+  })
+
+  test('with one submitted and one still to fill in, both groups show', async ({ page }) => {
+    const client = await createTestClient()
+    const session = await createTestSession({ client_id: client.id })
+    const done = await createTestQuestionnaireTemplate({ name: `Done Questionnaire ${crypto.randomUUID().slice(0, 6)}` })
+    const todo = await createTestQuestionnaireTemplate({ name: `Todo Questionnaire ${crypto.randomUUID().slice(0, 6)}` })
+    await linkQuestionnaireToSession(session.id, done.id, 0)
+    await linkQuestionnaireToSession(session.id, todo.id, 1)
+    await createTestSubmission(session.id, done.id, client.email, { questions: QUESTIONS, answers: {} })
+
+    try {
+      await page.goto(`/client/${client.portal_token}/questionnaires`)
+      await waitForPortalReady(page)
+      await expect(page.getByTestId('portal-questionnaires-submitted')).toContainText(done.name)
+      await expect(page.getByRole('link', { name: todo.name })).toBeVisible()
+      await expect(page.getByRole('link', { name: done.name })).toHaveCount(0)
+    } finally {
+      await cleanup({ clientId: client.id, sessionId: session.id, questionnaireId: done.id })
+      await cleanup({ questionnaireId: todo.id })
+    }
+  })
+
+  test('another clients submission is not listed and its answers page says not found', async ({ page }) => {
+    const client = await createTestClient()
+    const other = await createTestClient()
+    const otherSession = await createTestSession({ client_id: other.id })
+    const questionnaire = await createTestQuestionnaireTemplate()
+    await linkQuestionnaireToSession(otherSession.id, questionnaire.id)
+    const submission = await createTestSubmission(otherSession.id, questionnaire.id, other.email, {
+      questions: QUESTIONS, answers: { 'q-venue': 'Secret place' },
+    })
+
+    try {
+      await page.goto(`/client/${client.portal_token}/questionnaires`)
+      await waitForPortalReady(page)
+      await expect(page.getByTestId('portal-questionnaires-submitted')).toHaveCount(0)
+
+      await page.goto(`/client/${client.portal_token}/questionnaires/${submission.id}`)
+      await expect(page.getByTestId('portal-answers-error')).toContainText('could not be found')
+      await expect(page.getByText('Secret place')).toHaveCount(0)
+    } finally {
+      await cleanup({ clientId: client.id })
+      await cleanup({ clientId: other.id, sessionId: otherSession.id, questionnaireId: questionnaire.id })
     }
   })
 })
