@@ -4,6 +4,62 @@ All notable changes to FinalVault are documented here.
 
 ---
 
+## v1.7.3 — December 30, 2026
+
+### New Features
+
+**Messages**
+- Gallery comments are now a conversation: clients get a Comments tab in the gallery and a chat-style sheet on each photo, and you see the same conversations in Messages (a photo list with the chat beside it) and in Activity > Comments (one card per photo with the thread and a reply box)
+- Clients can message you from the Client Portal without an active session: every client with Messages on has a General conversation, created on their first message and labelled General in the inbox
+- Client page: a per-client Messages switch (off hides General and refuses new messages, history stays), a Messages card showing the General chat, and Start conversation so you can write first
+- The reply email delay is a setting (the default stays 10 minutes)
+- Gallery comment push notifications are batched after 5 quiet minutes instead of one per comment; comments on deleted photos are hidden (kept in the database)
+- Studio replies show your Display name, then Studio name, then "Your photographer", in galleries and the portal
+
+**Galleries**
+- Locked galleries: a "Lock with PIN" switch on the Access tab, with the same 6-digit account PIN, unlock timer and Forgot PIN email as the Pose Library. A locked gallery is hidden everywhere (photos, settings, passwords, activity) and shows as a locked card on the home page; deleting a folder needs the unlock, and a gallery that feeds your public website cannot be locked. Clients with the link and code are unaffected
+- Gallery templates have their own "No watermark" choice (My default watermark, No watermark, or one of your watermarks), and a new gallery copies it
+
+**Contracts and questionnaires**
+- Download unsigned PDF on the contract page for contracts that are not signed or void: built in the browser, laid out like the signed PDF, with blank signature and date lines; nothing is stored
+- New contract tags `{{invoice_summary}}` (invoice number, total, every installment with its due date, balance due) and `{{invoice_details}}` (the same with every line item)
+- Sessions use the multi-select picker for questionnaires (New Session step 2 and Edit Session), and the Session page has an Add questionnaire button on its Questionnaires card, with a remove button on each row
+
+**Client Portal**
+- Questionnaires have a Submitted group with a read-only View answers page (the latest submission per session and questionnaire; matched by email; IP and browser details are never shown)
+- The questionnaire form fills in name and email when started from the portal
+- Sessions search sits above the filters, full width; gallery chats in Messages show the gallery cover photo, falling back to initials
+
+**Pose Library**
+- Delete several poses at once from the selection bar on the Library and Archived tabs, with a confirm dialog; a pose on a shot list is kept and reported
+
+**Admin**
+- Storage check can delete leftover files: type the count to confirm, with a second database check and an admin check in the worker
+- Accounts that never confirmed their email, never signed in, were not invited, are over 7 days old and own nothing are removed nightly
+
+### Improvements
+
+- Faster galleries list and gallery deletes: indexes on frequently used foreign keys, a duplicate index removed, and security-policy checks rewritten so the database evaluates them once per query
+- Helper functions have a fixed search path; two failure-log tables gained primary keys
+
+### Fixes
+
+- The Admin switch for other photographers did nothing; it now works (it refuses your own row)
+- A database trigger function could be called by any signed-in user; it no longer can
+- Spec and lint fixes found by the full test run: comments, bottom bar, admin toggle (now uses a throwaway account), and 91 lint errors down to 0
+
+### Notes
+
+- Database migrations 174-189: 174-175 (housekeeping: indexes, search paths, policy rewrite), 176 (reply email delay), 177 (admin switch), 178-179 (locked galleries), 180-183 (gallery comments), 184-185 (portal General conversation), 186 (submitted questionnaires in the portal), 187 (template No watermark), 188 (purge of never-confirmed accounts), 189 (trigger function permissions)
+- New pg_cron jobs `flush-gallery-comment-batches` and `purge-unconfirmed-signups`; Edge Function `send-message-replies` redeployed
+- `r2-worker`: locked gallery checks and the storage check delete route
+- New SQL tests 345 (purge of never-confirmed accounts) and 346 (trigger function permissions); updated Playwright specs for comments, the gallery bottom bar and the admin toggle. Run Playwright with `--project=chromium`
+- Spam sign-ups: none active (no sign-ups in the last 30 days), so the clean-up job is the only change; a CAPTCHA is on hold until spam returns
+- Plaintext gallery passwords and PINs are kept on purpose (Share button copy and the portal show them); anon cannot read them
+- Offline forms moved to 1.7.4
+
+---
+
 ## v1.7.2 — December 29, 2026
 
 ### New Features

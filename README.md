@@ -10,7 +10,7 @@ Own your delivery experience. No monthly SaaS fees. No compromises.
 
 [Live App](https://final-vault.app) · [Report a Bug](https://github.com/dockercapphotography/finalvault/issues) · [Request a Feature](https://github.com/dockercapphotography/finalvault/issues)
 
-![Tests](https://img.shields.io/badge/tests-728%20passing-22c55e?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-853%20passing-22c55e?style=flat-square)
 ![Cloudflare Pages](https://img.shields.io/badge/deployed-Cloudflare%20Pages-F38020?style=flat-square&logo=cloudflare&logoColor=white)
 ![Supabase](https://img.shields.io/badge/database-Supabase-3ECF8E?style=flat-square&logo=supabase&logoColor=white)
 
@@ -32,9 +32,9 @@ Clients get a beautiful, branded gallery experience with no account required. Th
 - **Folder organization** — organize galleries into nested folders with drag-and-drop, breadcrumb navigation, full path tracking, custom folder cover photos, and the ability to move a folder (with its entire contents) into another folder
 - **8 color themes** — Light, Dark, Slate, Dusk, Ember, Sage, Blush, Noir — applied per gallery
 - **Watermarking** — upload watermark images, configure opacity/position/scale, apply per image, set, or in bulk; change a gallery's watermark (or turn it off) in Gallery Settings and redo existing photos in place
-- **Gallery templates** — save your preferred settings as a reusable template for faster gallery creation
+- **Gallery templates** — save your preferred settings, including a No watermark choice, as a reusable template for faster gallery creation
 - **Flexible downloads** — three independent download types: gallery display (WebP preview), web-size JPEG (generated at upload time, served directly), and full-resolution original; both web-size and full-resolution ZIP downloads of large galleries (over 25 images or 250MB) process in the background with an email link when ready, from either the client-facing gallery or your own dashboard; a repeated request for the exact same set of photos reuses an already-prepared ZIP instead of rebuilding it
-- **Access controls** — gallery password, download PIN, expiry date, active/inactive toggle; view-only sets and photos that clients can see but not download (enforced by the image server)
+- **Access controls** — gallery password, download PIN, expiry date, active/inactive toggle; view-only sets and photos that clients can see but not download (enforced by the image server); lock a gallery with your account PIN to hide it everywhere in the app until you unlock it
 - **Expiry reminders** — automatically email clients before their gallery expires (1, 3, 7, 14, or 30 days warning)
 - **Activity feed** — see who viewed, favorited, downloaded, and commented across all galleries
 - **Client Favorites** — see exactly which images each client favorited, with timestamps and a lightbox viewer
@@ -45,7 +45,7 @@ Clients get a beautiful, branded gallery experience with no account required. Th
 - **Gallery category tags** — create a per-account tag library with custom colors, assign tags to galleries (including right at creation time), filter and search by tag on the dashboard
 - **Dashboard sort & display** — sort galleries by Created, Event Date, Last Updated, or Name (persists across sessions); Small/Default/Large grid sizes (persists across sessions); Status, Event Date, Expiry Date, and Tags filters, all in one unified Filters & sort panel shared across Galleries, Clients, and Sessions
 - **Client CRM** — create and manage client records with contact info, avatars (upload a photo or pick straight from one of the client's linked galleries), pronouns, tags, and linked galleries (a gallery can be linked to multiple clients, e.g. both spouses in a wedding, each with full portal access — selectable at gallery creation time, not just after); Google Places address autocomplete; chip+typeahead tag input with autocomplete; search, tag filtering (multi-select), and Sort By (Name, Recently added)
-- **Contract management** — send contracts to clients with typed digital signatures (US ESIGN/UETA compliant), SHA-256 body hash, IP/timestamp audit trail, and signed PDF stored in R2; three default templates included (General Photography Services Agreement, Print Release, Photo Licensing Agreement); Session Detail shows who a contract or questionnaire was last sent to, and when
+- **Contract management** — send contracts to clients with typed digital signatures (US ESIGN/UETA compliant), SHA-256 body hash, IP/timestamp audit trail, and signed PDF stored in R2; three default templates included (General Photography Services Agreement, Print Release, Photo Licensing Agreement); Session Detail shows who a contract or questionnaire was last sent to, and when; download an unsigned contract as a PDF with blank signature lines; invoice summary and invoice details tags fill in the payment schedule and items
 - **Contract templates** — create reusable templates with variable substitution for client info, photographer business info, gallery details, fees, and more
 - **Questionnaire templates** — build reusable question sets (short/long text, yes/no, single/multi-choice), optionally require email/name/agreement to a terms checkbox; assign to a session or a Signup Page shoot type; optionally redirect people somewhere after they submit -- your Instagram, a review link, or any custom URL -- with an optional short auto-redirect countdown
 - **Business information** — store your business email, phone, address, and governing state in Account → Profile, with the same Google Places address autocomplete used for clients; auto-fills contract variables
@@ -57,9 +57,9 @@ Clients get a beautiful, branded gallery experience with no account required. Th
 - **Invoicing** — itemized invoices from your own catalog with tax, discount and notes; payment schedules (retainer + balance or any split) and a payment log; reusable invoice templates; email invoices and reminders with a PDF attached and a Pay button to your Venmo/PayPal/Cash App/Ko-fi (or Zelle details); PDF download with a light-background logo option; bookings create a draft invoice automatically; contract variables for invoice totals and due dates
 - **Financials** — collected this year, outstanding, overdue and drafts at a glance, every invoice in one filterable list, and a CSV export of payments for any date range
 - **Customizable phone menu** — pick the 4 pages on the bottom bar; everything else is under More
-- **Pose Library** — keep your pose reference photos in one place with folders, grouped tags, names and descriptions; optional AI suggestions for tags, names and descriptions (premium) that are only applied when you accept them; rotate images; long-press selection on phones; a home page of folder cards; lock a folder behind a Pose PIN (set, change or remove it in Account) so its poses stay out of the library, shot lists and the image server until you unlock, with a Forgot PIN email link; Tidy up finds tags that mean the same thing and merges them, and a new tag that looks like one you already have asks first
+- **Pose Library** — keep your pose reference photos in one place with folders, grouped tags, names and descriptions; optional AI suggestions for tags, names and descriptions (premium) that are only applied when you accept them; rotate images; long-press selection on phones; a home page of folder cards; lock a folder behind a Pose PIN (set, change or remove it in Account) so its poses stay out of the library, shot lists and the image server until you unlock, with a Forgot PIN email link; Tidy up finds tags that mean the same thing and merges them, and a new tag that looks like one you already have asks first; select several poses and delete them together (a pose on a shot list is kept)
 - **Shot Lists** — plan each session's poses in sections with notes, from the library or the New Session wizard; share a link where clients favorite poses, chat about them, and suggest their own photos for your approval; optional access code and per-list settings; email the list with your own templates, reply emails to clients, bell and push notifications, and a shoot-day PDF with tick boxes; poses from a locked folder can go on a list too, which turns its access code on for good and keeps the code and link behind your Pose PIN on the session card
-- **Messages** — one inbox for every conversation with your clients: chat from the Client Portal and from a card on each session, live updates, bell and push notifications, a reply email after you go quiet, hide messages and lock a chat, and shot list comments in the same place
+- **Messages** — one inbox for every conversation with your clients: chat from the Client Portal and from a card on each session, live updates, bell and push notifications, a reply email after you go quiet, hide messages and lock a chat, with shot list and gallery comments in the same place; clients can also message you from the portal without a session, with a per-client switch
 - **Sessions: Current and Past** — Current keeps live work, including anything overdue; Past holds archived and old delivered sessions, grouped by year with older years folded; search looks at both; send a session to Past from its menu; sessions past their date and not delivered show how many days ago, with a chip to filter to them
 - **Client reviews** — request a review from any private session by email or a shareable link; clients write it on a branded page and can pick a photo from their session's galleries; approve, edit, or reject from the session or the Website editor, and approved reviews join your website's Testimonials; reusable Review Request Templates with variables and a default (three included); bell, push, and email alerts, with the email switchable off
 
@@ -71,14 +71,14 @@ Clients get a beautiful, branded gallery experience with no account required. Th
 - **Full-screen lightbox** — pinch-to-zoom, double-tap, swipe navigation, body scroll lock
 - **Favorites** — heart individual images, view just your favorites and download them; your photographer can see your picks
 - **Phone-friendly** — on phones, a bottom bar for sets, favorites and downloads
-- **Comments** — leave notes on specific images, including from inside the lightbox; the photographer can reply, and each client only sees their own comments and the photographer's replies
+- **Comments** — leave notes on specific images, including from inside the lightbox; the photographer can reply, and each client only sees their own comments and the photographer's replies; a Comments tab keeps the whole conversation in one place
 - **Downloads** — web-size JPEG or full-resolution original, individual or full-gallery ZIP; large web-size or full-resolution ZIPs are prepared in the background with an email link when ready
-- **Client Portal** — a single link showing all of your galleries (grouped by session, with search/sort/filter once you have several), contracts awaiting or already signed with downloadable PDFs, and any outstanding questionnaires; password- or PIN-protected galleries show their access code directly in the portal with one-click copy, and open in a new tab so the code stays visible while you browse
+- **Client Portal** — a single link showing all of your galleries (grouped by session, with search/sort/filter once you have several), contracts awaiting or already signed with downloadable PDFs, and any outstanding questionnaires, with your submitted answers to read again; password- or PIN-protected galleries show their access code directly in the portal with one-click copy, and open in a new tab so the code stays visible while you browse
 - **iOS native downloads** — save directly to Photos via the system share sheet
 - **Right-click and drag protection** on preview images
 - **Invoices in the portal** — see what's due and what's paid, pay through your photographer's payment link, and download a PDF of any invoice
 - **Shot lists** — open your session's shot list from a link or your Client Portal, favorite the poses you love, chat with your photographer about any of them, and send photos of your own ideas
-- **Messages** — chat with your photographer about a session from your Client Portal, and get an email when they reply
+- **Messages** — chat with your photographer about a session, or send a general message, from your Client Portal, and get an email when they reply
 - **Leave a review** — from your photographer's link, write a few words on a simple branded page, optionally pick a favorite photo from your session, and choose whether it can appear on their website
 - **Mobile PWA** — installable as a home screen app on iOS and Android
 
@@ -97,7 +97,7 @@ Clients get a beautiful, branded gallery experience with no account required. Th
 | Custom domains | Cloudflare for SaaS + Workers (fallback-origin bridge) |
 | Email | Resend |
 | Scheduling | pg_cron (daily digest + expiry reminders) |
-| Testing | Playwright (728 end-to-end tests) |
+| Testing | Playwright (853 end-to-end tests) |
 | Icons | Lucide React |
 
 ---
@@ -206,7 +206,7 @@ npx playwright install
 npx playwright test
 ```
 
-About 730 end-to-end tests covering auth, client gallery access, photographer workflows, gallery guide, category tags, dashboard sort/filter, uploads, the microsite editor and public preview, invoicing, the Pose Library, shot lists, and admin.
+About 850 end-to-end tests covering auth, client gallery access, photographer workflows, gallery guide, category tags, dashboard sort/filter, uploads, the microsite editor and public preview, invoicing, the Pose Library, shot lists, and admin.
 
 ---
 

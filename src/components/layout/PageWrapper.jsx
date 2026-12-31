@@ -4,7 +4,7 @@ import Header from './Header.jsx'
 import Sidebar from './Sidebar.jsx'
 import { useAppHeight, APP_HEIGHT } from '../../hooks/useAppHeight.js'
 
-const VERSION = '1.7.2'
+const VERSION = '1.7.3'
 // __BUILD_DATE__ is injected by Vite's `define` at build time (see
 // vite.config.js) -- NOT computed here. Computing it here with `new
 // Date()` would run in the browser at page-load time, so it would show
@@ -163,6 +163,38 @@ export default function PageWrapper({ session, children, fill = false }) {
               </div>
               {/* Scrollable content */}
               <div ref={notesRef} className="overflow-y-auto px-6 py-4 space-y-5 text-sm" style={{ color: 'var(--text)' }}>
+                <Section title="v1.7.3 — December 30, 2026">
+                  <Group label="Messages">
+                    <Item>Gallery comments are now a chat: clients get a Comments tab and a chat on each photo, and you read and reply in Messages or Activity</Item>
+                    <Item>Clients can message you from their Client Portal even without a session, in a General conversation, with an on/off switch per client</Item>
+                    <Item>Comment push notifications arrive in one batch after a quiet 5 minutes</Item>
+                    <Item>You can change how long to wait before the reply email goes out</Item>
+                  </Group>
+                  <Group label="Galleries">
+                    <Item>Lock a gallery with your PIN: it is hidden everywhere in the app until you unlock it, and clients with the link and code are unaffected</Item>
+                    <Item>Gallery templates can be set to No watermark</Item>
+                  </Group>
+                  <Group label="Contracts and questionnaires">
+                    <Item>Download an unsigned contract as a PDF, with blank signature lines</Item>
+                    <Item>New contract tags for an invoice summary and invoice details</Item>
+                    <Item>Pick questionnaires for a session from a simple picker, and add one right from the Session page</Item>
+                    <Item>Clients see their submitted questionnaires in the portal and can view their answers</Item>
+                  </Group>
+                  <Group label="Pose Library">
+                    <Item>Select several poses and delete them in one go</Item>
+                  </Group>
+                  <Group label="Admin">
+                    <Item>Storage check can now delete leftover files</Item>
+                    <Item>Accounts that never confirmed their email are cleaned up automatically</Item>
+                  </Group>
+                  <Group label="Improvements">
+                    <Item>A faster galleries list and quicker gallery deletes</Item>
+                    <Item>Security and reliability improvements throughout</Item>
+                  </Group>
+                  <Group label="Fixes">
+                    <Item>The Admin switch for making another account an admin works again</Item>
+                  </Group>
+                </Section>
                 <Section title="v1.7.2 — December 29, 2026">
                   <Group label="Messages">
                     <Item>A new Messages inbox for every conversation with your clients, with an unread badge and a Source filter</Item>
