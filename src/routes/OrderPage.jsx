@@ -56,7 +56,7 @@ function Item({ item, cart, setQty, deal }) {
   return (
     <li style={{ padding: '14px 0', borderBottom: `1px solid ${LINE}` }} data-testid="order-item">
       <div className="flex items-center gap-3.5" style={{ opacity: soldOut ? 0.55 : 1 }}>
-        {item.photos.length > 0 && <PhotoStack keys={item.photos} name={item.name} />}
+        {item.photos.length > 0 && <PhotoStack keys={item.photos} name={item.name} choices={item.choices} choice={choice} />}
         <div className="flex-1 min-w-0">
           <h2 style={{ margin: 0, fontSize: 18, lineHeight: 1.2, fontWeight: 700 }}>{item.name}</h2>
           {item.blurb && <p style={{ margin: '2px 0 0', fontSize: 14, lineHeight: 1.35, color: MUTED }}>{item.blurb}</p>}

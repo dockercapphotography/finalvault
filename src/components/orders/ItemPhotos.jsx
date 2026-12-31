@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ImagePlus, Trash2 } from 'lucide-react'
+import { Check, ImagePlus, Trash2 } from 'lucide-react'
 import Button from '../ui/Button.jsx'
 import PhotoFrame from './PhotoFrame.jsx'
 import { usePhotoPicker } from './usePhotoPicker.jsx'
@@ -10,10 +10,11 @@ import { orderImage } from '../../utils/orderApi.js'
 //
 //   photos: [{ id, x, y, zoom, src, key }] once stored, { id, x, y, zoom,
 //   source: canvas, url } when just picked, changed: framed again
+//   choices: [{ key, name, photoId }], one photo can stand for several
 
 export const MAX_PHOTOS = 6
 
-export default function ItemPhotos({ photos, onChange }) {
+export default function ItemPhotos({ photos, onChange, choices, onChoices }) {
   const [picked, setPicked] = useState(null)
   const { pick, busy, error, picker } = usePhotoPicker(canvases => {
     const added = canvases.map(source => ({ id: crypto.randomUUID(), source, url: source.toDataURL('image/jpeg', 0.85), x: 50, y: 30, zoom: 1 }))
@@ -36,6 +37,22 @@ export default function ItemPhotos({ photos, onChange }) {
               <img src={p.changed || !p.key ? url(p) : orderImage(p.key)} alt="" className="block w-full h-full object-cover" />
             </button>
           ))}
+        </div>
+      )}
+      {current && photos.length > 1 && choices.length > 0 && (
+        <div role="group" aria-label="Show this photo for">
+          <p className="text-sm font-medium" style={{ margin: '0 0 6px', color: 'var(--text)' }}>Show this photo for</p>
+          <div className="flex flex-wrap gap-2">
+            {choices.map(c => {
+              const on = c.photoId === current.id
+              return (
+                <button key={c.key} type="button" aria-pressed={on} onClick={() => onChoices(list => list.map(x => (x.key === c.key ? { ...x, photoId: on ? undefined : current.id } : x)))}
+                  className="inline-flex items-center gap-1.5 px-3 rounded-full text-sm font-medium"
+                  style={{ height: 34, cursor: 'pointer', background: on ? 'var(--accent)' : 'var(--surface)', color: on ? 'var(--accent-fg)' : 'var(--text)', border: `1px solid ${on ? 'var(--accent)' : 'var(--border-strong)'}` }}>{on && <Check size={14} />}{c.name}</button>
+              )
+            })}
+          </div>
+          <p className="text-xs" style={{ margin: '6px 0 0', color: 'var(--text-secondary)' }}>It comes to the front when a customer picks that choice.</p>
         </div>
       )}
       <div className="flex flex-wrap gap-2">

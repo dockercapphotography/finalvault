@@ -68,10 +68,15 @@ function AddItem({ used, onAdd, onClose }) {
 }
 
 function EditItem({ row, rows, userId, onSaved, onClose }) {
-  const [f, setF] = useState(() => ({
-    name: row.item.name, price: String(Number(row.item.default_unit_price)), blurb: row.blurb || '', photos: row.photos.map(p => ({ ...p, id: crypto.randomUUID() })), choices: row.choices.map(c => ({ ...c, key: crypto.randomUUID() })),
-    sold_out: row.sold_out, on_sign: row.on_sign, deal_item_id: row.deal_item_id || '', deal_qty: row.deal_qty || 3,
-  }))
+  const [f, setF] = useState(() => {
+    const photos = row.photos.map(p => ({ ...p, id: crypto.randomUUID() }))
+    return {
+      name: row.item.name, price: String(Number(row.item.default_unit_price)), blurb: row.blurb || '', photos,
+      // photoId: the photo that comes to the front when a customer picks this choice.
+      choices: row.choices.map(c => ({ ...c, key: crypto.randomUUID(), photoId: photos.find(p => p.key === c.photo)?.id })),
+      sold_out: row.sold_out, on_sign: row.on_sign, deal_item_id: row.deal_item_id || '', deal_qty: row.deal_qty || 3,
+    }
+  })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const set = patch => setF(x => ({ ...x, ...patch }))
@@ -95,7 +100,10 @@ function EditItem({ row, rows, userId, onSaved, onClose }) {
       }
       await updateOrderItem(row.id, {
         blurb: f.blurb.trim() || null, photos: saved.photos, sold_out: f.sold_out, on_sign: f.on_sign,
-        choices: f.choices.filter(x => x.name.trim()).map(x => ({ name: x.name.trim(), sold_out: !!x.sold_out })),
+        choices: f.choices.filter(x => x.name.trim()).map(x => {
+          const photo = saved.photos[f.photos.findIndex(p => p.id === x.photoId)]?.key
+          return { name: x.name.trim(), sold_out: !!x.sold_out, ...(photo && { photo }) }
+        }),
         deal_item_id: f.deal_item_id || null, deal_qty: f.deal_item_id ? Number(f.deal_qty) || 2 : null,
       })
       uploaded = []
@@ -124,7 +132,8 @@ function EditItem({ row, rows, userId, onSaved, onClose }) {
         </div>
         <label className="block text-sm font-medium" style={label}>Short text<input value={f.blurb} maxLength={120} placeholder="Any three photos" onChange={e => set({ blurb: e.target.value })} className="block w-full mt-1.5" style={fieldStyle} /></label>
         <div><h3 className="text-sm font-medium" style={{ ...label, margin: '0 0 8px' }}>Photos</h3>
-          <ItemPhotos photos={f.photos} onChange={make => setF(x => ({ ...x, photos: make(x.photos) }))} />
+          <ItemPhotos photos={f.photos} onChange={make => setF(x => ({ ...x, photos: make(x.photos) }))}
+            choices={f.choices.filter(c => c.name.trim())} onChoices={make => setF(x => ({ ...x, choices: make(x.choices) }))} />
         </div>
         <div>
           <h3 className="text-sm font-medium" style={{ ...label, margin: '0 0 4px' }}>Choices</h3>
