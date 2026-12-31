@@ -39,7 +39,7 @@ test('a gallery template can be saved with No watermark', async ({ page }) => {
   // Opening it again shows the same choice.
   await page.reload()
   await page.waitForLoadState('networkidle')
-  await page.getByText(name).first().click()
+  await page.getByText(name, { exact: true }).locator('xpath=ancestor::div[contains(@class, "px-5")][1]').getByTitle('Edit').click()
   await expect(page.getByTestId('template-watermark')).toHaveValue('none')
 })
 
