@@ -16,6 +16,8 @@ test.use({ storageState: photographerState })
 let pid
 
 async function cleanup() {
+  // A shot list holding a seeded pose keeps it from being deleted (v1.7.3 bulk delete tests).
+  await sb().from('sessions').delete().eq('photographer_id', pid).like('name', 'pw-pose bulk%')
   await sb().from('pose_folders').delete().eq('photographer_id', pid).like('name', 'PW %')
   await sb().from('pose_library_images').delete().eq('photographer_id', pid).like('r2_key', '%/poses/library/pw-%')
   // Tags on seeded poses join the tag list in "Other" (129).
@@ -183,6 +185,56 @@ test('archiving a pose moves it to the Archived tab', async ({ page }) => {
   }, { timeout: 10000 }).toBe(true)
   await page.getByTestId('pose-tab-archived').click()
   await expect(page.getByRole('button', { name: 'Pose: pw-archive-me' })).toBeVisible()
+})
+
+async function selectPose(page, tag) {
+  const card = page.getByTestId('pose-card').filter({ has: page.getByRole('button', { name: `Pose: ${tag}`, exact: true }) })
+  await card.hover()
+  await card.getByTestId('pose-select').click()
+}
+
+test('selected poses can be deleted together after a confirmation', async ({ page }) => {
+  const [a, b, c] = await seedPoses([{ tags: ['pw-del-a'] }, { tags: ['pw-del-b'] }, { tags: ['pw-del-c'] }])
+  await openLibrary(page)
+  await selectPose(page, 'pw-del-a')
+  await selectPose(page, 'pw-del-b')
+  await page.getByTestId('bulk-delete').click()
+  const dialog = page.getByTestId('bulk-delete-dialog')
+  await expect(dialog).toBeVisible()
+  // Cancel keeps everything.
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toHaveCount(0)
+  await page.getByTestId('bulk-delete').click()
+  await page.getByRole('button', { name: 'Delete 2 poses' }).click()
+  await expect(page.getByText('2 poses deleted')).toBeVisible({ timeout: 15000 })
+  await expect(page.getByRole('button', { name: 'Pose: pw-del-a' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Pose: pw-del-c' })).toBeVisible()
+  const { data } = await sb().from('pose_library_images').select('id').in('id', [a.id, b.id, c.id])
+  expect(data.map(r => r.id)).toEqual([c.id])
+})
+
+test('a pose on a shot list is kept when poses are deleted together', async ({ page }) => {
+  const [onList, loose] = await seedPoses([{ tags: ['pw-del-listed'] }, { tags: ['pw-del-loose'] }])
+  const { data: session, error } = await sb().from('sessions').insert({
+    photographer_id: pid, name: `pw-pose bulk ${crypto.randomUUID().slice(0, 6)}`, type: 'Portrait', mode: 'private',
+    status: 'booked', submit_token: crypto.randomUUID().replace(/-/g, ''),
+  }).select('id').single()
+  if (error) throw error
+  const { data: list, error: e2 } = await sb().from('session_shot_lists').insert({ session_id: session.id }).select('id').single()
+  if (e2) throw e2
+  const { error: e3 } = await sb().from('shot_list_items').insert({
+    shot_list_id: list.id, source: 'library', library_image_id: onList.id, sort_order: 0,
+  })
+  if (e3) throw e3
+
+  await openLibrary(page)
+  await selectPose(page, 'pw-del-listed')
+  await selectPose(page, 'pw-del-loose')
+  await page.getByTestId('bulk-delete').click()
+  await page.getByRole('button', { name: 'Delete 2 poses' }).click()
+  await expect(page.getByText(/1 pose deleted; 1 on a shot list was kept/)).toBeVisible({ timeout: 15000 })
+  const { data } = await sb().from('pose_library_images').select('id').in('id', [onList.id, loose.id])
+  expect(data.map(r => r.id)).toEqual([onList.id])
 })
 
 test('a new folder can be created from the header, and deleting it keeps its poses', async ({ page }) => {

@@ -92,12 +92,36 @@ export function setPoseArchived(id, archived) {
 export async function deletePose(pose) {
   const { error } = await supabase.from('pose_library_images').delete().eq('id', pose.id)
   if (error) {
-    if (error.code === '23503') throw new Error('This pose is on a shot list, so it can only be archived.')
+    if (error.code === '23503') {
+      const blocked = new Error('This pose is on a shot list, so it can only be archived.')
+      blocked.onShotList = true
+      throw blocked
+    }
     throw error
   }
   const session = await currentSession()
   try { await deleteFromR2({ key: pose.r2_key, token: session.access_token }) }
   catch (err) { console.warn('Pose file delete failed:', err) }
+}
+
+// v1.7.3: delete many poses. Each goes on its own, so a pose that is on a
+// shot list (the database refuses it) doesn't stop the rest. Returns
+// { deleted, onShotList, failed }: lists of the poses in each outcome.
+export async function deletePoses(poses, onProgress) {
+  const result = { deleted: [], onShotList: [], failed: [] }
+  let done = 0
+  for (let i = 0; i < poses.length; i += 4) {
+    const chunk = poses.slice(i, i + 4)
+    const settled = await Promise.allSettled(chunk.map(p => deletePose(p)))
+    settled.forEach((s, j) => {
+      if (s.status === 'fulfilled') result.deleted.push(chunk[j])
+      else if (s.reason?.onShotList) result.onShotList.push(chunk[j])
+      else result.failed.push(chunk[j])
+    })
+    done += chunk.length
+    onProgress?.(done, poses.length)
+  }
+  return result
 }
 
 // ── Rotate ───────────────────────────────────────────────────────────────

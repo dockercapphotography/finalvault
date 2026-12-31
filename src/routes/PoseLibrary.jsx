@@ -29,7 +29,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { usePosePreviews } from '../hooks/usePosePreviews.js'
 import {
   getPoses, getPoseFolders, getPoseVocabulary,
-  setPoseTags, updatePose, setPoseArchived, deletePose,
+  setPoseTags, updatePose, setPoseArchived, deletePose, deletePoses,
   addTagsToPoses, setPosesArchived,
   createPoseFolder, renamePoseFolder, deletePoseFolder, setPoseFolderCover, removePoseFolderCover,
   getAiTaggingAccess, suggestPoseTags, rotatePose,
@@ -124,6 +124,8 @@ export default function PoseLibrary() {
   const [bulkTagsOpen, setBulkTagsOpen] = useState(false)
   const [bulkTags, setBulkTags] = useState([])
   const [confirmDeletePose, setConfirmDeletePose] = useState(null)
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false)
+  const [bulkDeleteProgress, setBulkDeleteProgress] = useState(null) // { done, total } while deleting
   const [newGroupOpen, setNewGroupOpen] = useState(false)
   const [tidyOpen, setTidyOpen] = useState(false)
   const [tagSearch, setTagSearch] = useState('')
@@ -615,6 +617,28 @@ export default function PoseLibrary() {
     finally { setBusy(false); setConfirmDeletePose(null) }
   }
 
+  // v1.7.3: delete every selected pose. A pose on a shot list can't be
+  // deleted (it can still be archived), so it is kept and counted.
+  async function handleBulkDelete() {
+    const targets = selectedList
+    setBusy(true)
+    setBulkDeleteProgress({ done: 0, total: targets.length })
+    try {
+      const { deleted, onShotList, failed } = await deletePoses(targets, (done, total) => setBulkDeleteProgress({ done, total }))
+      const gone = new Set(deleted.map(p => p.id))
+      setPoses(prev => prev.filter(p => !gone.has(p.id)))
+      // The database clears a folder cover that was one of these poses.
+      setFolders(prev => prev.map(f => gone.has(f.cover_pose_id) ? { ...f, cover_pose_id: null, cover_focus_x: 0.5, cover_focus_y: 0.5 } : f))
+      setSelectedIds(new Set([...onShotList, ...failed].map(p => p.id)))
+      const parts = []
+      if (deleted.length) parts.push(`${deleted.length} pose${deleted.length === 1 ? '' : 's'} deleted`)
+      if (onShotList.length) parts.push(`${onShotList.length} on a shot list ${onShotList.length === 1 ? 'was' : 'were'} kept (archive ${onShotList.length === 1 ? 'it' : 'them'} instead)`)
+      if (failed.length) parts.push(`${failed.length} could not be deleted`)
+      setToast({ message: parts.join('; '), type: deleted.length && !failed.length ? 'success' : 'error' })
+    } catch (err) { showError(err) }
+    finally { setBusy(false); setBulkDeleteProgress(null); setConfirmBulkDelete(false) }
+  }
+
   // ── Folders ────────────────────────────────────────────────────────────
   async function handleSaveFolderName(name) {
     const dialog = folderNameDialog
@@ -704,6 +728,9 @@ export default function PoseLibrary() {
     bulkActions.push({ key: 'archive', label: 'Archive', icon: Archive, onClick: () => handleArchive([...selectedIds], true) })
   } else if (tab === 'archived') {
     bulkActions.push({ key: 'restore', label: 'Restore', icon: ArchiveRestore, onClick: () => handleArchive([...selectedIds], false) })
+  }
+  if (tab === 'library' || tab === 'archived') {
+    bulkActions.push({ key: 'delete', label: 'Delete', icon: Trash2, onClick: () => setConfirmBulkDelete(true) })
   }
 
   // ── Detail panel ───────────────────────────────────────────────────────
@@ -1236,6 +1263,23 @@ export default function PoseLibrary() {
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setConfirmDeletePose(null)} disabled={busy}>Cancel</Button>
               <Button variant="danger" onClick={() => handleDeletePose(confirmDeletePose)} disabled={busy}>Delete pose</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {confirmBulkDelete && (
+        <Modal title={`Delete ${selectedIds.size} pose${selectedIds.size === 1 ? '' : 's'} permanently?`} onClose={() => { if (!busy) setConfirmBulkDelete(false) }} size="sm">
+          <div className="space-y-4" data-testid="bulk-delete-dialog">
+            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+              The photos are removed from your storage. This can’t be undone. Poses that are on a shot list are kept; archive those instead.
+            </p>
+            {bulkDeleteProgress && (
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Deleting {bulkDeleteProgress.done} of {bulkDeleteProgress.total}…</p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setConfirmBulkDelete(false)} disabled={busy}>Cancel</Button>
+              <Button variant="danger" onClick={handleBulkDelete} disabled={busy}>Delete {selectedIds.size} pose{selectedIds.size === 1 ? '' : 's'}</Button>
             </div>
           </div>
         </Modal>
