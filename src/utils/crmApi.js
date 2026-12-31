@@ -300,22 +300,27 @@ export function resolveTemplateVariables(body, { photographer, client, gallery, 
   const fmtInvoiceMoney = (v) => v != null && v !== ''
     ? Number(v).toLocaleString('en-US', { style: 'currency', currency: 'USD' })
     : ''
-  // v1.7.3: {{invoice_summary}} and {{invoice_details}}, one item per line, from
-  // the invoice picked when sending. Both are blank with no invoice picked.
-  // The details are the summary with each line item listed under the invoice
-  // number (discount and tax are not shown).
+  // v1.7.3: {{invoice_summary}} and {{invoice_details}}, from the invoice picked
+  // when sending; both are blank with no invoice picked. Groups are separated by
+  // a blank line, with bold headings, "- " bullets and bold amounts (the same
+  // Markdown set contracts already use on screen and in the signed PDF).
+  // The details are the summary with the line items listed before the total.
   let invoiceSummary = ''
   let invoiceDetails = ''
   if (invoice) {
-    const head = `Invoice #${invoice.invoice_number}`
-    const money = [`Total: ${fmtInvoiceMoney(invoice.total)}`]
-    // Only an invoice with a payment schedule has a first and a final payment.
-    if (invoice.first_payment != null) {
-      money.push(`First payment: ${fmtInvoiceMoney(invoice.first_payment)}`)
-      money.push(`Final payment: ${fmtInvoiceMoney(invoice.final_payment)}${invoice.final_due_date ? `, due ${fmtDate(invoice.final_due_date)}` : ''}`)
-    }
-    money.push(`Balance due: ${fmtInvoiceMoney(invoice.balance_due)}${invoice.due_date ? ` by ${fmtDate(invoice.due_date)}` : ''}`)
-    invoiceSummary = [head, ...money].join('\n')
+    const head = `**Invoice #${invoice.invoice_number}**`
+    const total = `Total: **${fmtInvoiceMoney(invoice.total)}**`
+    // Only an invoice with a payment schedule (2 or more installments) has one.
+    const sched = Array.isArray(invoice.schedule) && invoice.schedule.length > 1 ? invoice.schedule : []
+    const payments = sched.map((r, i) => {
+      const label = i === 0 ? 'First payment' : i === sched.length - 1 ? 'Final payment' : `Payment ${i + 1} of ${sched.length}`
+      return `- ${label}: ${fmtInvoiceMoney(r.amount)}${r.due_date ? `, due ${fmtDate(r.due_date)}` : ''}`
+    })
+    // With installments each one carries its own date; otherwise the invoice's due date.
+    const balance = `Balance due: **${fmtInvoiceMoney(invoice.balance_due)}**${!sched.length && invoice.due_date ? ` by ${fmtDate(invoice.due_date)}` : ''}`
+    const payBlock = payments.length ? ['**Payment schedule**', ...payments, ''] : []
+
+    invoiceSummary = [head, '', total, '', ...payBlock, balance].join('\n')
 
     const items = (invoice.line_items || []).map(l => {
       const qty = Number(l.quantity)
@@ -323,9 +328,9 @@ export function resolveTemplateVariables(body, { photographer, client, gallery, 
       const amount = Math.round(qty * price * 100) / 100
       const unit = (l.unit_label || '').trim()
       const how = qty === 1 && !unit ? '' : ` (${qty} x ${fmtInvoiceMoney(price)}${unit ? ` / ${unit}` : ''})`
-      return `${l.title}${how}: ${fmtInvoiceMoney(amount)}`
+      return `- ${l.title}${how}: ${fmtInvoiceMoney(amount)}`
     })
-    invoiceDetails = [head, ...items, ...money].join('\n')
+    invoiceDetails = [head, '', ...(items.length ? ['**Items**', ...items, ''] : []), total, '', ...payBlock, balance].join('\n')
   }
   // "14:30:00" -> "2:30 PM"
   const fmtTime = (t) => { const [h, m] = t.split(':'); const hour = parseInt(h); return `${hour % 12 || 12}:${m} ${hour >= 12 ? 'PM' : 'AM'}` }

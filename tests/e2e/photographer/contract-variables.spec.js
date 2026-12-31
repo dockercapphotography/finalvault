@@ -94,9 +94,10 @@ test('{{invoice_summary}} fills in the invoice number, total, payments and balan
   try {
     await expect(preview.getByText(`Invoice #${inv.invoice_number}`, { exact: true })).toBeVisible()
     await expect(preview.getByText('Total: $1,500.00', { exact: true })).toBeVisible()
-    await expect(preview.getByText('First payment: $500.00', { exact: true })).toBeVisible()
+    await expect(preview.getByText('First payment: $500.00, due December 1, 2026', { exact: true })).toBeVisible()
     await expect(preview.getByText('Final payment: $1,000.00, due June 1, 2027', { exact: true })).toBeVisible()
     await expect(preview.getByText('Balance due: $1,500.00', { exact: false })).toBeVisible()
+    await expect(preview.getByText('Payment schedule', { exact: true })).toBeVisible()
     // The summary has no line items.
     await expect(preview.getByText('Wedding coverage')).toHaveCount(0)
     await expect(page.getByText("Some variables couldn't be filled in")).toHaveCount(0)
@@ -110,9 +111,11 @@ test('{{invoice_details}} is the summary with every line item listed', async ({ 
     await expect(preview.getByText('Wedding coverage: $1,200.00', { exact: true })).toBeVisible()
     await expect(preview.getByText('Second shooter (2 x $150.00): $300.00', { exact: true })).toBeVisible()
     await expect(preview.getByText('Total: $1,500.00', { exact: true })).toBeVisible()
-    await expect(preview.getByText('First payment: $500.00', { exact: true })).toBeVisible()
+    await expect(preview.getByText('First payment: $500.00, due December 1, 2026', { exact: true })).toBeVisible()
     await expect(preview.getByText('Final payment: $1,000.00, due June 1, 2027', { exact: true })).toBeVisible()
     await expect(preview.getByText('Balance due: $1,500.00', { exact: false })).toBeVisible()
+    await expect(preview.getByText('Items', { exact: true })).toBeVisible()
+    await expect(preview.getByText('Payment schedule', { exact: true })).toBeVisible()
     // Items come before the total.
     const text = await preview.innerText()
     expect(text.indexOf('Second shooter')).toBeLessThan(text.indexOf('Total: $1,500.00'))

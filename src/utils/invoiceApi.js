@@ -321,6 +321,8 @@ export async function getClientInvoicesForContracts(clientId) {
     const t = byId[r.id] || {}
     return {
       line_items: sortedLines,
+      // Every installment in order, for the contract's payment list.
+      schedule: sched.map(r => ({ amount: Number(r.amount), due_date: r.due_date || null })),
       id: r.id, invoice_number: r.invoice_number, status: r.status, session_id: r.session_id,
       label: firstLine?.title || '',
       total: Number(t.total || 0),
