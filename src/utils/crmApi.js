@@ -50,7 +50,7 @@ export async function createClient({ firstName, lastName, email, phone, address,
   return data
 }
 
-export async function updateClient(id, { firstName, lastName, email, phone, address, city, state, zip, notes, tags, pronouns }) {
+export async function updateClient(id, { firstName, lastName, email, phone, address, city, state, zip, notes, tags, pronouns, chatEnabled }) {
   const updates = { updated_at: new Date().toISOString() }
   if (firstName !== undefined) updates.first_name = firstName.trim()
   if (lastName !== undefined) updates.last_name = lastName.trim()
