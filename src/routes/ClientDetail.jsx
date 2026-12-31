@@ -26,6 +26,7 @@ import { formatDate, formatPhone } from '../utils/formatters.js'
 import Button from '../components/ui/Button.jsx'
 import Badge from '../components/ui/Badge.jsx'
 import Toggle from '../components/ui/Toggle.jsx'
+import ClientMessagesCard from '../components/messages/ClientMessagesCard.jsx'
 import Toast from '../components/ui/Toast.jsx'
 import PageBreadcrumb from '../components/ui/PageBreadcrumb.jsx'
 
@@ -1332,6 +1333,9 @@ export default function ClientDetail() {
         onTokenChange={token => setClient(prev => ({ ...prev, portal_token: token }))}
         onChatChange={on => setClient(prev => ({ ...prev, chat_enabled: on }))}
       />
+
+      {/* General conversation with this client */}
+      <ClientMessagesCard client={client} onToast={setToast} />
 
       {/* Galleries */}
       <div className="rounded-2xl overflow-hidden" style={{ border: '1px solid var(--border)' }}>

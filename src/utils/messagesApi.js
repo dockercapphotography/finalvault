@@ -164,6 +164,19 @@ export async function getSessionConversation(sessionId) {
   return data ? withUnreadCount(data, await getUnreadCounts()) : null
 }
 
+// A client's General conversation (portal, no session). Null until someone writes or you start it.
+export async function getGeneralConversation(clientId) {
+  const { data, error } = await supabase
+    .from('conversations')
+    .select(CONVERSATION_FIELDS)
+    .eq('client_id', clientId)
+    .eq('source', 'portal')
+    .is('session_id', null)
+    .maybeSingle()
+  if (error) throw error
+  return data ? withUnreadCount(data, await getUnreadCounts()) : null
+}
+
 // The messages in the shape the Chat component wants (mine = the studio's).
 export async function getMessages(conversationId) {
   const { data, error } = await supabase.rpc('photographer_get_messages', { p_conversation_id: conversationId })
@@ -211,6 +224,13 @@ export async function hideMessage(messageId) {
 // Opens (or finds) the conversation with a session's client, to write first.
 export async function startConversation(sessionId) {
   const { data, error } = await supabase.rpc('photographer_start_conversation', { p_session_id: sessionId })
+  if (error) throw error
+  return data
+}
+
+// Opens (or finds) a client's General conversation, to write first.
+export async function startGeneralConversation(clientId) {
+  const { data, error } = await supabase.rpc('photographer_start_general_conversation', { p_client_id: clientId })
   if (error) throw error
   return data
 }

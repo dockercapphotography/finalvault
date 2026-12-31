@@ -56,7 +56,7 @@ function Note({ children, testId }) {
   return <p data-testid={testId} style={{ margin: 0, padding: '16px 20px', fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{children}</p>
 }
 
-function CardChat({ conv, firstName, avatarKey, onChanged }) {
+export function CardChat({ conv, firstName, avatarKey, onChanged }) {
   const id = conv.id
   const closed = !!conv.closed_at
   // The client's photo, when they have one (the Messages page does the same).
