@@ -6,6 +6,7 @@ import { useBookingBranding } from '../utils/bookingBranding.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import BrandHeader from '../components/booking/BrandHeader.jsx'
 import BookingCover from '../components/booking/BookingCover.jsx'
+import { readPortalPrefill } from '../utils/portalQuestionnaires.js'
 
 // ── Data fetching ─────────────────────────────────────────────────────────────
 
@@ -279,9 +280,11 @@ export default function SubmitForm() {
   const [submitError, setSubmitError] = useState(null)
 
   // Form state
-  const [email, setEmail] = useState('')
+  // Name and email start filled in when the client came from their portal
+  // (see readPortalPrefill); they can still change either one.
+  const [email, setEmail] = useState(() => readPortalPrefill(token).email)
   const [emailError, setEmailError] = useState('')
-  const [creditHandle, setCreditHandle] = useState('')
+  const [creditHandle, setCreditHandle] = useState(() => readPortalPrefill(token).name)
   const [answers, setAnswers] = useState({})
   const [agreed, setAgreed] = useState(false)
 

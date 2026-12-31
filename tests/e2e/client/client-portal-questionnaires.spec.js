@@ -348,3 +348,45 @@ test.describe('Client portal — submitted questionnaires and View answers', () 
     }
   })
 })
+
+// ── v1.7.3: name and email are filled in from the portal ─────────────────────
+
+test.describe('Client portal — questionnaire form autofill', () => {
+  test('Start from the portal fills in the client name and email, and they can be edited', async ({ page }) => {
+    const client = await createTestClient({ first_name: 'Ada', last_name: 'Lovelace', email: 'ada.autofill@example.com' })
+    const session = await createTestSession({ client_id: client.id })
+    const questionnaire = await createTestQuestionnaireTemplate({ collect_email: true, collect_name: true })
+    await linkQuestionnaireToSession(session.id, questionnaire.id)
+
+    try {
+      await page.goto(`/client/${client.portal_token}/questionnaires`)
+      await waitForPortalReady(page)
+      await page.getByRole('link', { name: 'Start' }).click()
+      await expect(page).toHaveURL(new RegExp(`/submit/${session.submit_token}`))
+      const email = page.getByPlaceholder('your@email.com')
+      const name = page.getByPlaceholder('Please enter your name')
+      await expect(email).toHaveValue('ada.autofill@example.com')
+      await expect(name).toHaveValue('Ada Lovelace')
+      // Still theirs to change.
+      await name.fill('Ada L.')
+      await expect(name).toHaveValue('Ada L.')
+    } finally {
+      await cleanup({ clientId: client.id, sessionId: session.id, questionnaireId: questionnaire.id })
+    }
+  })
+
+  test('opening the public link directly does not fill in anyone\'s details', async ({ page }) => {
+    const client = await createTestClient({ first_name: 'Ada', last_name: 'Lovelace', email: 'ada.autofill@example.com' })
+    const session = await createTestSession({ client_id: client.id })
+    const questionnaire = await createTestQuestionnaireTemplate({ collect_email: true, collect_name: true })
+    await linkQuestionnaireToSession(session.id, questionnaire.id)
+
+    try {
+      await page.goto(`/submit/${session.submit_token}?q=${questionnaire.id}`)
+      await expect(page.getByPlaceholder('your@email.com')).toHaveValue('')
+      await expect(page.getByPlaceholder('Please enter your name')).toHaveValue('')
+    } finally {
+      await cleanup({ clientId: client.id, sessionId: session.id, questionnaireId: questionnaire.id })
+    }
+  })
+})

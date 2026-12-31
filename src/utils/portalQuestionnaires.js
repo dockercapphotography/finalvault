@@ -48,3 +48,31 @@ export function answerText(value) {
   const text = String(value).trim()
   return text === '' ? null : text
 }
+
+// -- Prefill the questionnaire form from the portal (v1.7.3) --------------------
+// The /submit link is public (anyone with it can open it), so the client's
+// name and email are never looked up from the session there. Instead, when a
+// client taps Start inside their own portal, the portal hands them over to
+// the form through this tab's sessionStorage: nothing goes in the URL and
+// nothing leaves the browser. A link opened from an email or anywhere else
+// has nothing stored, so the form starts empty as before.
+const PREFILL_KEY = 'fv_submit_prefill:'
+
+export function savePortalPrefill(submitToken, client) {
+  try {
+    if (!submitToken || !client) return
+    const name = [client.first_name, client.last_name].filter(Boolean).join(' ').trim()
+    const email = (client.email || '').trim()
+    if (!name && !email) return
+    sessionStorage.setItem(PREFILL_KEY + submitToken, JSON.stringify({ name, email }))
+  } catch { /* private mode or storage off: the form just starts empty */ }
+}
+
+export function readPortalPrefill(submitToken) {
+  try {
+    const raw = sessionStorage.getItem(PREFILL_KEY + submitToken)
+    if (!raw) return { name: '', email: '' }
+    const v = JSON.parse(raw)
+    return { name: String(v?.name || ''), email: String(v?.email || '') }
+  } catch { return { name: '', email: '' } }
+}

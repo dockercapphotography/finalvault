@@ -4,7 +4,7 @@ import { ClipboardList, CheckCircle } from 'lucide-react'
 import { usePortalData } from '../hooks/usePortalData.js'
 import { PortalScreens, InvoicePortalLayout } from '../components/invoices/PortalInvoiceParts.jsx'
 import { PortalPage, GroupCard, ListRow, SessionTag, StatusPill, EmptyState, primaryButton, ghostButton } from '../components/portal/PortalKit.jsx'
-import { listSubmittedQuestionnaires } from '../utils/portalQuestionnaires.js'
+import { listSubmittedQuestionnaires, savePortalPrefill } from '../utils/portalQuestionnaires.js'
 import { formatDate } from '../utils/formatters.js'
 
 // -- Client Portal: Questionnaires (redesigned v1.7.2, Submitted added v1.7.3) ---
@@ -39,11 +39,13 @@ function Body({ token, data }) {
           <GroupCard title="To fill in" count={pending.length}>
             {pending.map((q, i) => {
               const href = `/submit/${q.submit_token}?q=${q.questionnaire_id}`
+              // Hand the client's name and email to the form (same tab only).
+              const prefill = () => savePortalPrefill(q.submit_token, data.client)
               return (
                 <ListRow key={`${q.session_id}-${q.questionnaire_id}`} first={i === 0} icon={ClipboardList}
-                  title={<a href={href} style={{ color: 'inherit', textDecoration: 'none' }}>{q.questionnaire_name}</a>}
+                  title={<a href={href} onClick={prefill} style={{ color: 'inherit', textDecoration: 'none' }}>{q.questionnaire_name}</a>}
                   meta={<>{q.session_name && <SessionTag>{q.session_name}</SessionTag>}</>}
-                  action={<a href={href} style={primaryButton}>Start</a>} />
+                  action={<a href={href} onClick={prefill} style={primaryButton}>Start</a>} />
               )
             })}
           </GroupCard>
