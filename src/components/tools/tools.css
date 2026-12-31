@@ -1,0 +1,51 @@
+/* Range slider for the Tools editors. --a and --b are the ends of the filled
+   part (set by RangeRow), so a slider that goes both ways fills from its
+   middle. Colors come from the app's tokens. */
+.fv-range {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+}
+.fv-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--border-strong) var(--a), var(--text) var(--a) var(--b), var(--border-strong) var(--b));
+}
+.fv-range::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--border-strong) var(--a), var(--text) var(--a) var(--b), var(--border-strong) var(--b));
+}
+.fv-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--text);
+}
+.fv-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--text);
+}
+.fv-range:disabled { opacity: 0.35; cursor: not-allowed; }
+.fv-num { appearance: textfield; -moz-appearance: textfield; }
+.fv-num::-webkit-inner-spin-button { display: none; }
+.fv-tool button:focus-visible,
+.fv-tool input:focus-visible,
+.fv-tool select:focus-visible,
+.fv-tool textarea:focus-visible,
+.fv-tool canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fv-ghost:hover:not(:disabled) { background: var(--surface-raised) !important; }
+@media (pointer: coarse) {
+  .fv-range { height: 44px; }
+  .fv-tool input:not([type='range']):not([type='checkbox']), .fv-tool textarea, .fv-tool select { font-size: 16px !important; }
+}

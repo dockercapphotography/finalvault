@@ -8,7 +8,7 @@ import { addImage } from '../utils/imageApi.js'
 // Preview is typically 30-50% of original at 1600px/0.80 webp — use 0.4 as estimate
 const PREVIEW_SIZE_ESTIMATE = 0.0 // Only original size counts toward storage
 
-async function checkStorageCapacity(photographerId, files) {
+export async function checkStorageCapacity(photographerId, files) {
   const estimatedBytes = files.reduce((sum, f) => sum + f.size, 0)
 
   const [{ data: storageRow }, { data: galleries }] = await Promise.all([

@@ -86,6 +86,7 @@ export async function getGalleries({ includeLocked = false } = {}) {
       image_count:gallery_images!gallery_images_gallery_id_fkey(count),
       tags:gallery_tag_assignments(gallery_tags(id, name, color))
     `)
+    .is('image_count.deleted_at', null) // deleted photos keep their row; don't count them
     .order('created_at', { ascending: false })
 
   if (error) throw error
@@ -309,6 +310,7 @@ export async function getGalleriesInFolder(folderId = null) {
       gallery_images!cover_image_id (preview_r2_key),
       image_count:gallery_images!gallery_images_gallery_id_fkey(count)
     `)
+    .is('image_count.deleted_at', null) // deleted photos keep their row; don't count them
     .order('created_at', { ascending: false })
 
   if (folderId === null) {

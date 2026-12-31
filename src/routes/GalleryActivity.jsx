@@ -500,6 +500,7 @@ export default function GalleryActivity() {
     try {
       const { data: g } = await supabase.from('galleries')
         .select('id, title, folder_id, is_locked, image_count:gallery_images!gallery_images_gallery_id_fkey(count)')
+        .is('image_count.deleted_at', null)
         .eq('id', id).single()
       if (!g) {
         // Missing can mean locked right now: ask for the PIN instead of a blank page.

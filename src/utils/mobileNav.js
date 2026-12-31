@@ -1,4 +1,4 @@
-import { Images, Settings, Bookmark, Users, CalendarDays, Receipt, PersonStanding, MessageSquare } from 'lucide-react'
+import { Images, Settings, Bookmark, Users, CalendarDays, Receipt, PersonStanding, MessageSquare, Wrench } from 'lucide-react'
 import { supabase } from '../supabaseClient.js'
 
 // ── App navigation + the customizable mobile bar (v1.6.0) ────────────────
@@ -14,6 +14,7 @@ export const NAV_DESTINATIONS = [
   { key: 'messages', to: '/messages', label: 'Messages', icon: MessageSquare },
   { key: 'poses', to: '/pose-library', label: 'Pose Library', icon: PersonStanding },
   { key: 'financials', to: '/financials', label: 'Financials', icon: Receipt },
+  { key: 'tools', to: '/tools', label: 'Tools', icon: Wrench },
   { key: 'bookmarked', to: '/bookmarked', label: 'Bookmarked', icon: Bookmark },
   { key: 'account', to: '/account', label: 'Account', icon: Settings },
 ]
@@ -49,6 +50,7 @@ export function destinationForPath(pathname) {
   if (pathname.startsWith('/messages')) return 'messages'
   if (pathname.startsWith('/pose-library')) return 'poses'
   if (pathname.startsWith('/financials') || pathname.startsWith('/invoices')) return 'financials'
+  if (pathname.startsWith('/tools')) return 'tools'
   if (pathname.startsWith('/bookmarked')) return 'bookmarked'
   if (pathname.startsWith('/account')) return 'account'
   return null

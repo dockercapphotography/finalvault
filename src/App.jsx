@@ -56,6 +56,8 @@ import { useCustomDomainFavicon } from './hooks/useCustomDomainFavicon.js'
 import { useCustomDomainAccessGate } from './hooks/useCustomDomainAccessGate.js'
 import MicrositeEditor from './routes/MicrositeEditor.jsx'
 import MicrositePreviewPage from './routes/MicrositePreviewPage.jsx'
+import Tools from './routes/Tools.jsx'
+import CollageEditor from './routes/CollageEditor.jsx'
 
 const RECOVERY_KEY = 'fv-password-recovery'
 
@@ -276,6 +278,16 @@ export default function App() {
       <Route path="/invoices/:id" element={
         <ProtectedRoute session={session}>
           <PageWrapper session={session}><InvoiceEditor /></PageWrapper>
+        </ProtectedRoute>
+      } />
+      <Route path="/tools" element={
+        <ProtectedRoute session={session}>
+          <PageWrapper session={session}><Tools session={session} /></PageWrapper>
+        </ProtectedRoute>
+      } />
+      <Route path="/tools/collage/:id" element={
+        <ProtectedRoute session={session}>
+          <CollageEditor session={session} />
         </ProtectedRoute>
       } />
       <Route path="/sessions/signups/:id/status" element={
