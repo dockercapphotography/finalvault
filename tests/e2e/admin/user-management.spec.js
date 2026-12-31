@@ -76,10 +76,11 @@ test.describe('Admin — User Management', () => {
       const toggleBtn = row.getByRole('button', { name: /Admin|Not admin/ }).first()
       await expect(toggleBtn).toHaveText('Not admin')
       await toggleBtn.click()
-      await expect(page.getByText(/updated|saved/i)).toBeVisible({ timeout: 5000 })
+      await expect(page.getByText(`${name} is now an admin`)).toBeVisible({ timeout: 5000 })
       await expect(toggleBtn).toHaveText(/Admin/)
       // Toggle back to original state
       await toggleBtn.click()
+      await expect(page.getByText(`${name} is no longer an admin`)).toBeVisible({ timeout: 5000 })
       await expect(toggleBtn).toHaveText('Not admin')
     } finally {
       await sb().auth.admin.deleteUser(created.user.id)
