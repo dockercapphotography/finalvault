@@ -64,6 +64,32 @@ function optionLabel(options, value) {
   return options.find(o => o.value === value)?.label || ''
 }
 
+function SubScreenHeader({ title, onBack }) {
+  return (
+    <div className="flex items-center" style={{ padding: '4px 20px 12px', borderBottom: '1px solid var(--border)' }}>
+      <button onClick={onBack}
+        style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6366f1', display: 'flex', alignItems: 'center', gap: 2, fontSize: 14, padding: 0, marginRight: 'auto' }}>
+        <ChevronLeft size={16} />Back
+      </button>
+      <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)', position: 'absolute', left: '50%', transform: 'translateX(-50%)' }}>{title}</span>
+    </div>
+  )
+}
+
+function OptionList({ options, value, onChange, onPicked }) {
+  return (
+    <div style={{ padding: '8px 0' }}>
+      {options.map(o => (
+        <button key={o.value} onClick={() => { onChange(o.value); onPicked() }}
+          style={{ ...rowStyle, color: value === o.value ? '#6366f1' : 'var(--text)' }}>
+          <span style={rowLabelStyle}>{o.label}</span>
+          {value === o.value && <span style={{ color: '#6366f1' }}>{'\u2713'}</span>}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export default function ClientPortalFilterSheet({
   open, onClose,
   eventDate, setEventDate,
@@ -71,32 +97,6 @@ export default function ClientPortalFilterSheet({
   sort, setSort,
 }) {
   const [subScreen, setSubScreen] = useState(null) // null | 'eventDate' | 'eventDateRange' | 'show' | 'sort'
-
-  function SubScreenHeader({ title }) {
-    return (
-      <div className="flex items-center" style={{ padding: '4px 20px 12px', borderBottom: '1px solid var(--border)' }}>
-        <button onClick={() => setSubScreen(null)}
-          style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6366f1', display: 'flex', alignItems: 'center', gap: 2, fontSize: 14, padding: 0, marginRight: 'auto' }}>
-          <ChevronLeft size={16} />Back
-        </button>
-        <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)', position: 'absolute', left: '50%', transform: 'translateX(-50%)' }}>{title}</span>
-      </div>
-    )
-  }
-
-  function OptionList({ options, value, onChange }) {
-    return (
-      <div style={{ padding: '8px 0' }}>
-        {options.map(o => (
-          <button key={o.value} onClick={() => { onChange(o.value); setSubScreen(null) }}
-            style={{ ...rowStyle, color: value === o.value ? '#6366f1' : 'var(--text)' }}>
-            <span style={rowLabelStyle}>{o.label}</span>
-            {value === o.value && <span style={{ color: '#6366f1' }}>✓</span>}
-          </button>
-        ))}
-      </div>
-    )
-  }
 
   function handleClose() {
     setSubScreen(null)
@@ -139,7 +139,7 @@ export default function ClientPortalFilterSheet({
 
       {subScreen === 'eventDate' && (
         <>
-          <SubScreenHeader title="Event date" />
+          <SubScreenHeader title="Event date" onBack={() => setSubScreen(null)} />
           <div style={{ padding: '8px 0' }}>
             {EVENT_DATE_PRESETS.map(o => (
               <button key={o.value} onClick={() => { setEventDate({ type: 'preset', value: o.value }); setSubScreen(null) }}
@@ -158,7 +158,7 @@ export default function ClientPortalFilterSheet({
       )}
       {subScreen === 'eventDateRange' && (
         <>
-          <SubScreenHeader title="Custom range" />
+          <SubScreenHeader title="Custom range" onBack={() => setSubScreen(null)} />
           <div style={{ padding: '16px 20px' }}>
             <label style={{ fontSize: 13, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>From</label>
             <input type="date"
@@ -187,14 +187,14 @@ export default function ClientPortalFilterSheet({
       )}
       {subScreen === 'show' && (
         <>
-          <SubScreenHeader title="Show" />
-          <OptionList options={SHOW_OPTIONS} value={show} onChange={setShow} />
+          <SubScreenHeader title="Show" onBack={() => setSubScreen(null)} />
+          <OptionList options={SHOW_OPTIONS} value={show} onChange={setShow} onPicked={() => setSubScreen(null)} />
         </>
       )}
       {subScreen === 'sort' && (
         <>
-          <SubScreenHeader title="Sort by" />
-          <OptionList options={SORT_OPTIONS} value={sort} onChange={setSort} />
+          <SubScreenHeader title="Sort by" onBack={() => setSubScreen(null)} />
+          <OptionList options={SORT_OPTIONS} value={sort} onChange={setSort} onPicked={() => setSubScreen(null)} />
         </>
       )}
     </BottomSheet>

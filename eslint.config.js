@@ -27,5 +27,31 @@ export default [
         { allowConstantExport: true }
       ]
     }
+  },
+  {
+    // The React Compiler rules in eslint-plugin-react-hooks 6+ flag patterns
+    // that work today (state set inside an effect, "latest value" refs, a
+    // module variable set during render). They are advice for a compiler we
+    // do not run, so they warn instead of failing lint. Rewriting them is a
+    // behaviour change that needs real testing, one screen at a time.
+    // static-components stays an error: it points at a real bug.
+    files: ['**/*.{js,jsx}'],
+    rules: {
+      'react-hooks/set-state-in-effect': 'warn',
+      'react-hooks/immutability': 'warn',
+      'react-hooks/refs': 'warn',
+      'react-hooks/globals': 'warn'
+    }
+  },
+  {
+    // Playwright fixtures and specs call a callback named `use` (and `page`,
+    // `sb` ...) that the React hooks rules mistake for React's `use` hook.
+    // None of this folder is React code, so the hooks rules do not apply.
+    files: ['tests/**/*.{js,jsx}'],
+    ignores: ['tests/components/**'],
+    rules: {
+      'react-hooks/rules-of-hooks': 'off',
+      'react-hooks/exhaustive-deps': 'off'
+    }
   }
 ]
