@@ -135,7 +135,7 @@ export async function createGallery({
   allowDownloads, downloadWatermarked, allowHiresDownload,
   allowFavorites, allowComments, requirePassword, requireDownloadPin,
   password, downloadPin,
-  watermarkId, folderId, clientId,
+  watermarkId, noWatermark, folderId, clientId,
 }) {
   const { data: { user } } = await supabase.auth.getUser()
   const { data, error } = await supabase
@@ -158,7 +158,8 @@ export async function createGallery({
       plain_password: requirePassword ? (password || null) : null,
       require_download_pin: requireDownloadPin ?? false,
       plain_download_pin: requireDownloadPin ? (downloadPin || null) : null,
-      watermark_id: watermarkId || null,
+      watermark_id: noWatermark ? null : (watermarkId || null),
+      no_watermark: noWatermark ?? false,
       folder_id: folderId || null,
       photographer_id: user.id,
       share_token: generateShareToken(),

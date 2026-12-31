@@ -98,6 +98,7 @@ export default function GalleryNew() {
         password: requirePassword ? generatePassword() : null,
         downloadPin: requireDownloadPin ? generatePin() : null,
         watermarkId: selectedTemplate?.watermark_id || null,
+        noWatermark: selectedTemplate?.no_watermark ?? false,
         folderId,
       })
       // createGallery already links the first client (if any) via

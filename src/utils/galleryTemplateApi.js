@@ -54,7 +54,7 @@ function normalise({
   name, themeColor, gridSize, gridSpacing, sets, noDownloadSets,
   requirePassword, requireDownloadPin,
   allowDownloads, downloadWatermarked, allowHiresDownload,
-  allowFavorites, allowComments, watermarkId,
+  allowFavorites, allowComments, watermarkId, noWatermark,
 }) {
   return {
     name: name?.trim(),
@@ -71,6 +71,8 @@ function normalise({
     allow_hires_download: allowHiresDownload ?? false,
     allow_favorites: allowFavorites ?? true,
     allow_comments: allowComments ?? true,
-    watermark_id: watermarkId || null,
+    // v1.7.3 (187): "No watermark" is its own setting, not an empty choice.
+    no_watermark: noWatermark ?? false,
+    watermark_id: noWatermark ? null : (watermarkId || null),
   }
 }

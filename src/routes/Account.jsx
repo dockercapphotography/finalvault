@@ -75,6 +75,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import { GripVertical } from 'lucide-react'
 import SetDownloadsToggle from '../components/galleries/SetDownloadsToggle.jsx'
+import { NO_WATERMARK } from '../utils/rewatermark.js'
 
 async function getCroppedImg(imageSrc, croppedAreaPixels) {
   const image = await new Promise((resolve, reject) => {
@@ -1148,6 +1149,7 @@ function GalleryTemplatesTab({ onSaveState }) {
   const [editRequirePassword, setEditRequirePassword] = useState(false)
   const [editRequireDownloadPin, setEditRequireDownloadPin] = useState(false)
   const [editWatermarkId, setEditWatermarkId] = useState(null)
+  const [editNoWatermark, setEditNoWatermark] = useState(false)
   const [availableWatermarks, setAvailableWatermarks] = useState([])
 
   const {
@@ -1191,6 +1193,7 @@ function GalleryTemplatesTab({ onSaveState }) {
     setEditRequirePassword(editing.require_password ?? false)
     setEditRequireDownloadPin(editing.require_download_pin ?? false)
     setEditWatermarkId(editing.watermark_id || null)
+    setEditNoWatermark(editing.no_watermark ?? false)
   }, [editing])
 
   const validSets = editSets.filter(s => s.trim())
@@ -1212,6 +1215,7 @@ function GalleryTemplatesTab({ onSaveState }) {
       requirePassword: editRequirePassword,
       requireDownloadPin: editRequireDownloadPin,
       watermarkId: editWatermarkId,
+      noWatermark: editNoWatermark,
     })
   }
 
@@ -1342,12 +1346,14 @@ function GalleryTemplatesTab({ onSaveState }) {
           </div>
           <div>
             <label className="text-sm font-medium block mb-1" style={{ color: 'var(--text)' }}>Default watermark</label>
-            <select value={editWatermarkId || ''} onChange={e => setEditWatermarkId(e.target.value || null)}
+            <select data-testid="template-watermark" value={editNoWatermark ? NO_WATERMARK : (editWatermarkId || '')}
+              onChange={e => { const v = e.target.value; setEditNoWatermark(v === NO_WATERMARK); setEditWatermarkId(v && v !== NO_WATERMARK ? v : null) }}
               style={{ width: '100%', background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)', borderRadius: '8px', padding: '9px 12px', fontSize: '14px', outline: 'none', cursor: 'pointer', appearance: 'none' }}>
-              <option value="">No watermark</option>
+              <option value="">My default watermark</option>
+              <option value={NO_WATERMARK}>No watermark</option>
               {availableWatermarks.map(wm => <option key={wm.id} value={wm.id}>{wm.label}</option>)}
             </select>
-            <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>Applied to new image uploads in galleries created from this template.</p>
+            <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>Applied to new image uploads in galleries created from this template. "No watermark" turns it off for them.</p>
           </div>
           <div>
             <label className="text-sm font-medium block mb-2" style={{ color: 'var(--text)' }}>Default access settings</label>
