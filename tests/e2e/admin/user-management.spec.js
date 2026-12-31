@@ -58,12 +58,13 @@ test.describe('Admin — User Management', () => {
   })
 
   test('can toggle admin status for a user', async ({ page }) => {
-    // Its own throwaway photographer, found by name with the search box: the
+    // Its own throwaway photographer (same password as the pool accounts, which
+    // the sign-in password rules accept), found by name with the search box: the
     // roster is longer than one page, so no existing row can be counted on.
     const tag = crypto.randomUUID().slice(0, 8)
     const name = `PW Toggle ${tag}`
     const { data: created, error } = await sb().auth.admin.createUser({
-      email: `pw-toggle-${tag}@example.test`, password: crypto.randomUUID(), email_confirm: true,
+      email: `pw-toggle-${tag}@example.test`, password: process.env.PLAYWRIGHT_TEST_PASSWORD, email_confirm: true,
     })
     if (error) throw new Error(error.message)
     try {
