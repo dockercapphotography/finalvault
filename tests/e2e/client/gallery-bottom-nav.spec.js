@@ -109,7 +109,8 @@ test.describe('phones', () => {
   })
 
   test('no bar when the gallery offers nothing beyond the photos', async ({ page }) => {
-    const gallery = await seedGallery({ allow_favorites: false, allow_downloads: false }, ['Finals'])
+    // Comments is a tab of its own now (1.7.3), so it has to be off too.
+    const gallery = await seedGallery({ allow_favorites: false, allow_downloads: false, allow_comments: false }, ['Finals'])
     await enterGalleryAsClient(page, gallery.share_token)
     await expect(page.getByTestId('client-image')).toHaveCount(4, { timeout: 15000 })
     await expect(page.getByTestId('gallery-nav-photos')).toHaveCount(0)

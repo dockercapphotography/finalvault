@@ -58,16 +58,31 @@ test.describe('Admin — User Management', () => {
   })
 
   test('can toggle admin status for a user', async ({ page }) => {
-    await goToAdmin(page)
-    // Scope strictly to the 'No name' user row to avoid touching the playwright account
-    const noNameRow = page.locator('div').filter({ hasText: /^No name/ }).first()
-    const toggleBtn = noNameRow.getByRole('button', { name: /Admin|Not admin/ }).first()
-    const initialText = await toggleBtn.textContent()
-    await toggleBtn.click()
-    await expect(page.getByText(/updated|saved/i)).toBeVisible({ timeout: 5000 })
-    // Toggle back to original state
-    await toggleBtn.click()
-    await expect(page.getByText(/updated|saved/i)).toBeVisible({ timeout: 5000 })
+    // Its own throwaway photographer, found by name with the search box: the
+    // roster is longer than one page, so no existing row can be counted on.
+    const tag = crypto.randomUUID().slice(0, 8)
+    const name = `PW Toggle ${tag}`
+    const { data: created, error } = await sb().auth.admin.createUser({
+      email: `pw-toggle-${tag}@example.test`, password: crypto.randomUUID(), email_confirm: true,
+    })
+    if (error) throw new Error(error.message)
+    try {
+      const { data: updated } = await sb().from('photographers').update({ display_name: name }).eq('id', created.user.id).select('id')
+      expect(updated).toHaveLength(1)
+      await goToAdmin(page)
+      await page.locator('input[placeholder*="Search"]').fill(name)
+      const row = page.locator('div.p-4.space-y-3').filter({ hasText: name })
+      const toggleBtn = row.getByRole('button', { name: /Admin|Not admin/ }).first()
+      await expect(toggleBtn).toHaveText('Not admin')
+      await toggleBtn.click()
+      await expect(page.getByText(/updated|saved/i)).toBeVisible({ timeout: 5000 })
+      await expect(toggleBtn).toHaveText(/Admin/)
+      // Toggle back to original state
+      await toggleBtn.click()
+      await expect(toggleBtn).toHaveText('Not admin')
+    } finally {
+      await sb().auth.admin.deleteUser(created.user.id)
+    }
   })
 
   test('can assign a storage tier to a user', async ({ page }) => {

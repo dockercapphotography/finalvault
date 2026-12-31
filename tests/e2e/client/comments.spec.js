@@ -28,7 +28,7 @@ async function openCommentSheet(page) {
   await firstImage.hover()
   // Comment button is nth(1) — after heart button
   await firstImage.locator('button').nth(1).click()
-  await expect(page.getByText('Comments', { exact: true })).toBeVisible()
+  await expect(page.getByTestId('photo-comment-sheet')).toBeVisible()
 }
 
 test.describe.configure({ mode: "serial" })
@@ -53,7 +53,7 @@ test.describe('Comments — enabled', () => {
   test('clicking comment icon opens comment sheet', async ({ page }) => {
     await enterGalleryAsClient(page, FIXTURE_GALLERY.shareToken)
     await openCommentSheet(page)
-    await expect(page.getByPlaceholder('Add a comment…')).toBeVisible()
+    await expect(page.getByPlaceholder('Comment on this photo…')).toBeVisible()
   })
 
   test('Post button disabled when comment input is empty', async ({ page }) => {
@@ -62,16 +62,16 @@ test.describe('Comments — enabled', () => {
     await expect(page.getByRole('button', { name: 'Post' })).toBeDisabled()
   })
 
-  test('shows No comments yet when thread is empty', async ({ page }) => {
+  test('shows the empty message when the thread is empty', async ({ page }) => {
     await enterGalleryAsClient(page, FIXTURE_GALLERY.shareToken)
     await openCommentSheet(page)
-    await expect(page.getByText('No comments yet')).toBeVisible()
+    await expect(page.getByText('No messages yet. Start the conversation.')).toBeVisible()
   })
 
   test('can post a comment and see it in the thread', async ({ page }) => {
     await enterGalleryAsClient(page, FIXTURE_GALLERY.shareToken)
     await openCommentSheet(page)
-    await page.getByPlaceholder('Add a comment…').fill('This is a test comment')
+    await page.getByPlaceholder('Comment on this photo…').fill('This is a test comment')
     await page.getByRole('button', { name: 'Post' }).click()
     await expect(page.getByText('This is a test comment').first()).toBeVisible()
   })
@@ -79,9 +79,9 @@ test.describe('Comments — enabled', () => {
   test('comment input clears after posting', async ({ page }) => {
     await enterGalleryAsClient(page, FIXTURE_GALLERY.shareToken)
     await openCommentSheet(page)
-    await page.getByPlaceholder('Add a comment…').fill('Another test comment')
+    await page.getByPlaceholder('Comment on this photo…').fill('Another test comment')
     await page.getByRole('button', { name: 'Post' }).click()
-    await expect(page.getByPlaceholder('Add a comment…')).toHaveValue('')
+    await expect(page.getByPlaceholder('Comment on this photo…')).toHaveValue('')
   })
 
   test('comment sheet closes when clicking backdrop', async ({ page }) => {
@@ -90,7 +90,8 @@ test.describe('Comments — enabled', () => {
     // The backdrop is the fixed overlay — click outside the sheet panel
     // The sheet is at the bottom; clicking near the top hits the backdrop
     await page.locator('.fixed.inset-0').first().click({ position: { x: 200, y: 100 } })
-    await expect(page.getByPlaceholder('Add a comment…')).not.toBeVisible()
+    await expect(page.getByTestId('photo-comment-sheet')).not.toBeVisible()
+    await expect(page.getByPlaceholder('Comment on this photo…')).not.toBeVisible()
   })
 })
 
