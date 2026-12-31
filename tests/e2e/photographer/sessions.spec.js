@@ -684,11 +684,13 @@ test.describe('Session questionnaire assignment', () => {
     await deleteTestQuestionnaireTemplate(questionnaire.id)
   })
 
-  test('step 2 shows questionnaire checkbox', async ({ page }) => {
+  test('step 2 offers the questionnaire picker', async ({ page }) => {
     await page.goto('/sessions')
     await page.getByRole('button', { name: /New Session/i }).first().click()
     await page.getByPlaceholder('e.g. Smith Family Portrait').fill('Q Test Session')
     await page.getByRole('button', { name: /Next/i }).click()
+    // v1.7.3: the same search-and-chips picker as shoot types, not a long checklist.
+    await page.getByText('Add a questionnaire...').click()
     await expect(page.getByText(questionnaire.name).first()).toBeVisible({ timeout: 5000 })
   })
 
@@ -699,6 +701,7 @@ test.describe('Session questionnaire assignment', () => {
     await page.getByRole('button', { name: /New Session/i }).first().click()
     await page.getByPlaceholder('e.g. Smith Family Portrait').fill(name)
     await page.getByRole('button', { name: /Next/i }).click()
+    await page.getByText('Add a questionnaire...').click()
     await page.getByText(questionnaire.name).first().click()
     await page.getByRole('button', { name: /Next/i }).click()
     // Shot List step (optional, last)
@@ -713,6 +716,64 @@ test.describe('Session questionnaire assignment', () => {
       expect(sqData?.map(r => r.questionnaire_id)).toContain(questionnaire.id)
       await deleteTestSession(sessionData.id)
     }
+  })
+})
+
+// ── v1.7.3: questionnaires on the Session page and in Edit Session ───────────
+
+test.describe('Session page questionnaires (v1.7.3)', () => {
+  let questionnaire, session
+
+  test.beforeEach(async () => {
+    questionnaire = await createTestQuestionnaireTemplate()
+    session = await createTestSession({ name: `Q Card Session ${crypto.randomUUID().slice(0, 8)}` })
+  })
+
+  test.afterEach(async () => {
+    await deleteTestSession(session.id)
+    await deleteTestQuestionnaireTemplate(questionnaire.id)
+  })
+
+  test('Add questionnaire on the session attaches one, and the remove button detaches it', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto(`/sessions/${session.id}`)
+    await expect(page.getByTestId('session-questionnaires-empty')).toBeVisible({ timeout: 10000 })
+
+    await page.getByTestId('session-questionnaires-add').click()
+    await page.getByText('Add a questionnaire...').click()
+    await page.getByText(questionnaire.name, { exact: true }).click()
+    await expect(page.getByTestId('session-questionnaire-remove')).toBeVisible({ timeout: 8000 })
+    await expect(page.getByTestId('session-questionnaires-adder')).toHaveCount(0)
+    const { data: attached } = await sb().from('session_questionnaires').select('questionnaire_id').eq('session_id', session.id)
+    expect(attached.map(r => r.questionnaire_id)).toEqual([questionnaire.id])
+
+    await page.getByTestId('session-questionnaire-remove').click()
+    await expect(page.getByTestId('session-questionnaires-empty')).toBeVisible({ timeout: 8000 })
+    const { data: after } = await sb().from('session_questionnaires').select('questionnaire_id').eq('session_id', session.id)
+    expect(after).toEqual([])
+  })
+
+  test('an attached questionnaire is not offered again', async ({ page }) => {
+    await sb().from('session_questionnaires').insert({ session_id: session.id, questionnaire_id: questionnaire.id, sort_order: 0 })
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto(`/sessions/${session.id}`)
+    await page.getByTestId('session-questionnaires-add').click()
+    await page.getByText('Add a questionnaire...').click()
+    await expect(page.getByText('Every questionnaire is already attached.')).toBeVisible({ timeout: 8000 })
+  })
+
+  test('Edit Session uses the picker and saves the questionnaires', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto(`/sessions/${session.id}`)
+    await page.getByRole('button', { name: /Edit/i }).first().click()
+    await expect(page.getByRole('heading', { name: 'Edit Session' })).toBeVisible()
+    await page.getByText('Add a questionnaire...').click()
+    await page.getByText(questionnaire.name, { exact: true }).click()
+    await page.getByRole('button', { name: 'Save Changes' }).click()
+    await expect.poll(async () => {
+      const { data } = await sb().from('session_questionnaires').select('questionnaire_id').eq('session_id', session.id)
+      return (data || []).map(r => r.questionnaire_id)
+    }, { timeout: 10000 }).toEqual([questionnaire.id])
   })
 })
 

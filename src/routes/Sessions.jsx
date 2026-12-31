@@ -401,27 +401,13 @@ function NewSessionModal({ onClose, onCreated }) {
             <div style={{ height: 1, background: 'var(--border)' }} />
             <div>
               <label className="text-sm font-medium block mb-1.5" style={{ color: 'var(--text)' }}>Questionnaires <span className="text-xs font-normal" style={{ color: 'var(--text-muted)' }}>(optional)</span></label>
-              {questionnaires.length === 0 ? (
-                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>No questionnaire templates yet. Create one in Account → Questionnaires.</p>
-              ) : (
-                <div className="space-y-1.5">
-                  {questionnaires.map(q => {
-                    const selected = questionnaireIds.includes(q.id)
-                    return (
-                      <button key={q.id} type="button"
-                        onClick={() => setQuestionnaireIds(prev => selected ? prev.filter(id => id !== q.id) : [...prev, q.id])}
-                        className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left"
-                        style={{ border: `1.5px solid ${selected ? '#6366f1' : 'var(--border)'}`, background: selected ? 'rgba(99,102,241,0.05)' : 'var(--surface)', cursor: 'pointer' }}>
-                        <div className="w-4 h-4 rounded flex items-center justify-center shrink-0"
-                          style={{ background: selected ? '#6366f1' : 'var(--surface-raised)', border: selected ? 'none' : '1.5px solid var(--border)' }}>
-                          {selected && <svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>}
-                        </div>
-                        <span className="text-sm truncate" style={{ color: selected ? '#6366f1' : 'var(--text)', fontWeight: selected ? '500' : '400' }}>{q.name}</span>
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
+              <MultiSelectPicker
+                items={questionnaires}
+                selectedIds={questionnaireIds}
+                onChange={setQuestionnaireIds}
+                placeholder="Add a questionnaire..."
+                emptyMessage="No questionnaire templates yet. Create one in Account → Questionnaires."
+              />
             </div>
           </>
         )}

@@ -15,7 +15,7 @@ import {
   getSubmissions, getSessionQuestionnaires, setSessionQuestionnaires,
   deleteSubmission,
   getSessionGalleries, addSessionGallery, removeSessionGallery,
-  getQuestionnaireSends,
+  getQuestionnaireSends, addSessionQuestionnaire, removeSessionQuestionnaire,
 } from '../utils/sessionApi.js'
 import { getContracts, createClient } from '../utils/crmApi.js'
 import { getGalleries } from '../utils/galleryApi.js'
@@ -41,6 +41,7 @@ import PlaceAutocomplete from '../components/ui/PlaceAutocomplete.jsx'
 import BottomSheet from '../components/layout/BottomSheet.jsx'
 import GalleryPicker from '../components/ui/GalleryPicker.jsx'
 import ClientPicker from '../components/ui/ClientPicker.jsx'
+import MultiSelectPicker from '../components/ui/MultiSelectPicker.jsx'
 import * as XLSX from 'xlsx'
 import { getPublicBaseUrl } from '../utils/publicBaseUrl.js'
 
@@ -356,32 +357,14 @@ function EditSessionModal({ session, clients, questionnaires, onClose, onSaved }
             <label className="text-sm font-medium block mb-1.5" style={{ color: 'var(--text)' }}>Questionnaires</label>
             {loadingQIds ? (
               <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Loading...</p>
-            ) : questionnaires.length === 0 ? (
-              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>No questionnaire templates yet.</p>
             ) : (
-              <div className="space-y-1.5">
-                {questionnaires.map(q => {
-                  const selected = questionnaireIds.includes(q.id)
-                  return (
-                    <button key={q.id} type="button"
-                      onClick={() => setQuestionnaireIds(prev =>
-                        selected ? prev.filter(id => id !== q.id) : [...prev, q.id]
-                      )}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left"
-                      style={{
-                        border: `1.5px solid ${selected ? '#6366f1' : 'var(--border)'}`,
-                        background: selected ? 'rgba(99,102,241,0.05)' : 'var(--surface)',
-                        cursor: 'pointer',
-                      }}>
-                      <div className="w-4 h-4 rounded flex items-center justify-center shrink-0"
-                        style={{ background: selected ? '#6366f1' : 'var(--surface-raised)', border: selected ? 'none' : '1.5px solid var(--border)' }}>
-                        {selected && <svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>}
-                      </div>
-                      <span className="text-sm truncate" style={{ color: selected ? '#6366f1' : 'var(--text)', fontWeight: selected ? '500' : '400' }}>{q.name}</span>
-                    </button>
-                  )
-                })}
-              </div>
+              <MultiSelectPicker
+                items={questionnaires}
+                selectedIds={questionnaireIds}
+                onChange={setQuestionnaireIds}
+                placeholder="Add a questionnaire..."
+                emptyMessage="No questionnaire templates yet. Create one in Account → Questionnaires."
+              />
             )}
           </div>
 
@@ -995,6 +978,8 @@ export default function SessionDetail() {
   const [submissionCounts, setSubmissionCounts] = useState({})
   const [copiedQ, setCopiedQ] = useState(null)
   const [questionnaireSends, setQuestionnaireSends] = useState({})
+  const [addingQ, setAddingQ] = useState(false)
+  const [qBusy, setQBusy] = useState(false)
   const [review, setReview] = useState(null)
   const [showRequestReview, setShowRequestReview] = useState(false)
   // null while checking -- the Review card only renders once this is
@@ -1105,6 +1090,35 @@ export default function SessionDetail() {
     setSession(prev => ({ ...prev, ...result.session }))
     if (result.email_warning) {
       setToast({ message: `Status updated, but the confirmation email failed to send: ${result.email_warning}`, type: 'error' })
+    }
+  }
+
+  // Attach or detach a questionnaire right on the session (same as the Edit
+  // dialog, without opening it). Responses already collected are kept.
+  async function handleAddQuestionnaire(ids) {
+    const qid = ids[ids.length - 1]
+    if (!qid) return
+    setQBusy(true)
+    try {
+      await addSessionQuestionnaire(id, qid, sessionQuestionnaires.length)
+      setSessionQuestionnaires(await getSessionQuestionnaires(id))
+      setAddingQ(false)
+    } catch (err) {
+      setToast({ message: err.message || 'Could not add the questionnaire', type: 'error' })
+    } finally {
+      setQBusy(false)
+    }
+  }
+
+  async function handleRemoveQuestionnaire(qid) {
+    setQBusy(true)
+    try {
+      await removeSessionQuestionnaire(id, qid)
+      setSessionQuestionnaires(prev => prev.filter(sq => sq.questionnaire_id !== qid))
+    } catch (err) {
+      setToast({ message: err.message || 'Could not remove the questionnaire', type: 'error' })
+    } finally {
+      setQBusy(false)
     }
   }
 
@@ -1392,10 +1406,29 @@ export default function SessionDetail() {
 
       {/* Questionnaire */}
       <SectionCard id="session-questionnaires" icon={ClipboardList} title="Questionnaires"
-        summary={sessionQuestionnaires.length === 0 ? 'None attached' : `${sessionQuestionnaires.length} attached · ${Object.values(submissionCounts).reduce((a, b) => a + b, 0)} responses`}>
+        summary={sessionQuestionnaires.length === 0 ? 'None attached' : `${sessionQuestionnaires.length} attached · ${Object.values(submissionCounts).reduce((a, b) => a + b, 0)} responses`}
+        action={(
+          <button onClick={() => setAddingQ(v => !v)} data-testid="session-questionnaires-add"
+            className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg font-medium"
+            style={{ background: '#6366f1', color: '#fff', border: 'none', cursor: 'pointer' }}>
+            <ClipboardList size={12} />Add questionnaire
+          </button>
+        )}>
+        {addingQ && (
+          <div className="px-5 py-4" data-testid="session-questionnaires-adder"
+            style={{ borderBottom: '1px solid var(--border)', background: 'var(--bg-subtle)' }}>
+            <MultiSelectPicker
+              items={questionnaires.filter(q => !sessionQuestionnaires.some(sq => sq.questionnaire_id === q.id))}
+              selectedIds={[]}
+              onChange={handleAddQuestionnaire}
+              placeholder="Add a questionnaire..."
+              emptyMessage={questionnaires.length === 0 ? 'No questionnaire templates yet. Create one in Account → Questionnaires.' : 'Every questionnaire is already attached.'}
+            />
+          </div>
+        )}
         {sessionQuestionnaires.length === 0 ? (
           <div className="px-5 py-5 text-center">
-            <p className="text-sm" style={{ color: 'var(--text-muted)' }}>No questionnaires attached. Edit the session to add one.</p>
+            <p className="text-sm" style={{ color: 'var(--text-muted)' }} data-testid="session-questionnaires-empty">No questionnaires attached yet. Use Add questionnaire to attach one.</p>
           </div>
         ) : (
           sessionQuestionnaires.map((sq, i) => {
@@ -1436,6 +1469,12 @@ export default function SessionDetail() {
                     className="text-xs px-2.5 py-1.5 rounded-lg"
                     style={{ background: isCopied ? 'rgba(16,185,129,0.1)' : 'var(--surface-raised)', border: 'none', cursor: 'pointer', color: isCopied ? '#10b981' : 'var(--text-muted)', transition: 'all 0.15s' }}>
                     {isCopied ? '✓ Copied' : 'Copy link'}
+                  </button>
+                  <button onClick={() => handleRemoveQuestionnaire(qid)} disabled={qBusy} data-testid="session-questionnaire-remove"
+                    aria-label={`Remove ${qname}`} title="Remove from this session (responses are kept)"
+                    className="text-xs px-2 py-1.5 rounded-lg"
+                    style={{ background: 'var(--surface-raised)', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex' }}>
+                    <X size={13} />
                   </button>
                   {/* Send to client — private sessions with linked client email only */}
                   {session.mode === 'private' && session.clients?.email && session.submit_token && (
