@@ -34,6 +34,7 @@ export default function ContractDetail() {
   // Counter-sign state
   const [counterSignName, setCounterSignName] = useState('')
   const [countersigning, setCountersigning] = useState(false)
+  const [photographerStudioName, setPhotographerStudioName] = useState('')
   const [photographerDisplayName, setPhotographerDisplayName] = useState('')
 
   // Void/delete state
@@ -77,10 +78,11 @@ export default function ContractDetail() {
       if (user) {
         const { data: ph } = await supabase
           .from('photographers')
-          .select('display_name')
+          .select('display_name, business_name')
           .eq('id', user.id)
           .single()
         const name = ph?.display_name || ''
+        setPhotographerStudioName(ph?.business_name || name)
         setPhotographerDisplayName(name)
         setCounterSignName(name)
       }
@@ -109,6 +111,29 @@ export default function ContractDetail() {
       URL.revokeObjectURL(url)
     } catch (err) {
       setToast({ message: 'Could not download PDF: ' + err.message, type: 'error' })
+    }
+  }
+
+  // A PDF of the contract as it stands, for a client who signs with their own
+  // software. Made in the browser; nothing is stored.
+  async function handleDownloadUnsignedPdf() {
+    try {
+      const { buildContractPdf } = await import('../utils/contractPdf.js')
+      const blob = await buildContractPdf({
+        studioName: photographerStudioName,
+        clientName: contract.clients ? `${contract.clients.first_name} ${contract.clients.last_name}` : '',
+        title: contract.title,
+        body: contract.body,
+        contractId: contract.id,
+      })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${contract.title.replace(/[^a-z0-9]/gi, '_')}_unsigned.pdf`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      setToast({ message: 'Could not make the PDF: ' + err.message, type: 'error' })
     }
   }
 
@@ -312,6 +337,15 @@ export default function ContractDetail() {
         <div className="flex justify-end">
           <Button variant="secondary" size="sm" onClick={handleDownloadPdf}>
             <Download size={13} />Download PDF
+          </Button>
+        </div>
+      )}
+
+      {/* Unsigned PDF: for a client who signs with their own software */}
+      {!isFullySigned && contract.status !== 'void' && (
+        <div className="flex justify-end">
+          <Button variant="secondary" size="sm" onClick={handleDownloadUnsignedPdf}>
+            <Download size={13} />Download unsigned PDF
           </Button>
         </div>
       )}
