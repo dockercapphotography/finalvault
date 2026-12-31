@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import BottomSheet from './BottomSheet.jsx'
 import { useScrollLock } from '../../hooks/useScrollLock.js'
 import { useState, useEffect, useRef } from 'react'
-import { Bell, Eye, Download, Package, Heart, HeartOff, MessageCircle, FileText, CalendarCheck, MessageSquareQuote, ListChecks, MessageSquare } from 'lucide-react'
+import { Bell, Eye, Download, Package, Heart, HeartOff, MessageCircle, FileText, CalendarCheck, MessageSquareQuote, ListChecks, MessageSquare, ShoppingBag } from 'lucide-react'
 import { supabase } from '../../supabaseClient.js'
 import { formatDate } from '../../utils/formatters.js'
 import { getBellNotificationPreferences } from '../../utils/push.js'
@@ -17,6 +17,7 @@ const ACTION_CONFIG = {
   slot_claimed:    { Icon: CalendarCheck,  color: '#6366f1', bg: '#6366f115' },
   testimonial_submitted: { Icon: MessageSquareQuote, color: '#d97706', bg: '#d9770615' },
   shot_list_activity: { Icon: ListChecks, color: '#6366f1', bg: '#6366f115' },
+  order_placed:    { Icon: ShoppingBag,   color: '#6366f1', bg: '#6366f115' },
   message:         { Icon: MessageSquare, color: '#6366f1', bg: '#6366f115' },
 }
 
@@ -29,6 +30,7 @@ const TYPE_TO_BELL_PREF = {
   testimonial_submitted: 'testimonial',
   shot_list_activity: 'shot_list',
   message: 'messages',
+  order_placed: 'orders',
 }
 
 // gallery_activity_log.action -> bell_notification_preferences column.

@@ -6,6 +6,7 @@ import { getBellNotificationPreferences, updateBellNotificationPreference } from
 const EVENT_TYPES = [
   { key: 'claim', label: 'New booking', desc: 'Show in the bell when a client claims a signup slot' },
   { key: 'inquiry', label: 'New inquiry', desc: 'Show in the bell when a client submits an inquiry' },
+  { key: 'orders', label: 'New order', desc: 'Show in the bell when someone orders from your order page' },
   { key: 'contract_signed', label: 'Contract signed', desc: 'Show in the bell when a client signs a contract' },
   { key: 'questionnaire_response', label: 'Questionnaire response', desc: 'Show in the bell when a client submits a questionnaire' },
   { key: 'testimonial', label: 'New review', desc: 'Show in the bell when a client sends a review' },

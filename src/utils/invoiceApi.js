@@ -248,7 +248,8 @@ const INVOICE_SELECT = `
   *,
   invoice_line_items(*),
   invoice_payment_schedule(*),
-  invoice_payments(*)
+  invoice_payments(*),
+  invoice_orders(order_number, customer_name, method, photos, placed_at, event:order_events(name))
 `
 
 // One invoice with its lines, schedule (with paid allocation), payments
@@ -271,6 +272,8 @@ export async function getInvoice(id) {
       .map(r => ({ ...r, allocated: Number(allocation[r.id]?.allocated || 0), row_status: allocation[r.id]?.row_status || 'unpaid' })),
     payments: [...(inv.invoice_payments || [])].sort((a, b) => (a.paid_date < b.paid_date ? -1 : a.paid_date > b.paid_date ? 1 : 0)),
     totals,
+    // Set when it came in through the order page (sql/191).
+    order: Array.isArray(inv.invoice_orders) ? inv.invoice_orders[0] || null : inv.invoice_orders || null,
   }
 }
 

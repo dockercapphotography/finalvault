@@ -1,8 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus, Download, Receipt, ChevronRight } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import Button from '../components/ui/Button.jsx'
+import UnderlineTabs from '../components/ui/UnderlineTabs.jsx'
+import { orderTitle } from '../utils/orderApi.js'
+import OrdersView from '../components/orders/OrdersView.jsx'
+import { MarkPaidButton, useMarkPaid } from '../components/orders/useMarkPaid.jsx'
+import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { Pill } from '../components/invoices/invoiceUi.jsx'
 import ExportPaymentsModal from '../components/invoices/ExportPaymentsModal.jsx'
 import { formatMoney, formatInvoiceDate, todayIso } from '../utils/invoiceApi.js'
@@ -11,6 +16,8 @@ import { getFinancials, financialStatus, inDateFilter, DATE_PRESETS } from '../u
 // ── Financials (v1.6.0) ──────────────────────────────────────────────────
 // Every invoice in one place: what's been collected this year, what's
 // still owed, what's overdue, and the full invoice list with filters.
+// Orders (?view=orders) shows the invoices from the order page, for use at a
+// booth.
 
 const STATUS_OPTIONS = [
   { value: 'draft', label: 'Draft', color: '#6b7280' },
@@ -62,7 +69,7 @@ function SummaryCard({ label, value, detail, tone, onClick, active, testId }) {
   )
 }
 
-function InvoiceRow({ row, first, onOpen }) {
+function InvoiceRow({ row, first, onOpen, onPay, paying }) {
   const st = financialStatus(row)
   const isVoid = row.status === 'void'
   const showPaidPill = row.status === 'draft' && row.has_payments
@@ -80,16 +87,13 @@ function InvoiceRow({ row, first, onOpen }) {
   }
 
   return (
-    <button type="button" onClick={onOpen} data-testid="financials-invoice-row"
-      className="w-full flex items-center gap-3 px-4 py-3.5 text-left transition-colors"
-      style={{
-        background: 'var(--surface)', cursor: 'pointer',
-        borderTop: first ? 'none' : '1px solid var(--border)',
-        borderLeft: 'none', borderRight: 'none', borderBottom: 'none',
-        opacity: isVoid ? 0.65 : 1,
-      }}
+    <div className="flex items-center transition-colors"
+      style={{ background: 'var(--surface)', borderTop: first ? 'none' : '1px solid var(--border)', opacity: isVoid ? 0.65 : 1 }}
       onMouseEnter={e => e.currentTarget.style.background = 'var(--surface-raised)'}
       onMouseLeave={e => e.currentTarget.style.background = 'var(--surface)'}>
+    <button type="button" onClick={onOpen} data-testid="financials-invoice-row"
+      className="flex-1 min-w-0 flex items-center gap-3 px-4 py-3.5 text-left"
+      style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
       <div className="hidden sm:flex w-9 h-9 rounded-full items-center justify-center shrink-0"
         style={{ background: st.color + '18', color: st.color }}>
         <Receipt size={16} />
@@ -107,7 +111,7 @@ function InvoiceRow({ row, first, onOpen }) {
           )}
         </div>
         <p className="text-xs mt-0.5 truncate" style={{ margin: '2px 0 0', color: 'var(--text-muted)' }}>
-          {row.session_name || 'Standalone invoice'} · {formatInvoiceDate(row.created_date)}
+          {row.session_name || row.order?.title || 'Standalone invoice'} · {formatInvoiceDate(row.created_date)}
         </p>
       </div>
 
@@ -117,13 +121,19 @@ function InvoiceRow({ row, first, onOpen }) {
         </p>
         <p className="text-xs mt-0.5" style={{ margin: '2px 0 0' }}>{rightDetail}</p>
       </div>
-      <ChevronRight size={16} className="hidden md:block shrink-0" style={{ color: 'var(--text-muted)' }} />
+      {!onPay && <ChevronRight size={16} className="hidden md:block shrink-0" style={{ color: 'var(--text-muted)' }} />}
     </button>
+    {onPay && <span className="pr-4"><MarkPaidButton quiet method={row.order?.method || row.payment_platform} disabled={paying} onPay={onPay} testId={`mark-paid-${row.invoice_number}`} /></span>}
+    </div>
   )
 }
 
-export default function Financials() {
+export default function Financials({ session }) {
   const navigate = useNavigate()
+  const wide = useMediaQuery('(min-width: 1024px)')
+  const [params, setParams] = useSearchParams()
+  const view = params.get('view') === 'orders' ? 'orders' : 'invoices'
+  const [kindFilter, setKindFilter] = useState(null) // 'orders' | 'other'
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [search, setSearch] = useState('')
@@ -134,12 +144,15 @@ export default function Financials() {
   const [showExport, setShowExport] = useState(false)
 
   useEffect(() => {
+    if (view !== 'invoices') return undefined
     let cancelled = false
     getFinancials()
       .then(d => { if (!cancelled) setData(d) })
       .catch(err => { if (!cancelled) setError(err.message || 'Could not load invoices.') })
     return () => { cancelled = true }
-  }, [])
+  }, [view])
+  const reload = useCallback(() => getFinancials().then(setData), [])
+  const { markPaid, busy, undoBar } = useMarkPaid(reload)
 
   const loading = !data && !error
   const invoices = useMemo(() => data?.invoices ?? [], [data])
@@ -170,10 +183,11 @@ export default function Financials() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase().replace(/^#/, '')
     const list = invoices.filter(r => {
+      if (kindFilter && (kindFilter === 'orders') !== !!r.order) return false
       if (q && !(
         r.client_display.toLowerCase().includes(q) ||
         (r.client_email || '').toLowerCase().includes(q) ||
-        (r.session_name || '').toLowerCase().includes(q) ||
+        (r.session_name || r.order?.title || '').toLowerCase().includes(q) ||
         String(r.invoice_number).includes(q)
       )) return false
       if (statusFilter.length && !statusKeys(r).some(k => statusFilter.includes(k))) return false
@@ -200,9 +214,10 @@ export default function Financials() {
         default: return byNewest(a, b)
       }
     })
-  }, [invoices, search, statusFilter, clientFilter, dateFilter, sortBy])
+  }, [invoices, search, statusFilter, clientFilter, dateFilter, sortBy, kindFilter])
 
   function clearAll() {
+    setKindFilter(null)
     setSearch('')
     setStatusFilter([])
     setClientFilter(null)
@@ -216,20 +231,36 @@ export default function Financials() {
 
   const isQuick = keys => statusFilter.length === keys.length && keys.every(k => statusFilter.includes(k))
   const hasInvoices = invoices.length > 0
+  const hasOrders = invoices.some(r => r.order)
 
   const subtitle = loading ? 'Loading…'
     : !hasInvoices ? 'No invoices yet'
     : summary.openCount > 0 ? `${formatMoney(summary.outstanding)} outstanding across ${plural(summary.openCount, 'invoice')}`
     : `${plural(invoices.length, 'invoice')} · nothing outstanding`
 
+  const views = <UnderlineTabs label="Financials" active={view} onChange={id => setParams(id === 'orders' ? { view: 'orders' } : {}, { replace: true })} tabs={[{ id: 'invoices', label: 'Invoices' }, { id: 'orders', label: 'Orders' }]} />
+  if (view === 'orders') {
+    return (
+      <div className="space-y-5" data-testid="financials-page">
+        <PageHeader title="Financials" subtitle="Orders from your order page" tabs={views} />
+        <OrdersView userId={session.user.id} />
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-5" data-testid="financials-page">
       <PageHeader
         title="Financials"
         subtitle={subtitle}
-        search={hasInvoices ? { value: search, onChange: setSearch, placeholder: 'Search client, invoice # or session...' } : undefined}
+        tabs={views}
+        search={hasInvoices ? { value: search, onChange: setSearch, placeholder: 'Search client, invoice #, session or order...' } : undefined}
         filterSections={hasInvoices ? [
           { key: 'status', label: 'Status', type: 'multiSelect', value: statusFilter, onChange: setStatusFilter, options: STATUS_OPTIONS },
+          ...(hasOrders ? [{
+            key: 'kind', label: 'Type', type: 'select', value: kindFilter, onChange: setKindFilter,
+            options: [{ value: 'other', label: 'Without orders' }, { value: 'orders', label: 'Orders only' }],
+          }] : []),
           ...(clientOptions.length > 1 ? [{
             key: 'client', label: 'Client', type: 'select', value: clientFilter, onChange: setClientFilter, options: clientOptions,
           }] : []),
@@ -293,13 +324,16 @@ export default function Financials() {
           ) : (
             <div className="rounded-2xl overflow-hidden" style={{ border: '1px solid var(--border)' }} data-testid="financials-list">
               {filtered.map((row, i) => (
-                <InvoiceRow key={row.id} row={row} first={i === 0} onOpen={() => navigate(`/invoices/${row.id}`)} />
+                <InvoiceRow key={row.id} row={row} first={i === 0} onOpen={() => navigate(`/invoices/${row.id}`)} paying={busy === row.id}
+                  onPay={wide && row.status === 'sent' && row.balance_due > 0
+                    ? method => markPaid({ invoiceId: row.id, method, label: row.order ? orderTitle(row.order.order_number) : `Invoice #${row.invoice_number}`, amount: row.balance_due, isOrder: !!row.order }) : undefined} />
               ))}
             </div>
           )}
         </>
       )}
 
+      {undoBar}
       {showExport && <ExportPaymentsModal payments={payments} onClose={() => setShowExport(false)} />}
     </div>
   )

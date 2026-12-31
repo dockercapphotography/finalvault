@@ -13,6 +13,7 @@ const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY
 const EVENT_TYPES = [
   { key: 'claim', label: 'New booking', desc: 'Get notified when a client claims a signup slot' },
   { key: 'inquiry', label: 'New inquiry', desc: 'Get notified when a client submits an inquiry' },
+  { key: 'orders', label: 'New order', desc: 'Get notified when someone orders from your order page' },
   { key: 'contract_signed', label: 'Contract signed', desc: 'Get notified when a client signs a contract' },
   { key: 'questionnaire_response', label: 'Questionnaire response', desc: 'Get notified when a client submits a questionnaire' },
   { key: 'testimonial', label: 'New review', desc: 'Get notified when a client sends a review' },

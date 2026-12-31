@@ -58,6 +58,9 @@ import MicrositeEditor from './routes/MicrositeEditor.jsx'
 import MicrositePreviewPage from './routes/MicrositePreviewPage.jsx'
 import Tools from './routes/Tools.jsx'
 import CollageEditor from './routes/CollageEditor.jsx'
+import OrderPage from './routes/OrderPage.jsx'
+import OrderPlaced from './routes/OrderPlaced.jsx'
+import OrderSetup from './routes/OrderSetup.jsx'
 
 const RECOVERY_KEY = 'fv-password-recovery'
 
@@ -267,7 +270,7 @@ export default function App() {
       } />
       <Route path="/financials" element={
         <ProtectedRoute session={session}>
-          <PageWrapper session={session}><Financials /></PageWrapper>
+          <PageWrapper session={session}><Financials session={session} /></PageWrapper>
         </ProtectedRoute>
       } />
       <Route path="/invoices/new" element={
@@ -283,6 +286,13 @@ export default function App() {
       <Route path="/tools" element={
         <ProtectedRoute session={session}>
           <PageWrapper session={session}><Tools session={session} /></PageWrapper>
+        </ProtectedRoute>
+      } />
+      <Route path="/order/:slug" element={<OrderPage />} />
+      <Route path="/order/:slug/:token" element={<OrderPlaced />} />
+      <Route path="/tools/orders" element={
+        <ProtectedRoute session={session}>
+          <PageWrapper session={session}><OrderSetup session={session} /></PageWrapper>
         </ProtectedRoute>
       } />
       <Route path="/tools/collage/:id" element={

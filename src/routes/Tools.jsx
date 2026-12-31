@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Copy, Images, Lock, MoreVertical, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Copy, Images, Lock, MoreVertical, Pencil, Plus, QrCode, Receipt, Trash2 } from 'lucide-react'
 import Button from '../components/ui/Button.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import PortalMenu from '../components/ui/PortalMenu.jsx'
@@ -8,8 +8,8 @@ import RenameModal from '../components/ui/RenameModal.jsx'
 import { deleteProject, duplicateProject, listProjects, renameProject } from '../components/collage/store.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 
-// Tools: small makers that use what is already in the account. The collage
-// maker is the first one.
+// Tools: small makers that use what is already in the account: collages, and
+// the order page with its sign.
 
 function editedOn(when) {
   const d = new Date(when), now = new Date()
@@ -41,7 +41,7 @@ export default function Tools() {
 
   return (
     <div className="space-y-7">
-      <PageHeader title="Tools" subtitle="Made from the photos and logo already in your account." />
+      <PageHeader title="Tools" subtitle="Made from the photos, logo and prices already in your account." />
 
       <section aria-label="Collage" className="rounded-xl overflow-hidden flex flex-col sm:flex-row" style={{ maxWidth: 760, background: 'var(--surface)', border: '1px solid var(--border)' }}>
         <div className="flex items-center justify-center shrink-0 p-6 sm:w-56" style={{ background: 'var(--surface-raised)' }} aria-hidden="true">
@@ -57,6 +57,20 @@ export default function Tools() {
           <h2 className="text-base font-semibold" style={{ margin: 0, color: 'var(--text)' }}>Collage</h2>
           <p className="text-sm" style={{ margin: '0 0 14px', color: 'var(--text-secondary)' }}>Pick photos from any gallery, choose a layout, and export for Instagram, a story or a print.</p>
           <Button onClick={create}><Plus size={15} /><span data-testid="new-collage">New collage</span></Button>
+        </div>
+      </section>
+
+      <section aria-label="Order page" className="rounded-xl overflow-hidden flex flex-col sm:flex-row" style={{ maxWidth: 760, background: 'var(--surface)', border: '1px solid var(--border)' }}>
+        <div className="flex items-center justify-center shrink-0 p-6 sm:w-56" style={{ background: 'var(--surface-raised)' }} aria-hidden="true">
+          <div className="flex items-center justify-center rounded" style={{ width: 112, height: 140, background: 'var(--accent)' }}><QrCode size={56} color="#fff" strokeWidth={1.4} /></div>
+        </div>
+        <div className="flex flex-col items-start justify-center gap-1 p-5 sm:p-7">
+          <h2 className="text-base font-semibold" style={{ margin: 0, color: 'var(--text)' }}>Order page</h2>
+          <p className="text-sm" style={{ margin: '0 0 14px', color: 'var(--text-secondary)' }}>Customers scan one code at your booth, choose what they want and pay. Each order becomes an invoice.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => navigate('/tools/orders')}><Pencil size={15} /><span data-testid="order-setup">Set up</span></Button>
+            <Button variant="secondary" onClick={() => navigate('/financials?view=orders')}><Receipt size={15} />See orders</Button>
+          </div>
         </div>
       </section>
 

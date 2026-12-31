@@ -18,6 +18,8 @@ import FilterSortControl from './FilterSortControl.jsx'
 //   subtitle       : string | node | undefined
 //   titleSlot      : node | undefined (replaces title + subtitle on a phone)
 //   mobileMenu     : node | undefined (extra menu button after the actions on a phone)
+//   tabs           : node | undefined (views of the page, between the title and
+//                    the search, which then belongs to the open tab)
 //   search         : { value, onChange, placeholder } | undefined
 //   filterSections : FilterSortControl sections config | undefined
 //                    (omit entirely on pages with nothing to filter/sort)
@@ -118,7 +120,7 @@ function SearchInput({ search, className = '' }) {
 }
 
 export default function PageHeader({
-  title, subtitle, titleSlot, mobileMenu,
+  title, subtitle, titleSlot, mobileMenu, tabs,
   search, filterSections, onClearAllFilters,
   primaryAction, secondaryActions = [], extra,
 }) {
@@ -139,6 +141,8 @@ export default function PageHeader({
           {mobileMenu}
         </div>
       </div>
+
+      {tabs}
 
       {/* Mobile search -- own full-width row */}
       {search && <SearchInput search={search} className="md:hidden" />}

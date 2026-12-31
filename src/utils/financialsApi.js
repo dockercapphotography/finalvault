@@ -1,3 +1,4 @@
+import { orderTitle } from './orderApi.js'
 import { supabase } from '../supabaseClient.js'
 import { PAYMENT_METHODS, INVOICE_STATUS_STYLES, PAYMENT_STATUS_STYLES } from './invoiceApi.js'
 
@@ -26,9 +27,9 @@ function localDateIso(ts) {
 }
 
 export async function getFinancials() {
-  const [invoices, totals, payments, clients, sessions] = await Promise.all([
+  const [invoices, totals, payments, clients, sessions, orders, events] = await Promise.all([
     selectAll(() => supabase.from('invoices')
-      .select('id, invoice_number, status, client_id, client_name, client_email, session_id, due_date, sent_at, created_at')
+      .select('id, invoice_number, status, client_id, client_name, client_email, session_id, payment_platform, due_date, sent_at, created_at')
       .order('id')),
     selectAll(() => supabase.from('invoice_totals')
       .select('invoice_id, total, amount_paid, balance_due, payment_status, has_payments, next_due_date, is_overdue')
@@ -38,11 +39,15 @@ export async function getFinancials() {
       .order('id')),
     selectAll(() => supabase.from('clients').select('id, first_name, last_name').order('id')),
     selectAll(() => supabase.from('sessions').select('id, name').order('id')),
+    selectAll(() => supabase.from('invoice_orders').select('invoice_id, order_number, event_id, method').order('invoice_id')),
+    selectAll(() => supabase.from('order_events').select('id, name').order('id')),
   ])
 
   const totalsById = Object.fromEntries(totals.map(t => [t.invoice_id, t]))
   const clientsById = Object.fromEntries(clients.map(c => [c.id, c]))
   const sessionsById = Object.fromEntries(sessions.map(s => [s.id, s]))
+  const eventsById = Object.fromEntries(events.map(e => [e.id, e]))
+  const ordersById = Object.fromEntries(orders.map(o => [o.invoice_id, { ...o, title: `${orderTitle(o.order_number)}, ${eventsById[o.event_id]?.name || 'event'}` }]))
 
   const rows = invoices.map(inv => {
     const t = totalsById[inv.id] || {}
@@ -54,6 +59,7 @@ export async function getFinancials() {
       // Groups the client filter; a deleted client keeps its snapshot name.
       client_key: inv.client_id || `name:${inv.client_name || inv.client_email || ''}`,
       session_name: inv.session_id ? (sessionsById[inv.session_id]?.name || 'Session') : null,
+      order: ordersById[inv.id] || null, // came in through the order page (sql/191)
       created_date: localDateIso(inv.created_at),
       total: Number(t.total || 0),
       amount_paid: Number(t.amount_paid || 0),
@@ -76,7 +82,7 @@ export async function getFinancials() {
         invoice_status: inv.status,
         client_display: inv.client_display,
         client_email: inv.client_email,
-        session_name: inv.session_name,
+        session_name: inv.session_name || inv.order?.title || null,
       } : null
     })
     .filter(Boolean)

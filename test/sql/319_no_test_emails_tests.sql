@@ -32,8 +32,8 @@ select t_eq('three calls so far logged as two', (select count(*) from net.calls)
 select t_eq('no function posts to Resend directly any more',
   (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prosrc ~ 'net\.http_post\(\s*url := ''https://api\.resend\.com'), 0::bigint);
-select t_eq('seven functions go through the guard',
+select t_eq('eight functions go through the guard',
   (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'public' and p.prosrc like '%fv_resend_post(%'), 7::bigint);
+    where n.nspname = 'public' and p.prosrc like '%fv_resend_post(%'), 8::bigint);
 
 \echo 'ALL 319 TESTS PASSED'

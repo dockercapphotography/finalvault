@@ -14,6 +14,9 @@ import { Card, InvoiceStatusPill, PaymentStatusPill, inputStyle, focusBorder, bl
 import { rescaleToTotal, startSchedule, newRowKey } from '../components/invoices/scheduleMath.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
+import { MarkPaidButton, useMarkPaid } from '../components/orders/useMarkPaid.jsx'
+import { orderTitle } from '../utils/orderApi.js'
+import OrderCard from '../components/orders/OrderCard.jsx'
 import { getClients } from '../utils/crmApi.js'
 import { downloadInvoicePdf } from '../utils/invoicePdf.js'
 import { sendInvoiceEmail, getInvoiceEmailLog } from '../utils/invoiceEmailApi.js'
@@ -157,6 +160,8 @@ export default function InvoiceEditor() {
   }, [fetchAll, applyLoaded])
 
   const load = useCallback(() => fetchAll().then(applyLoaded), [fetchAll, applyLoaded])
+
+  const { markPaid, busy: paying, undoBar } = useMarkPaid(load, narrow ? 136 : 72)
 
   // Sessions for the chosen client (filtered by client below, so a stale
   // list from the previous client never shows).
@@ -360,11 +365,10 @@ export default function InvoiceEditor() {
     } finally {
       setSaving(false)
       setConfirm(null)
-      setMenuOpen(false)
     }
   }
 
-  const handleVoid = () => runAction(async () => { await voidInvoice(invoice.id); await load() }, 'Invoice voided')
+  const handleVoid = () => runAction(async () => { await voidInvoice(invoice.id); await load() }, invoice.order ? 'Order cancelled' : 'Invoice voided')
   const handleDelete = () => runAction(async () => {
     await deleteInvoice(invoice.id)
     setBaseline(JSON.stringify(form))
@@ -402,12 +406,17 @@ export default function InvoiceEditor() {
   }, 'Payment deleted')
 
   // ── Layout pieces ───────────────────────────────────────────────────
-  const crumbs = invoice?.session_id && session
+  const order = invoice?.order
+  const crumbs = order
+    ? [{ label: 'Financials', to: '/financials' }, { label: 'Orders', to: '/financials?view=orders' }]
+    : invoice?.session_id && session
     ? [{ label: 'Sessions', to: '/sessions' }, { label: session.name, to: `/sessions/${session.id}` }]
     : client ? [{ label: 'Clients', to: '/clients' }, { label: clientName, to: `/clients/${client.id}` }] : [{ label: 'Sessions', to: '/sessions' }]
   crumbs.push({ label: invoice ? `Invoice #${invoice.invoice_number}` : 'New invoice' })
 
-  const subtitle = isVoid
+  const subtitle = order && !isVoid
+    ? `${orderTitle(order.order_number)}, ${order.event?.name || ''}`
+    : isVoid
     ? `Voided ${formatInvoiceDate(invoice.voided_at)} · Kept for your records`
     : status === 'sent'
       ? `Sent ${formatInvoiceDate(invoice.sent_at)} · Your client can see it`
@@ -447,7 +456,7 @@ export default function InvoiceEditor() {
     invoice && status === 'sent' && { label: 'Email invoice again', icon: <Mail size={14} />, onClick: () => setConfirm('resend'), testId: 'invoice-resend' },
     invoice && { label: 'Duplicate as new draft', icon: <Copy size={14} />, onClick: handleDuplicate, testId: 'invoice-duplicate' },
     invoice && status === 'draft' && payments.length === 0 && { label: 'Delete draft…', icon: <Trash2 size={14} />, danger: true, onClick: () => setConfirm('delete'), testId: 'invoice-delete' },
-    invoice && !isVoid && (status !== 'draft' || payments.length > 0) && { label: 'Void invoice…', icon: <Ban size={14} />, danger: true, onClick: () => setConfirm('void'), testId: 'invoice-void' },
+    invoice && !isVoid && (status !== 'draft' || payments.length > 0) && { label: order ? 'Cancel order…' : 'Void invoice…', icon: <Ban size={14} />, danger: true, onClick: () => setConfirm('void'), testId: 'invoice-void' },
   ].filter(Boolean)
 
   const actionButtons = (
@@ -585,7 +594,16 @@ export default function InvoiceEditor() {
               {paidCents > 0 ? `${formatCents(paidCents)} of ${formatCents(totals.total)} paid` : `Total ${formatCents(totals.total)}`}
               {!isVoid && paymentStatus !== 'paid' && nextDue ? ` · Next due ${formatInvoiceDate(nextDue)}` : ''}
             </p>
+            {canRemind && (
+              <div className="mt-4">
+                <MarkPaidButton long method={order?.method || form.payment_platform} disabled={paying === invoice.id || dirty || saving} testId="invoice-mark-paid"
+                  onPay={method => markPaid({ invoiceId: invoice.id, method, label: order ? orderTitle(order.order_number) : `Invoice #${invoice.invoice_number}`, amount: balanceCents / 100, isOrder: !!order })} />
+                {dirty && <p className="text-xs" style={{ margin: '6px 0 0', color: 'var(--text-muted)' }}>Save your changes first.</p>}
+              </div>
+            )}
           </section>
+
+          {order && <OrderCard invoiceId={invoice.id} order={order} />}
 
           <Card title="Bill to" icon={payments.length > 0 ? <Lock size={13} style={{ color: 'var(--text-muted)' }} /> : null} testId="bill-to-card">
             <div className="px-5 py-4 space-y-4">
@@ -748,14 +766,14 @@ export default function InvoiceEditor() {
         />
       )}
       {confirm === 'void' && (
-        <Modal title={`Void invoice #${invoice.invoice_number}?`} onClose={() => setConfirm(null)} size="sm">
+        <Modal title={order ? (order.order_number == null ? 'Cancel this tip?' : `Cancel order ${order.order_number}?`) : `Void invoice #${invoice.invoice_number}?`} onClose={() => setConfirm(null)} size="sm">
           <p className="text-sm" style={{ margin: 0, color: 'var(--text)' }}>
-            It stays in your records{payments.length ? ` with its ${payments.length === 1 ? 'payment' : 'payments'}` : ''} but stops counting toward what you're owed, and can't be changed afterwards. To reissue it, use Duplicate as new draft.
+            {order ? `Invoice #${invoice.invoice_number}` : 'It'} stays in your records{payments.length ? ` with its ${payments.length === 1 ? 'payment' : 'payments'}` : ''} but stops counting toward what you're owed, and can't be changed afterwards. {order ? 'The customer sees that the order was cancelled.' : 'To reissue it, use Duplicate as new draft.'}
             {dirty && ' Unsaved changes on this page will be discarded.'}
           </p>
           <div className="flex gap-3 mt-5">
-            <Button variant="danger" onClick={handleVoid} disabled={saving}><span data-testid="invoice-void-confirm">Void invoice</span></Button>
-            <Button variant="secondary" onClick={() => setConfirm(null)}>Cancel</Button>
+            <Button variant="danger" onClick={handleVoid} disabled={saving}><span data-testid="invoice-void-confirm">{order ? 'Cancel order' : 'Void invoice'}</span></Button>
+            <Button variant="secondary" onClick={() => setConfirm(null)}>{order ? 'Keep order' : 'Cancel'}</Button>
           </div>
         </Modal>
       )}
@@ -783,6 +801,7 @@ export default function InvoiceEditor() {
         />
       )}
 
+      {undoBar}
       {toast && (
         <div style={{ position: 'fixed', right: 16, bottom: narrow ? 150 : 24, zIndex: 60, maxWidth: 360 }}>
           <Toast message={toast.message} type={toast.type} onDismiss={dismissToast} />
