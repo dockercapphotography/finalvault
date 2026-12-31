@@ -302,26 +302,30 @@ export function resolveTemplateVariables(body, { photographer, client, gallery, 
     : ''
   // v1.7.3: {{invoice_summary}} and {{invoice_details}}, one item per line, from
   // the invoice picked when sending. Both are blank with no invoice picked.
+  // The details are the summary with each line item listed under the invoice
+  // number (discount and tax are not shown).
   let invoiceSummary = ''
   let invoiceDetails = ''
   if (invoice) {
-    const sum = [`Invoice #${invoice.invoice_number}`, `Total: ${fmtInvoiceMoney(invoice.total)}`]
+    const head = `Invoice #${invoice.invoice_number}`
+    const money = [`Total: ${fmtInvoiceMoney(invoice.total)}`]
     // Only an invoice with a payment schedule has a first and a final payment.
     if (invoice.first_payment != null) {
-      sum.push(`First payment: ${fmtInvoiceMoney(invoice.first_payment)}`)
-      sum.push(`Final payment: ${fmtInvoiceMoney(invoice.final_payment)}${invoice.final_due_date ? `, due ${fmtDate(invoice.final_due_date)}` : ''}`)
+      money.push(`First payment: ${fmtInvoiceMoney(invoice.first_payment)}`)
+      money.push(`Final payment: ${fmtInvoiceMoney(invoice.final_payment)}${invoice.final_due_date ? `, due ${fmtDate(invoice.final_due_date)}` : ''}`)
     }
-    sum.push(`Balance due: ${fmtInvoiceMoney(invoice.balance_due)}${invoice.due_date ? ` by ${fmtDate(invoice.due_date)}` : ''}`)
-    invoiceSummary = sum.join('\n')
+    money.push(`Balance due: ${fmtInvoiceMoney(invoice.balance_due)}${invoice.due_date ? ` by ${fmtDate(invoice.due_date)}` : ''}`)
+    invoiceSummary = [head, ...money].join('\n')
 
-    invoiceDetails = (invoice.line_items || []).map(l => {
+    const items = (invoice.line_items || []).map(l => {
       const qty = Number(l.quantity)
       const price = Number(l.unit_price)
       const amount = Math.round(qty * price * 100) / 100
       const unit = (l.unit_label || '').trim()
       const how = qty === 1 && !unit ? '' : ` (${qty} x ${fmtInvoiceMoney(price)}${unit ? ` / ${unit}` : ''})`
       return `${l.title}${how}: ${fmtInvoiceMoney(amount)}`
-    }).join('\n')
+    })
+    invoiceDetails = [head, ...items, ...money].join('\n')
   }
   // "14:30:00" -> "2:30 PM"
   const fmtTime = (t) => { const [h, m] = t.split(':'); const hour = parseInt(h); return `${hour % 12 || 12}:${m} ${hour >= 12 ? 'PM' : 'AM'}` }

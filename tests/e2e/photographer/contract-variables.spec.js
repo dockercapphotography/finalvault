@@ -63,36 +63,60 @@ test('Send Contract fills session and invoice variables in the preview', async (
   }
 })
 
-test('{{invoice_summary}} and {{invoice_details}} fill in one item per line', async ({ page }) => {
+async function previewWithInvoiceTag(page, tag, makeInvoice) {
   const client = await createInvoiceClient()
   const session = await createInvoiceSession(client.id)
-  const inv = await createInvoice({
-    clientId: client.id, sessionId: session.id,
-    lines: [{ title: 'Wedding coverage', unit_price: 1200 }, { title: 'Second shooter', unit_price: 150, quantity: 2 }],
-    schedule: [{ amount: 500, due_date: '2026-12-01' }, { amount: 1000, due_date: '2027-06-01' }],
-  })
-  const template = await createTemplate('Before\n\n{{invoice_summary}}\n\n{{invoice_details}}\n\nAfter')
-  try {
-    await page.goto(`/sessions/${session.id}`)
-    await page.getByRole('button', { name: 'Send Contract' }).click()
-    await expect(page.getByTestId('contract-invoice-picker')).toHaveValue(inv.id)
-    await page.getByText('Select a template...').click()
-    await page.getByText(template.name).click()
-    await page.getByRole('button', { name: /Continue/ }).click()
+  const inv = await makeInvoice(client, session)
+  const template = await createTemplate(`Before\n\n${tag}\n\nAfter`)
+  await page.goto(`/sessions/${session.id}`)
+  await page.getByRole('button', { name: 'Send Contract' }).click()
+  await expect(page.getByTestId('contract-invoice-picker')).toHaveValue(inv.id)
+  await page.getByText('Select a template...').click()
+  await page.getByText(template.name).click()
+  await page.getByRole('button', { name: /Continue/ }).click()
+  return {
+    inv, preview: page.getByTestId('contract-review-body'),
+    cleanup: async () => {
+      await sb().from('contract_templates').delete().eq('id', template.id)
+      await cleanupInvoices({ clientIds: [client.id], sessionIds: [session.id] })
+    },
+  }
+}
 
-    const preview = page.getByTestId('contract-review-body')
+const twoLineInvoice = (client, session) => createInvoice({
+  clientId: client.id, sessionId: session.id,
+  lines: [{ title: 'Wedding coverage', unit_price: 1200 }, { title: 'Second shooter', unit_price: 150, quantity: 2 }],
+  schedule: [{ amount: 500, due_date: '2026-12-01' }, { amount: 1000, due_date: '2027-06-01' }],
+})
+
+test('{{invoice_summary}} fills in the invoice number, total, payments and balance, one per line', async ({ page }) => {
+  const { inv, preview, cleanup } = await previewWithInvoiceTag(page, '{{invoice_summary}}', twoLineInvoice)
+  try {
     await expect(preview.getByText(`Invoice #${inv.invoice_number}`, { exact: true })).toBeVisible()
     await expect(preview.getByText('Total: $1,500.00', { exact: true })).toBeVisible()
     await expect(preview.getByText('First payment: $500.00', { exact: true })).toBeVisible()
     await expect(preview.getByText('Final payment: $1,000.00, due June 1, 2027', { exact: true })).toBeVisible()
     await expect(preview.getByText('Balance due: $1,500.00', { exact: false })).toBeVisible()
+    // The summary has no line items.
+    await expect(preview.getByText('Wedding coverage')).toHaveCount(0)
+    await expect(page.getByText("Some variables couldn't be filled in")).toHaveCount(0)
+  } finally { await cleanup() }
+})
+
+test('{{invoice_details}} is the summary with every line item listed', async ({ page }) => {
+  const { inv, preview, cleanup } = await previewWithInvoiceTag(page, '{{invoice_details}}', twoLineInvoice)
+  try {
+    await expect(preview.getByText(`Invoice #${inv.invoice_number}`, { exact: true })).toBeVisible()
     await expect(preview.getByText('Wedding coverage: $1,200.00', { exact: true })).toBeVisible()
     await expect(preview.getByText('Second shooter (2 x $150.00): $300.00', { exact: true })).toBeVisible()
-    await expect(page.getByText("Some variables couldn't be filled in")).toHaveCount(0)
-  } finally {
-    await sb().from('contract_templates').delete().eq('id', template.id)
-    await cleanupInvoices({ clientIds: [client.id], sessionIds: [session.id] })
-  }
+    await expect(preview.getByText('Total: $1,500.00', { exact: true })).toBeVisible()
+    await expect(preview.getByText('First payment: $500.00', { exact: true })).toBeVisible()
+    await expect(preview.getByText('Final payment: $1,000.00, due June 1, 2027', { exact: true })).toBeVisible()
+    await expect(preview.getByText('Balance due: $1,500.00', { exact: false })).toBeVisible()
+    // Items come before the total.
+    const text = await preview.innerText()
+    expect(text.indexOf('Second shooter')).toBeLessThan(text.indexOf('Total: $1,500.00'))
+  } finally { await cleanup() }
 })
 
 test('with no invoice, the two invoice tags leave no empty gap in the contract', async ({ page }) => {

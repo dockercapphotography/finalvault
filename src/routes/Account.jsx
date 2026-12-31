@@ -394,7 +394,7 @@ const CONTRACT_TEMPLATE_VARIABLES = [
   { tag: '{{invoice_balance_due}}',   desc: 'Balance left to pay' },
   { tag: '{{invoice_due_date}}',      desc: 'Next payment due date' },
   { tag: '{{invoice_summary}}',       desc: 'Invoice number, total, payments and balance, one per line' },
-  { tag: '{{invoice_details}}',       desc: 'Every invoice line item with its amount, one per line' },
+  { tag: '{{invoice_details}}',       desc: 'The summary with every line item listed, one per line' },
 ]
 
 // v1.6.0: session money variables that no longer fill in (sessions don't
