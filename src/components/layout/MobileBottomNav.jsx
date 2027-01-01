@@ -17,7 +17,10 @@ export default function MobileBottomNav({ items, breakpoint = 'md', navStyle, ac
       style={{
         background: 'var(--surface)',
         borderTop: '1px solid var(--border)',
-        height: 60,
+        // 60px of bar plus the device's bottom inset. With a plain height of 60
+        // the inset ate into the bar (border-box), squeezing the icons and
+        // labels out of line in in-app browsers such as Facebook's on Android.
+        height: 'calc(60px + env(safe-area-inset-bottom))',
         paddingBottom: 'env(safe-area-inset-bottom)',
         ...navStyle,
       }}
