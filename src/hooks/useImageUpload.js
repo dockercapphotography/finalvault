@@ -3,6 +3,7 @@ import { supabase } from '../supabaseClient.js'
 import { generatePreview, generateWebJpeg } from '../utils/imageProcessor.js'
 import { uploadToR2, deleteFromR2, buildOriginalKey, buildPreviewKey, buildWebKey } from '../utils/r2.js'
 import { addImage } from '../utils/imageApi.js'
+import { readTaken } from '../components/booth/exif.js'
 
 // Estimate total bytes an upload batch will consume (original + preview)
 // Preview is typically 30-50% of original at 1600px/0.80 webp — use 0.4 as estimate
@@ -125,7 +126,7 @@ export function useImageUpload({ galleryId, photographerId, watermark, setId, on
           }),
         ])
 
-        const { width, height } = await getImageDimensions(file)
+        const [{ width, height }, shot] = await Promise.all([getImageDimensions(file), readTaken(file)])
 
         await addImage({
           id: imageId,
@@ -144,6 +145,8 @@ export function useImageUpload({ galleryId, photographerId, watermark, setId, on
           sort_order: index,
           set_id: setId || null,
           watermark_id: watermark?.id || null,
+          taken: shot.taken || '', // '' = looked, and there is none (sql/198)
+          camera: shot.camera || null,
         })
 
         updateItem(index, { status: 'done' })

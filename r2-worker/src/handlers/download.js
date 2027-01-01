@@ -16,13 +16,15 @@ import { fetchWatermarkById, processWebImage } from '../utils/imageProcess.js'
 import { blockedDownloadKeys } from '../utils/downloadBlocking.js'
 import { galleryLockAccess, galleryLockedResponse } from '../utils/galleryLock.js'
 import { unlockTokenFrom } from '../utils/poseLock.js'
+import { personFileOwner } from '../utils/photoPeople.js'
+import { rest } from '../utils/supabase.js'
 
 export async function handleDownload(request, env, corsHeaders) {
   const url = new URL(request.url)
   const key = decodeURIComponent(url.pathname.replace(/^\/download\//, ''))
   const size = url.searchParams.get('size') || 'web'
-  const webKey = url.searchParams.get('web_key') || null
-  const watermarkId = url.searchParams.get('watermark_id') || null
+  let webKey = url.searchParams.get('web_key') || null
+  let watermarkId = url.searchParams.get('watermark_id') || null
 
   if (!key) {
     return jsonResponse({ ok: false, error: 'No image key provided' }, 400, corsHeaders)
@@ -33,14 +35,25 @@ export async function handleDownload(request, env, corsHeaders) {
 
   const hasJWT = request.headers.get('Authorization')?.startsWith('Bearer ')
   const hasShareToken = !!request.headers.get('X-Share-Token')
+  const personToken = request.headers.get('X-Person-Token')
 
-  if (!hasJWT && !hasShareToken) {
+  if (!hasJWT && !hasShareToken && !personToken) {
     return jsonResponse({ ok: false, error: 'Authentication required' }, 401, corsHeaders)
   }
 
   let photographerId
 
-  if (hasJWT) {
+  if (personToken) {
+    photographerId = await personFileOwner(env, personToken, key, { download: true, size })
+    if (!photographerId) return jsonResponse({ ok: false, error: 'This photo can’t be downloaded with this link' }, 403, corsHeaders)
+    // Which web copy and watermark is the photo's own, never the link's choice.
+    if (size === 'web') {
+      const row = await rest(env, `gallery_images?original_r2_key=eq.${encodeURIComponent(key)}&deleted_at=is.null&select=web_r2_key,watermark_id&limit=1`)
+      if (!row.ok || !row.data?.length) return jsonResponse({ ok: false, error: 'File not found' }, 404, corsHeaders)
+      webKey = row.data[0].web_r2_key ? encodeURIComponent(row.data[0].web_r2_key) : null
+      watermarkId = row.data[0].watermark_id || null
+    }
+  } else if (hasJWT) {
     const auth = await verifyJWT(request, env)
     if (!auth.valid) {
       return jsonResponse({ ok: false, error: auth.error }, 401, corsHeaders)
@@ -92,7 +105,7 @@ export async function handleDownload(request, env, corsHeaders) {
   }
 
   // v1.7.3: a photographer's own download from a locked gallery needs a live unlock.
-  if (hasJWT) {
+  if (hasJWT && !personToken) {
     const galleryBlocked = galleryLockedResponse(
       await galleryLockAccess(env, photographerId, { keys: [key] }, unlockTokenFrom(request)), corsHeaders)
     if (galleryBlocked) return galleryBlocked

@@ -3,7 +3,7 @@ import BottomSheet from '../components/layout/BottomSheet.jsx'
 import { useScrollLock } from '../hooks/useScrollLock.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
-import {ArrowLeft, BarChart2, Check, ChevronLeft, ChevronRight, Copy, Download, Droplets, ExternalLink, ImageIcon, LayoutGrid, Link as LinkIcon, Lock, Mail, MoreVertical, Pencil, Plus, QrCode, Settings, SlidersHorizontal, Trash2, Upload, X} from 'lucide-react'
+import {ArrowLeft, BarChart2, Check, ChevronLeft, ChevronRight, Copy, Download, Droplets, ExternalLink, ImageIcon, LayoutGrid, Link as LinkIcon, Lock, Mail, MoreVertical, Pencil, Plus, QrCode, Settings, SlidersHorizontal, Trash2, Upload, Users, X} from 'lucide-react'
 import PortalMenu from '../components/ui/PortalMenu.jsx'
 import RenameModal from '../components/ui/RenameModal.jsx'
 import { getGallery, updateGallery, getFolderAncestors, buildGalleryCrumbs, queueZipAsPhotographer, shouldQueueZip } from '../utils/galleryApi.js'
@@ -844,6 +844,9 @@ export default function GalleryDetail() {
               <Button variant="secondary" onClick={() => window.open(`/g/${gallery.share_token}?preview=1`, '_blank')}>
                 <ExternalLink size={14} />Preview
               </Button>
+              <Link to={`/galleries/${id}/people`}>
+                <Button variant="secondary"><Users size={14} />People</Button>
+              </Link>
               <Link to={`/galleries/${id}/activity`} state={{ folderAncestors }}>
                 <Button variant="secondary"><BarChart2 size={14} />Activity</Button>
               </Link>
@@ -1429,6 +1432,7 @@ export default function GalleryDetail() {
                 { icon: QrCode, label: 'QR Code', action: () => { closeSheet(); setTimeout(() => setShareModal('qr'), 300) } },
                 { icon: ImageIcon, label: 'Cover', action: () => { closeSheet(); setTimeout(() => setShowCoverPicker(true), 300) } },
                 { icon: ExternalLink, label: 'Preview', action: () => { closeSheet(); window.open(`/g/${gallery.share_token}?preview=1`, '_blank') } },
+                { icon: Users, label: 'People', action: () => { closeSheet(); setTimeout(() => navigate(`/galleries/${id}/people`), 300) } },
                 { icon: BarChart2, label: 'Activity', action: () => { closeSheet(); setTimeout(() => navigate(`/galleries/${id}/activity`, { state: { folderAncestors } }), 300) } },
                 { icon: Settings, label: 'Settings', action: () => { closeSheet(); setTimeout(() => navigate(`/galleries/${id}/settings`, { state: { folderAncestors } }), 300) } },
               ].map(({ icon: Icon, label, action }) => (

@@ -108,7 +108,7 @@ export async function getGalleryPhotoRows(ids) {
   if (!ids.length) return []
   const { data, error } = await supabase
     .from('gallery_images')
-    .select('id, gallery_id, file_name, original_r2_key, preview_r2_key, web_r2_key, width, height, gallery:galleries!gallery_images_gallery_id_fkey(title, is_locked)')
+    .select('id, gallery_id, file_name, original_r2_key, preview_r2_key, web_r2_key, width, height, hidden_from_others, gallery:galleries!gallery_images_gallery_id_fkey(title, is_locked)')
     .in('id', ids)
     .is('deleted_at', null)
   if (error) throw error

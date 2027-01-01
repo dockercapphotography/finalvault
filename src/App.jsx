@@ -7,6 +7,7 @@ import GalleryNew from './routes/GalleryNew.jsx'
 import GalleryDetail from './routes/GalleryDetail.jsx'
 import GallerySettings from './routes/GallerySettings.jsx'
 import GalleryActivity from './routes/GalleryActivity.jsx'
+import GalleryPeople from './routes/GalleryPeople.jsx'
 import Account from './routes/Account.jsx'
 import Bookmarked from './routes/Bookmarked.jsx'
 import PoseLibrary from './routes/PoseLibrary.jsx'
@@ -67,6 +68,7 @@ import OrderPlaced from './routes/OrderPlaced.jsx'
 import OrderSetup from './routes/OrderSetup.jsx'
 import BoothScreen from './routes/BoothScreen.jsx'
 import PickedPhotos from './routes/PickedPhotos.jsx'
+import PersonPhotos from './routes/PersonPhotos.jsx'
 import BoothShow from './routes/BoothShow.jsx'
 
 const RECOVERY_KEY = 'fv-password-recovery'
@@ -180,6 +182,11 @@ export default function App() {
       <Route path="/galleries/:id/settings" element={
         <ProtectedRoute session={session}>
           <PageWrapper session={session}><GallerySettings /></PageWrapper>
+        </ProtectedRoute>
+      } />
+      <Route path="/galleries/:id/people" element={
+        <ProtectedRoute session={session}>
+          <PageWrapper session={session}><GalleryPeople /></PageWrapper>
         </ProtectedRoute>
       } />
       <Route path="/galleries/:id/activity" element={
@@ -300,6 +307,7 @@ export default function App() {
       } />
       <Route path="/order/:slug" element={<OrderPage />} />
       <Route path="/picks/:token" element={<PickedPhotos />} />
+      <Route path="/photos/:token" element={<PersonPhotos />} />
       <Route path="/order/:slug/:token" element={<OrderPlaced />} />
       <Route path="/tools/orders" element={
         <ProtectedRoute session={session}>

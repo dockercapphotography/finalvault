@@ -233,7 +233,7 @@ export default function PickedPhotos() {
             <div data-field="under_18">
               <span id="u18" style={label}>Is anyone in these photos under 18?</span>
               <div role="group" aria-labelledby="u18" className="flex gap-2.5" style={{ marginTop: 8 }}>{[['No', false], ['Yes', true]].map(([t, v]) => <button key={t} type="button" aria-pressed={under === v} onClick={() => { if ((under === true) !== v) setAgreed(false); setError(null); setUnder(v) }} style={choice(under === v)}>{t}</button>)}</div>
-              {guardian && <p role="status" style={{ margin: '12px 0 0', padding: '12px 14px', borderRadius: 8, background: '#e3ecff', fontSize: 16, lineHeight: 1.4 }}><b>A parent or guardian needs to fill this out.</b> The photos go to their email.</p>}
+              {guardian && <p role="status" style={{ margin: '12px 0 0', padding: '12px 14px', borderRadius: 8, background: '#e3ecff', fontSize: 16, lineHeight: 1.4 }}><b>A parent or guardian needs to fill this out.</b> The photos go to their email. Nobody else sees them in the gallery.</p>}
             </div>
           )}
           <label style={label} data-field="name">{guardian ? 'Parent or guardian’s name' : 'Name'}<input name="name" autoComplete="name" value={who.name} maxLength={100} aria-invalid={bad('name')} onChange={e => { setError(null); setWho(w => ({ ...w, name: e.target.value })) }} style={field(bad('name'))} /></label>

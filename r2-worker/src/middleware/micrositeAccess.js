@@ -1,3 +1,5 @@
+import { isHiddenPhoto } from '../utils/photoPeople.js'
+
 /**
  * Verifies that a requested preview image legitimately belongs to a
  * currently-enabled microsite -- either as the hero image, part of the
@@ -72,6 +74,12 @@ export async function verifyMicrositeAccess(key, env) {
       && site.testimonials.some(t => t?.photo_gallery_image_key === key)
 
     if (!isHero && !isLogo && !isAboutPhoto && !isGallerySource && !isTestimonialPhoto && !isHeroCycleImage && !isHeroMosaicImage) {
+      return { valid: false, error: 'Image is not part of this microsite' }
+    }
+
+    // Hidden photos aren't on the website with the rest of their gallery.
+    const chosen = isHero || isLogo || isAboutPhoto || isTestimonialPhoto || isHeroCycleImage || isHeroMosaicImage
+    if (!chosen && await isHiddenPhoto(env, galleryId, key)) {
       return { valid: false, error: 'Image is not part of this microsite' }
     }
 

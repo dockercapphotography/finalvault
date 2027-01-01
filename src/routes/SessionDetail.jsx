@@ -6,8 +6,10 @@ import {
   FileText, ClipboardList, Edit2, Trash2, Check, X,
   Download, Users, ChevronDown, UserPlus, Mail, Copy, MessageSquare,
   Briefcase, Ticket, Home, GraduationCap, ScanFace, Baby, Trophy, Heart, BookHeart, SquareUser,
-  StickyNote, FileSignature, Star,
+  StickyNote, FileSignature, Star, Send,
 } from 'lucide-react'
+import SendPhotos from '../components/sessions/SendPhotos.jsx'
+import { PickDetails, PickStrip, UnfinishedPicks, useBoothPicks } from '../components/sessions/BoothPicks.jsx'
 import {
   getSession, updateSession, updateSessionStatus, deleteSession,
   SESSION_TYPES, SESSION_STATUSES,
@@ -379,7 +381,9 @@ function EditSessionModal({ session, clients, questionnaires, onClose, onSaved }
 
 const PAGE_SIZE = 50
 
-function SubmissionsSection({ sessionId, session, questionnaires = [], clients = [] }) {
+function SubmissionsSection({ sessionId, session, questionnaires = [], clients = [], galleries = [] }) {
+  const booth = useBoothPicks(sessionId)
+  const [sending, setSending] = useState(false)
   const [submissions, setSubmissions] = useState([])
   const [deletingSubmissionId, setDeletingSubmissionId] = useState(null)
   const [confirmDeleteSubmissionId, setConfirmDeleteSubmissionId] = useState(null)
@@ -573,13 +577,24 @@ function SubmissionsSection({ sessionId, session, questionnaires = [], clients =
       title={`Submissions${submissions.length > 0 ? ` (${submissions.length})` : ''}`}
       action={
         submissions.length > 0 && (
-          <button onClick={handleExportCSV}
-            className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg font-medium"
-            style={{ background: 'var(--surface-raised)', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}>
-            <Download size={12} />Export CSV
-          </button>
+          <div className="flex items-center gap-2">
+            {(booth.any || session?.mode !== 'private') && (
+              <button onClick={() => setSending(true)} data-testid="submissions-send"
+                className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg font-medium"
+                style={{ background: 'var(--accent)', border: 'none', cursor: 'pointer', color: 'var(--accent-fg)' }}>
+                <Send size={12} />Send photos
+              </button>
+            )}
+            <button onClick={handleExportCSV}
+              className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg font-medium"
+              style={{ background: 'var(--surface-raised)', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}>
+              <Download size={12} />Export CSV
+            </button>
+          </div>
         )
       }>
+      {sending && <SendPhotos session={{ id: sessionId, linked: galleries }} onClose={() => setSending(false)} />}
+      <UnfinishedPicks open={booth.open} copies={booth.copies} />
       {loading ? (
         <div className="flex items-center justify-center py-8">
           <div className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin"
@@ -682,6 +697,7 @@ function SubmissionsSection({ sessionId, session, questionnaires = [], clients =
                                   <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>{qLabel}</p>
                                 )}
                               </div>
+                              <PickStrip pick={booth.of(submission.id)} copies={booth.copies} />
                               <span className="text-xs shrink-0" style={{ color: 'var(--text-muted)' }}>{time}</span>
                               {submission.under_18 && (
                                 <span className="text-xs px-1.5 py-0.5 rounded shrink-0 font-medium" style={{ background: 'rgba(245,158,11,0.15)', color: 'var(--text)' }}>Under 18</span>
@@ -695,6 +711,7 @@ function SubmissionsSection({ sessionId, session, questionnaires = [], clients =
                           {isExpanded && (
                             <div className="px-5 pb-4 space-y-3" style={{ borderTop: '1px solid var(--border)', background: 'var(--bg-subtle)' }}>
                               <div className="pt-3 space-y-2">
+                                <PickDetails pick={booth.of(submission.id)} copies={booth.copies} />
                                 {typeof submission.under_18 === 'boolean' && (
                                   <div>
                                     <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>Is anyone in these photos under 18?</p>
@@ -1528,7 +1545,7 @@ export default function SessionDetail() {
       )}
 
       {/* Submissions */}
-      <SubmissionsSection sessionId={id} session={session} questionnaires={sessionQuestionnaires} clients={clients} />
+      <SubmissionsSection sessionId={id} session={session} questionnaires={sessionQuestionnaires} clients={clients} galleries={sessionGalleries} />
 
       {/* Danger zone */}
       <div className="rounded-2xl px-5 py-4" style={{ border: '1px solid var(--danger)', background: 'var(--danger-subtle)' }}>

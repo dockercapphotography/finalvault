@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react'
-import { Trash2, MoreVertical, Download, FolderInput, Droplets, Maximize2, ImageIcon, Pencil, RefreshCw, Bookmark, Lock } from 'lucide-react'
+import { Trash2, MoreVertical, Download, FolderInput, Droplets, Maximize2, ImageIcon, Pencil, RefreshCw, Bookmark, Lock, EyeOff } from 'lucide-react'
 import PortalMenu from '../ui/PortalMenu.jsx'
 import RenameModal from '../ui/RenameModal.jsx'
 import { bookmarkImage, unbookmarkImage } from '../../utils/bookmarkApi.js'
@@ -215,6 +215,14 @@ export default function ImageCard({
           aria-label="Downloads off" data-testid="image-downloads-off-badge"
           style={{ zIndex: 10, width: 24, height: 24, borderRadius: '50%', background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(4px)' }}>
           <Lock size={12} color="#fff" />
+        </div>
+      )}
+
+      {/* Only for its own people (sql/198) */}
+      {image.hidden_from_others && (
+        <div className="absolute left-2 flex items-center justify-center" title="Hidden from everyone except its own people" aria-label="Hidden from others" data-testid="image-hidden-badge"
+          style={{ zIndex: 10, top: isCover ? 34 : 8, width: 24, height: 24, borderRadius: '50%', background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(4px)' }}>
+          <EyeOff size={12} color="#fff" />
         </div>
       )}
 

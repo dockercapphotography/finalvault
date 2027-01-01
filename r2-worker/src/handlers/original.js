@@ -103,7 +103,9 @@ export async function handleOriginal(request, env, corsHeaders) {
   }
 
   try {
-    const object = await env.BUCKET.get(fetchKey)
+    // ?head=1: only the start, where a JPEG says when it was taken (sql/198).
+    const head = hasJWT && url.searchParams.get('head') === '1'
+    const object = await env.BUCKET.get(fetchKey, head ? { range: { offset: 0, length: 262144 } } : undefined)
     if (!object) {
       return jsonResponse({ ok: false, error: 'File not found' }, 404, corsHeaders)
     }

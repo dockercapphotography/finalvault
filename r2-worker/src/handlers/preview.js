@@ -7,6 +7,7 @@ import { verifyReviewImageAccess } from '../middleware/reviewImageAccess.js'
 import { verifyShotListAccess } from '../middleware/shotListAccess.js'
 import { poseKeyAccess, lockedResponse, unlockTokenFrom } from '../utils/poseLock.js'
 import { galleryLockAccess, galleryLockedResponse } from '../utils/galleryLock.js'
+import { isHiddenPhoto, personFileOwner } from '../utils/photoPeople.js'
 
 /**
  * GET /preview/:key
@@ -69,13 +70,20 @@ export async function handlePreview(request, env, corsHeaders) {
   const shotListViewer = url.searchParams.get('viewer')
   const isShotListRequest = !!shotListToken
 
-  if (!hasJWT && !queryToken && !hasShareHeader && !queryShareToken && !isMicrositeRequest && !isBookingCoverRequest && !isQuestionnaireCoverRequest && !isReviewRequest && !isShotListRequest) {
+  // A person's own link to a shared gallery (/photos/:token): their photos and
+  // what everyone may look at. See photoPeople.js.
+  const personToken = url.searchParams.get('person')
+
+  if (!personToken && !hasJWT && !queryToken && !hasShareHeader && !queryShareToken && !isMicrositeRequest && !isBookingCoverRequest && !isQuestionnaireCoverRequest && !isReviewRequest && !isShotListRequest) {
     return jsonResponse({ ok: false, error: 'Authentication required' }, 401, corsHeaders)
   }
 
   let photographerId
 
-  if (hasJWT || queryToken) {
+  if (personToken) {
+    photographerId = await personFileOwner(env, personToken, key)
+    if (!photographerId) return jsonResponse({ ok: false, error: 'Access denied' }, 403, corsHeaders)
+  } else if (hasJWT || queryToken) {
     // Photographer access — JWT from header or query param
     const authRequest = queryToken
       ? new Request(request.url, { headers: { 'Authorization': `Bearer ${queryToken}` } })
@@ -95,6 +103,7 @@ export async function handlePreview(request, env, corsHeaders) {
     const shareAuth = await verifyShareToken(tokenRequest, env, false, allowExpiredPreview)
     if (!shareAuth.valid) return jsonResponse({ ok: false, error: shareAuth.error }, 403, corsHeaders)
     if (!keyInSharedGallery(key, shareAuth)) return jsonResponse({ ok: false, error: 'Access denied' }, 403, corsHeaders)
+    if (await isHiddenPhoto(env, shareAuth.galleryId, key)) return jsonResponse({ ok: false, error: 'Access denied' }, 403, corsHeaders)
     photographerId = shareAuth.photographerId
   } else if (isMicrositeRequest) {
     // Public microsite access
@@ -130,7 +139,7 @@ export async function handlePreview(request, env, corsHeaders) {
   // v1.7.1: a locked pose's picture only goes to a photographer whose unlock
   // is alive, and is never cached (not here, not on the device).
   let poseAccess = 'open'
-  if (hasJWT || queryToken) {
+  if (!personToken && (hasJWT || queryToken)) {
     poseAccess = await poseKeyAccess(env, photographerId, key, unlockTokenFrom(request))
     const blocked = lockedResponse(poseAccess, corsHeaders)
     if (blocked) return blocked

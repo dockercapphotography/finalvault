@@ -15,7 +15,7 @@ export function useBooth(userId) {
   const [settings, setSettings] = useState(null)
   const [info, setInfo] = useState(null)
   const [kept, setKept] = useState(() => new Map()) // photo id -> { id, w, h, thumb }
-  const [hidden, setHidden] = useState([]) // deleted, or in a gallery that is locked now
+  const [hidden, setHidden] = useState([]) // deleted, in a gallery that is locked now, or only for the people in them
   const [failed, setFailed] = useState([])
   const [online, setOnline] = useState(true) // false: the account could not be reached
   const [message, setMessage] = useState(null) // { text, undo?, bad? }
@@ -74,7 +74,8 @@ export function useBooth(userId) {
     const rows = await getGalleryPhotoRows(ids)
     if (live.closed) return
     setOnline(true)
-    const fine = new Map(rows.filter(r => r.gallery && !r.gallery.is_locked).map(r => [r.id, r]))
+    // Hidden from others: with someone under 18, or nobody knows yet whose it is (sql/198).
+    const fine = new Map(rows.filter(r => r.gallery && !r.gallery.is_locked && !r.hidden_from_others).map(r => [r.id, r]))
     const gone = ids.filter(id => !fine.has(id))
     setHidden(gone)
     const here = new Set(await photoIds())
