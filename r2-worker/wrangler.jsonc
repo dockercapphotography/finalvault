@@ -22,6 +22,9 @@
   // v1.7.0: Workers AI (Gemma 4 pose-tag suggestions)
   "ai": { "binding": "AI" },
 
+  // Cloudflare Images, for the ad maker's cutouts (/cutout)
+  "images": { "binding": "IMAGES" },
+
   "unsafe": {
     "bindings": [
       {

@@ -74,6 +74,7 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 30000)
 }
 
+// Also used by the ad maker.
 export async function downloadFiles(files, name) {
   if (files.length === 1) return download(files[0], files[0].name)
   const { default: JSZip } = await import('jszip')

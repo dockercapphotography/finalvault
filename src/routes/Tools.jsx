@@ -1,11 +1,11 @@
 import { useNavigate } from 'react-router-dom'
-import { Images, Monitor, Pencil, QrCode, Receipt } from 'lucide-react'
+import { Images, Megaphone, Monitor, Pencil, QrCode, Receipt } from 'lucide-react'
 import Button from '../components/ui/Button.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 
-// Tools: small makers that use what is already in the account: collages, and
-// the order page with its sign, and the slideshow for the booth.
+// Tools: small makers that use what is already in the account: collages,
+// Instagram ads, the order page with its sign, and the slideshow for the booth.
 
 export default function Tools() {
   const navigate = useNavigate()
@@ -29,6 +29,19 @@ export default function Tools() {
           <h2 className="text-base font-semibold" style={{ margin: 0, color: 'var(--text)' }}>Collage</h2>
           <p className="text-sm" style={{ margin: '0 0 14px', color: 'var(--text-secondary)' }}>Pick photos from any gallery, choose a layout, and export for Instagram, a story or a print.</p>
           <Button onClick={() => navigate('/tools/collage')}><Images size={15} /><span data-testid="collage-open">Open</span></Button>
+        </div>
+      </section>
+
+      <section aria-label="Instagram ads" className="rounded-xl overflow-hidden flex flex-col sm:flex-row" style={{ maxWidth: 760, background: 'var(--surface)', border: '1px solid var(--border)' }}>
+        <div className="flex items-center justify-center shrink-0 p-6 sm:w-56" style={{ background: 'var(--surface-raised)' }} aria-hidden="true">
+          <div className="flex flex-col justify-end rounded overflow-hidden" style={{ width: 112, height: 140, background: '#a5b4fc' }}>
+            <div className="flex flex-col gap-1.5 p-3" style={{ background: 'var(--accent)' }}><div style={{ height: 14, background: '#fff', borderRadius: 2 }} /><div style={{ height: 6, width: '70%', background: '#fff', opacity: 0.7, borderRadius: 2 }} /></div>
+          </div>
+        </div>
+        <div className="flex flex-col items-start justify-center gap-1 p-5 sm:p-7">
+          <h2 className="text-base font-semibold" style={{ margin: 0, color: 'var(--text)' }}>Instagram ads</h2>
+          <p className="text-sm" style={{ margin: '0 0 14px', color: 'var(--text-secondary)' }}>Posts, stories and short videos for your bookings, reviews and giveaways, filled in from your signup pages.</p>
+          <Button onClick={() => navigate('/tools/ads')}><Megaphone size={15} /><span data-testid="ads-open">Open</span></Button>
         </div>
       </section>
 

@@ -59,6 +59,9 @@ import MicrositePreviewPage from './routes/MicrositePreviewPage.jsx'
 import Tools from './routes/Tools.jsx'
 import CollageEditor from './routes/CollageEditor.jsx'
 import CollageList from './routes/CollageList.jsx'
+import AdList from './routes/AdList.jsx'
+import AdNew from './routes/AdNew.jsx'
+import AdEditor from './routes/AdEditor.jsx'
 import OrderPage from './routes/OrderPage.jsx'
 import OrderPlaced from './routes/OrderPlaced.jsx'
 import OrderSetup from './routes/OrderSetup.jsx'
@@ -314,6 +317,21 @@ export default function App() {
       <Route path="/tools/collage/:id" element={
         <ProtectedRoute session={session}>
           <CollageEditor session={session} />
+        </ProtectedRoute>
+      } />
+      <Route path="/tools/ads" element={
+        <ProtectedRoute session={session}>
+          <AdList />
+        </ProtectedRoute>
+      } />
+      <Route path="/tools/ads/new" element={
+        <ProtectedRoute session={session}>
+          <AdNew />
+        </ProtectedRoute>
+      } />
+      <Route path="/tools/ads/:id" element={
+        <ProtectedRoute session={session}>
+          <AdEditor session={session} />
         </ProtectedRoute>
       } />
       <Route path="/sessions/signups/:id/status" element={

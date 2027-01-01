@@ -12,6 +12,7 @@ import { handleContractPdf } from './handlers/contract-pdf.js'
 import { handleZipJobs, handleZipJobStatus, handleZipJobDownload, handleZipJobExpire } from './handlers/zip-jobs.js'
 import { handleShotListUpload } from './handlers/shotListUpload.js'
 import { handleSuggestPoseTags, handleTidyPoseTags } from './handlers/poseTags.js'
+import { handleCutout } from './handlers/cutout.js'
 import { handleStorageCheck } from './handlers/storageCheck.js'
 import { handleStorageCheckDelete } from './handlers/storageCheckDelete.js'
 import { handleAccountDisable, handleAccountDelete } from './handlers/adminAccounts.js'
@@ -71,6 +72,11 @@ export default {
         const { success } = await env.RATE_LIMIT_SHOT_LIST.limit({ key: ip })
         if (!success) return rateLimitedResponse()
         return await handleShotListUpload(request, env, CORS_HEADERS)
+      }
+
+      // ── Ad maker: take the background out of a photo (JWT, 20/min) ─────
+      if (request.method === 'POST' && pathname === '/cutout') {
+        return await handleCutout(request, env, CORS_HEADERS)
       }
 
       // ── AI pose-tag suggestions (JWT + account flag + daily cap) ───────
