@@ -1,4 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom'
+import { BOTTOM_INSET } from '../../utils/bottomInset.js'
 import { House, CalendarDays, Images, MessageSquare, FileText, Receipt, ClipboardList, MoreHorizontal } from 'lucide-react'
 import PortalLogo from './PortalLogo.jsx'
 import PortalThemeToggle from './PortalThemeToggle.jsx'
@@ -121,8 +122,8 @@ export default function ClientPortalSidebar({
         style={{
           background: 'var(--surface)',
           borderTop: '1px solid var(--border)',
-          height: 72,
-          paddingBottom: 'env(safe-area-inset-bottom)',
+          height: `calc(72px + ${BOTTOM_INSET})`,
+          paddingBottom: BOTTOM_INSET,
         }}
       >
         {phoneItems.map(({ to, label, icon: Icon, count }) => (

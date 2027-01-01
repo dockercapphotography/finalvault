@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { BOTTOM_INSET } from '../utils/bottomInset.js'
 import { Ban, Check, Copy, FileDown, Lock, Mail, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
 import PortalMenu from '../components/ui/PortalMenu.jsx'
 import PageBreadcrumb from '../components/ui/PageBreadcrumb.jsx'
@@ -701,7 +702,7 @@ export default function InvoiceEditor() {
       </div>
 
       {narrow && (
-        <div className="flex gap-2.5" style={{ position: 'fixed', left: 0, right: 0, bottom: 'calc(56px + env(safe-area-inset-bottom))', zIndex: 20, padding: '10px 16px', borderTop: '1px solid var(--border)', background: 'var(--surface)' }}>
+        <div className="flex gap-2.5" style={{ position: 'fixed', left: 0, right: 0, bottom: `calc(56px + ${BOTTOM_INSET})`, zIndex: 20, padding: '10px 16px', borderTop: '1px solid var(--border)', background: 'var(--surface)' }}>
           {actionButtons}
         </div>
       )}

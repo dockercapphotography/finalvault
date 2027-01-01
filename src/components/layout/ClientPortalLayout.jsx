@@ -65,7 +65,7 @@ export default function ClientPortalLayout({ token, photographerId, pendingContr
         pendingGalleries={pendingGalleries}
       />
       <div className="flex-1 flex flex-col min-w-0">
-        <main className={`flex-1 p-7 pt-[calc(1.75rem+56px)] md:pt-7 pb-[calc(1.75rem+72px)] md:pb-7 ${fill ? 'min-h-0 overflow-hidden flex flex-col' : 'overflow-auto'}`}>
+        <main className={`flex-1 p-7 pt-[calc(1.75rem+56px)] md:pt-7 pb-[calc(1.75rem+72px+env(safe-area-inset-bottom))] md:pb-7 ${fill ? 'min-h-0 overflow-hidden flex flex-col' : 'overflow-auto'}`}>
           {fill ? <div className="flex-1 min-h-0">{children}</div> : children}
         </main>
       </div>
