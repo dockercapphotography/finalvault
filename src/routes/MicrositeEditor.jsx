@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { BOTTOM_INSET } from '../utils/bottomInset.js'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Plus, Trash2, ImageIcon, X, Crosshair, MoreVertical, Pencil, Check, Eye, FileText, Palette, ExternalLink, GripVertical, Copy, Star, Link2, FolderPlus } from 'lucide-react'
 import { getMyMicrosite, updateMyMicrosite } from '../utils/micrositeApi.js'
@@ -2232,7 +2233,7 @@ export default function MicrositeEditor() {
       />
 
       {showMobilePreview && (
-        <div data-testid="mobile-preview-overlay" className="lg:hidden fixed left-0 right-0 top-0 z-30 flex flex-col" style={{ background: '#fff', bottom: 'calc(60px + env(safe-area-inset-bottom))' }}>
+        <div data-testid="mobile-preview-overlay" className="lg:hidden fixed left-0 right-0 top-0 z-30 flex flex-col" style={{ background: '#fff', bottom: `calc(60px + ${BOTTOM_INSET})` }}>
           <div className="flex items-center justify-between px-4 flex-shrink-0" style={{ height: 56, borderBottom: '1px solid var(--border)', background: 'var(--surface)' }}>
             <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>Preview</p>
             <button onClick={() => setShowMobilePreview(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex' }}>

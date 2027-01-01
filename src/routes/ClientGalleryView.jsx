@@ -8,6 +8,7 @@ import GalleryComments from '../components/client/GalleryComments.jsx'
 import PhotoCommentSheet from '../components/client/PhotoCommentSheet.jsx'
 import { useGalleryComments } from '../hooks/useGalleryComments.js'
 import MobileBottomNav from '../components/layout/MobileBottomNav.jsx'
+import { BOTTOM_INSET } from '../utils/bottomInset.js'
 import BottomSheet from '../components/layout/BottomSheet.jsx'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch'
@@ -769,7 +770,7 @@ export default function ClientGalleryView() {
   const eventDateStr = gallery.event_date ? new Date(gallery.event_date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : null
 
   return (
-    <div className="min-h-screen" style={{ background: theme.bg, ...themeStyle, overflowX: "hidden", minHeight: "100svh", paddingBottom: showNav ? 'calc(60px + env(safe-area-inset-bottom))' : undefined }} onContextMenu={noContext}>
+    <div className="min-h-screen" style={{ background: theme.bg, ...themeStyle, overflowX: "hidden", minHeight: "100svh", paddingBottom: showNav ? `calc(60px + ${BOTTOM_INSET})` : undefined }} onContextMenu={noContext}>
 
       {isPreview && (
         <div style={{ background: '#6366f1', color: '#fff', textAlign: 'center', padding: '8px 16px', fontSize: 13, fontWeight: 500, letterSpacing: '0.01em' }}>
