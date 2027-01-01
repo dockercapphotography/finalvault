@@ -7,7 +7,7 @@ import RenameModal from '../ui/RenameModal.jsx'
 import Toggle from '../ui/Toggle.jsx'
 import CoverPhoto from './CoverPhoto.jsx'
 import SignStyle from './SignStyle.jsx'
-import { drawSign, printSign, saveBlob, SIGN_H, SIGN_W, signPdf } from './sign.js'
+import { drawSign, printSign, saveBlob, SIGN_H, SIGN_W, signContent, signMethods, signPdf } from './sign.js'
 import { ORDER_METHODS, methodLabel, printedOrderUrl } from '../../utils/orderApi.js'
 import { parseMoneyInput } from '../../utils/invoiceApi.js'
 import { payLink } from '../../utils/payLinks.js'
@@ -43,17 +43,12 @@ export default function OrderCode({ page, event, rows, profile, userId, onPage, 
   const preview = useRef(null)
   const links = profile.payment_links || {}
   const ready = ORDER_METHODS.filter(m => m.id === 'cash' || (links[m.id] || '').trim())
-  const on = ready.filter(m => page.methods.includes(m.id))
+  const on = signMethods(page, profile)
   const venmo = links.venmo?.trim() && page.methods.includes('venmo') && !payLink('venmo', links.venmo.trim(), 1).filled
 
   useEffect(() => { QRCode.toDataURL(url, { width: 480, margin: 1, errorCorrectionLevel: 'M' }).then(setQr) }, [url])
 
-  const signData = JSON.stringify({
-    studio: profile.business_name || profile.display_name || '', logoKeys: [profile.logo_dark_r2_key, profile.logo_r2_key], headline: page.headline, url,
-    items: rows.filter(r => r.visible && r.on_sign && r.item.active).map(r => ({ name: r.item.name, price: r.item.default_unit_price, blurb: r.blurb || r.choices.map(c => c.name).join(', ') })),
-    methods: on.map(m => (m.id === 'cash' ? 'cash' : m.label)),
-    tips: page.tips_on && page.tip_on_sign, style: page.sign_style,
-  })
+  const signData = JSON.stringify({ ...signContent(page, rows, profile), url })
   useEffect(() => {
     let stale = false
     // A color picker sends many changes in a row; draw once it slows down.

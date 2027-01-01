@@ -1,5 +1,5 @@
 import QRCode from 'qrcode'
-import { orderImage, price } from '../../utils/orderApi.js'
+import { orderImage, ORDER_METHODS, price } from '../../utils/orderApi.js'
 import { SIGN_FONTS, SIGN_SIZES, signStyle } from './signStyle.js'
 
 // The printed sign: US Letter at 300 dpi, one big code.
@@ -9,7 +9,7 @@ const M = 175
 
 const font = (f, weight, size, wide) => `${weight}${wide && f.wide ? ' expanded' : ''} ${size}px "${f.family}", Arial, sans-serif`
 
-async function ready(f) {
+export async function signFont(f) {
   const href = `https://fonts.googleapis.com/css2?family=${f.query}&display=swap`
   if (!document.querySelector(`link[href="${href}"]`)) {
     const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href })
@@ -59,11 +59,27 @@ function wrap(g, text, width) {
   return [...out, line]
 }
 
+// Ways to pay that are set up and switched on.
+export function signMethods(page, profile) {
+  const links = profile.payment_links || {}
+  return ORDER_METHODS.filter(m => (m.id === 'cash' || (links[m.id] || '').trim()) && page.methods.includes(m.id))
+}
+
+// What goes on the sign (and on the booth screen), for drawSign.
+export function signContent(page, rows, profile) {
+  return {
+    studio: profile.business_name || profile.display_name || '', logoKeys: [profile.logo_dark_r2_key, profile.logo_r2_key], headline: page.headline,
+    items: rows.filter(r => r.visible && r.on_sign && r.item.active).map(r => ({ name: r.item.name, price: r.item.default_unit_price, blurb: r.blurb || r.choices.map(c => c.name).join(', ') })),
+    methods: signMethods(page, profile).map(m => (m.id === 'cash' ? 'cash' : m.label)),
+    tips: page.tips_on && page.tip_on_sign, style: page.sign_style,
+  }
+}
+
 // items: [{ name, blurb, price }], methods: labels, tips: say they're welcome,
 // style: see signStyle.js
 export async function drawSign({ studio, logoKeys, headline, items, methods, tips, url, style }) {
   const s = signStyle(style), f = SIGN_FONTS[s.font], scale = SIGN_SIZES[s.size]
-  await ready(f)
+  await signFont(f)
   const cv = Object.assign(document.createElement('canvas'), { width: SIGN_W, height: SIGN_H })
   const g = cv.getContext('2d')
   const inner = SIGN_W - 2 * M

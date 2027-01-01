@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Copy, Images, Lock, MoreVertical, Pencil, Plus, QrCode, Receipt, Trash2 } from 'lucide-react'
+import { Copy, Images, Lock, Monitor, MoreVertical, Pencil, Plus, QrCode, Receipt, Trash2 } from 'lucide-react'
 import Button from '../components/ui/Button.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import PortalMenu from '../components/ui/PortalMenu.jsx'
@@ -9,7 +9,7 @@ import { deleteProject, duplicateProject, listProjects, renameProject } from '..
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 
 // Tools: small makers that use what is already in the account: collages, and
-// the order page with its sign.
+// the order page with its sign, and the slideshow for the booth.
 
 function editedOn(when) {
   const d = new Date(when), now = new Date()
@@ -71,6 +71,19 @@ export default function Tools() {
             <Button onClick={() => navigate('/tools/orders')}><Pencil size={15} /><span data-testid="order-setup">Set up</span></Button>
             <Button variant="secondary" onClick={() => navigate('/financials?view=orders')}><Receipt size={15} />See orders</Button>
           </div>
+        </div>
+      </section>
+
+      <section aria-label="Booth screen" className="rounded-xl overflow-hidden flex flex-col sm:flex-row" style={{ maxWidth: 760, background: 'var(--surface)', border: '1px solid var(--border)' }}>
+        <div className="flex items-center justify-center shrink-0 p-6 sm:w-56" style={{ background: 'var(--surface-raised)' }} aria-hidden="true">
+          <div className="grid rounded overflow-hidden" style={{ width: 152, height: 86, gridTemplateColumns: '1fr 1fr 44px', gap: 3, background: '#0b0f19', border: '4px solid #0b0f19' }}>
+            <div style={{ background: '#a5b4fc' }} /><div style={{ background: '#a5b4fc' }} /><div className="flex items-end justify-center pb-2" style={{ background: 'var(--accent)' }}><QrCode size={28} color="#fff" strokeWidth={1.6} /></div>
+          </div>
+        </div>
+        <div className="flex flex-col items-start justify-center gap-1 p-5 sm:p-7">
+          <h2 className="text-base font-semibold" style={{ margin: 0, color: 'var(--text)' }}>Booth screen</h2>
+          <p className="text-sm" style={{ margin: '0 0 14px', color: 'var(--text-secondary)' }}>A slideshow for a second screen, with your order code and prices. Runs without internet once the photos are loaded.</p>
+          <Button onClick={() => navigate('/tools/booth')}><Monitor size={15} /><span data-testid="booth-open">Open</span></Button>
         </div>
       </section>
 

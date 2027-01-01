@@ -1,0 +1,3 @@
+/* The app gives every element its own font; the slides use the sign's. */
+.fv-booth-slide * { font-family: inherit; }
+.fv-booth-code svg { display: block; width: 100%; height: 100%; }

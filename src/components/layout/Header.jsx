@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { LogOut, Sparkles } from 'lucide-react'
 import { supabase } from '../../supabaseClient.js'
 import NotificationBell from './NotificationBell.jsx'
+import { clearBooth } from '../booth/local.js'
 import { useNewUi, setNewUi } from '../../hooks/useNewUi.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
@@ -61,6 +62,7 @@ export default function Header({ session }) {
 
   const handleSignOut = async () => {
     await supabase.auth.signOut()
+    clearBooth().catch(() => {}) // photos kept for the booth screen
   }
 
   return (

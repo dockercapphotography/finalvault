@@ -61,6 +61,8 @@ import CollageEditor from './routes/CollageEditor.jsx'
 import OrderPage from './routes/OrderPage.jsx'
 import OrderPlaced from './routes/OrderPlaced.jsx'
 import OrderSetup from './routes/OrderSetup.jsx'
+import BoothScreen from './routes/BoothScreen.jsx'
+import BoothShow from './routes/BoothShow.jsx'
 
 const RECOVERY_KEY = 'fv-password-recovery'
 
@@ -132,6 +134,9 @@ export default function App() {
     document.documentElement.setAttribute('data-theme', saved)
   }, [])
 
+  // The booth monitor shows only what is kept in this browser. It has to open
+  // right away at a booth without internet, so it doesn't wait for the sign-in.
+  if (window.location.pathname === '/tools/booth/screen' && isAppHost()) return <BoothShow />
   if (session === undefined) return null
 
   return (
@@ -293,6 +298,11 @@ export default function App() {
       <Route path="/tools/orders" element={
         <ProtectedRoute session={session}>
           <PageWrapper session={session}><OrderSetup session={session} /></PageWrapper>
+        </ProtectedRoute>
+      } />
+      <Route path="/tools/booth" element={
+        <ProtectedRoute session={session}>
+          <BoothScreen session={session} />
         </ProtectedRoute>
       } />
       <Route path="/tools/collage/:id" element={
