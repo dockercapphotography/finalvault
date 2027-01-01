@@ -108,7 +108,7 @@ export default function OrderSetup({ session }) {
       <PanelTabs tabs={TABS} active={tab} onChange={openTab} />
       {tab === 'items' && <OrderItems rows={rows} setRows={setRows} reload={reload} userId={userId} phone={phone} editing={editing} onEdit={setEditing} onDraft={setDraft} onOldPhotos={deleteFiles} onError={setError} />}
       {tab === 'page' && <PagePanel page={page} profile={data.profile} userId={userId} onPage={savePage} onTyping={setTyping} onOldPhoto={key => deleteFiles([key])} />}
-      {tab === 'sign' && <>{phone && <div style={{ background: 'var(--surface-raised)' }}>{sign}</div>}<SignStyle page={page} onPage={savePage} /></>}
+      {tab === 'sign' && <>{phone && <div style={{ background: 'var(--surface-raised)' }}>{sign}</div>}<SignStyle page={page} profile={data.profile} onPage={savePage} /></>}
     </>
   )
 

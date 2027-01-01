@@ -1,10 +1,10 @@
 import Toggle from '../ui/Toggle.jsx'
 import Button from '../ui/Button.jsx'
-import { ColorRow, PanelSection, Segmented } from '../tools/controls.jsx'
-import { readable, SIGN_FONTS, SIGN_SETS, signStyle, styleToSave } from './signStyle.js'
+import { ColorRow, PanelSection, Segmented, SelectRow } from '../tools/controls.jsx'
+import { LOGO_COLORS, readable, SIGN_FONTS, SIGN_SETS, signStyle, styleToSave } from './signStyle.js'
 
 // Order page setup, Sign: fonts, sizes, colors and what to show on it.
-export default function SignStyle({ page, onPage }) {
+export default function SignStyle({ page, profile, onPage }) {
   const s = signStyle(page.sign_style)
   const save = (sign_style, soon) => onPage({ sign_style }, soon)
   const set = (patch, soon) => save(styleToSave({ ...s, ...patch }), soon)
@@ -32,6 +32,8 @@ export default function SignStyle({ page, onPage }) {
       </PanelSection>
       <PanelSection title="Show" last>
         <Toggle checked={s.logo} onChange={logo => set({ logo })} label="Logo" />
+        {s.logo && profile.logo_r2_key && profile.logo_dark_r2_key && <SelectRow label="Which logo" id="sign-logo-file" value={s.logo_file} options={[['main', 'Main logo'], ['dark', 'Dark logo']]} onChange={logo_file => set({ logo_file })} />}
+        {s.logo && (profile.logo_r2_key || profile.logo_dark_r2_key) && <SelectRow label="Logo color" id="sign-logo-color" value={s.logo_color} options={LOGO_COLORS} onChange={logo_color => set({ logo_color })} />}
         <Toggle checked={s.blurbs} onChange={blurbs => set({ blurbs })} label="Item descriptions" />
         <Toggle checked={s.pay} onChange={pay => set({ pay })} label="Ways to pay" />
         {page.tips_on && <Toggle checked={page.tip_on_sign} onChange={tip_on_sign => onPage({ tip_on_sign })} label="“Tips welcome”" testId="tips-sign" />}

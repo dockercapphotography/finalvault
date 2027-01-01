@@ -29,8 +29,17 @@ async function image(src) {
   return im
 }
 
+// Is enough of it see-through to be a shape of its own? Not just a corner: a
+// logo that is cropped tightly can have a letter in every one of them.
+function seeThrough(g, { width, height }) {
+  const px = g.getImageData(0, 0, width, height).data
+  let clear = 0
+  for (let i = 3; i < px.length; i += 4) if (px[i] < 40) clear++
+  return clear > (px.length / 4) * 0.1
+}
+
 // The logo in one color (black unless told otherwise), whatever its own colors:
-// most are made for a dark background.
+// most are made for a dark background. color null: as it is.
 export async function blackLogo(keys, w, h, color = '#000') {
   for (const key of keys.filter(Boolean)) {
     try {
@@ -41,8 +50,7 @@ export async function blackLogo(keys, w, h, color = '#000') {
       const g = cv.getContext('2d')
       g.drawImage(im, 0, 0, cv.width, cv.height)
       // Only a logo with a see-through background can be recolored.
-      const corner = g.getImageData(0, 0, 1, 1).data[3]
-      if (corner < 40) { g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, cv.width, cv.height) }
+      if (color && seeThrough(g, cv)) { g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, cv.width, cv.height) }
       return cv
     } catch { /* try the next one */ }
   }
@@ -97,7 +105,7 @@ export async function drawSign({ studio, logoKeys, headline, items, methods, tip
   g.textBaseline = 'alphabetic'
 
   if (s.logo) {
-    const logo = await blackLogo(logoKeys, 900, 190, s.ink)
+    const logo = await blackLogo(s.logo_file === 'main' ? [...logoKeys].reverse() : logoKeys, 900, 190, { text: s.ink, white: '#ffffff', black: '#000000', original: null }[s.logo_color])
     if (logo) g.drawImage(logo, M, 155)
     else { fit(studio, 800, 100, false, inner); g.fillText(studio, M, 290) }
   }

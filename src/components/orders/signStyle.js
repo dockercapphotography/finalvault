@@ -10,6 +10,10 @@ export const SIGN_FONTS = {
 }
 export const SIGN_SIZES = { s: 0.86, m: 1, l: 1.15 }
 
+// The logo takes the color of the text, unless told otherwise. logo_file says
+// which one from Account is used first.
+export const LOGO_COLORS = [['text', 'Same as the text'], ['original', 'Original'], ['white', 'All white'], ['black', 'All black']]
+
 export const SIGN_SETS = [
   { name: 'Black', bg: '#ffffff', ink: '#000000', block: '#000000', block_ink: '#ffffff' },
   { name: 'Blue', bg: '#ffffff', ink: '#000000', block: '#0a2fd6', block_ink: '#ffffff' },
@@ -18,12 +22,13 @@ export const SIGN_SETS = [
   { name: 'Yellow', bg: '#ffffff', ink: '#000000', block: '#ffd60a', block_ink: '#000000' },
   { name: 'Dark', bg: '#0b0f19', ink: '#ffffff', block: '#ffffff', block_ink: '#0b0f19' },
 ]
-const DEFAULTS = { font: 'wide', size: 'm', bg: '#ffffff', ink: '#000000', block: '#000000', block_ink: '#ffffff', logo: true, blurbs: true, pay: true }
+const DEFAULTS = { font: 'wide', size: 'm', bg: '#ffffff', ink: '#000000', block: '#000000', block_ink: '#ffffff', logo: true, logo_color: 'text', logo_file: 'dark', blurbs: true, pay: true }
 
 export function signStyle(saved) {
   const s = { ...DEFAULTS, ...saved }
   if (!SIGN_FONTS[s.font]) s.font = DEFAULTS.font
   if (!SIGN_SIZES[s.size]) s.size = DEFAULTS.size
+  if (!LOGO_COLORS.some(([id]) => id === s.logo_color)) s.logo_color = DEFAULTS.logo_color
   for (const k of ['bg', 'ink', 'block', 'block_ink']) if (!/^#[0-9a-f]{6}$/i.test(s[k])) s[k] = DEFAULTS[k]
   return s
 }
