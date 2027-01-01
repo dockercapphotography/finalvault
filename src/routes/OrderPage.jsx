@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Minus, Plus } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
-import { getOrderPage, methodLabel, orderImage, placeOrder, price } from '../utils/orderApi.js'
+import { getOrderPage, methodLabel, placeOrder, price } from '../utils/orderApi.js'
 import { payLink } from '../utils/payLinks.js'
-import { framingStyle } from '../components/orders/framing.js'
-import PhotoStack from '../components/orders/PhotoStack.jsx'
-import { BigButton, BLUE, HEAVY, LINE, MUTED, Notice, Screen, StudioLogo } from '../components/orders/publicStyle.jsx'
+import OrderMenu from '../components/orders/OrderMenu.jsx'
+import { lineKey } from '../components/orders/cart.js'
+import { BigButton, HEAVY, LINE, MUTED, Notice, Screen } from '../components/orders/publicStyle.jsx'
 
 // What a customer sees after scanning the code: pick items, then name, email
 // and how to pay. No sign-in. The cart lives in this tab only.
@@ -24,9 +24,6 @@ const load = slug => { try { return JSON.parse(sessionStorage.getItem(`fv-order-
 const store = (slug, data) => { try { sessionStorage.setItem(`fv-order-${slug}`, JSON.stringify(data)) } catch { /* private tab */ } }
 
 const NO_TIP = { text: '', other: false }
-const lineKey = (id, choice) => `${id}|${choice || ''}`
-const isColor = name => { try { return CSS.supports('color', name.toLowerCase().replace(/\s+/g, '')) } catch { return false } }
-
 // Only what can still be ordered.
 function clean(cart, items) {
   const out = {}
@@ -37,62 +34,6 @@ function clean(cart, items) {
     if (item.choices.length ? item.choices.some(c => c.name === choice && !c.sold_out) : !choice) out[key] = Math.min(qty, 50)
   }
   return out
-}
-
-function Round({ icon: Icon, label, dark, ...rest }) {
-  return (
-    <button type="button" aria-label={label} className="flex items-center justify-center shrink-0 rounded-full" {...rest}
-      style={{ width: 44, height: 44, padding: 0, cursor: rest.disabled ? 'default' : 'pointer', background: dark ? '#000' : '#fff', color: dark ? '#fff' : rest.disabled ? '#9aa3ad' : '#000', border: dark ? 'none' : '1px solid #b9c2cd' }}><Icon size={18} /></button>
-  )
-}
-
-function Item({ item, cart, setQty, deal }) {
-  const open = item.choices.filter(c => !c.sold_out)
-  const [picked, setPicked] = useState(null)
-  const choice = item.choices.length ? (picked && open.some(c => c.name === picked) ? picked : open.find(c => cart[lineKey(item.id, c.name)])?.name || open[0]?.name) : ''
-  const soldOut = item.sold_out || (item.choices.length > 0 && !open.length)
-  const key = lineKey(item.id, choice), qty = cart[key] || 0
-  const what = choice ? `${item.name}, ${choice}` : item.name
-  return (
-    <li style={{ padding: '14px 0', borderBottom: `1px solid ${LINE}` }} data-testid="order-item">
-      <div className="flex items-center gap-3.5" style={{ opacity: soldOut ? 0.55 : 1 }}>
-        {item.photos.length > 0 && <PhotoStack keys={item.photos} name={item.name} choices={item.choices} choice={choice} />}
-        <div className="flex-1 min-w-0">
-          <h2 style={{ margin: 0, fontSize: 18, lineHeight: 1.2, fontWeight: 700 }}>{item.name}</h2>
-          {item.blurb && <p style={{ margin: '2px 0 0', fontSize: 14, lineHeight: 1.35, color: MUTED }}>{item.blurb}</p>}
-          <p style={{ margin: '3px 0 0', fontSize: 18, fontWeight: 700 }}>{price(item.price)}</p>
-        </div>
-        {soldOut ? <span style={{ fontSize: 15, fontWeight: 700 }}>Sold out</span> : (
-          <div className="flex items-center">
-            <Round icon={Minus} label={`Fewer ${what}`} disabled={!qty} onClick={() => setQty(key, qty - 1)} />
-            <b aria-live="polite" aria-label={`${qty} ${what}`} className="text-center" style={{ width: 34, fontSize: 18, fontVariantNumeric: 'tabular-nums' }}>{qty}</b>
-            <Round dark icon={Plus} label={`More ${what}`} disabled={qty >= 50} onClick={() => setQty(key, qty + 1)} />
-          </div>
-        )}
-      </div>
-      {/* One line; with many choices it scrolls sideways. */}
-      {item.choices.length > 0 && !soldOut && (
-        <div className="flex gap-2" role="group" aria-label={`${item.name} choices`} style={{ overflowX: 'auto', scrollbarWidth: 'none', margin: '12px -20px 0', padding: '0 20px' }}>
-          {item.choices.map(c => {
-            const n = cart[lineKey(item.id, c.name)] || 0, on = c.name === choice, color = isColor(c.name)
-            return (
-              <button key={c.name} type="button" disabled={c.sold_out} aria-pressed={on} aria-label={`${c.name}${c.sold_out ? ', sold out' : n ? `, ${n} in your order` : ''}`} onClick={() => setPicked(c.name)} className="flex items-center gap-1.5 rounded-full shrink-0"
-                style={{ height: 44, boxSizing: 'border-box', padding: `0 12px 0 ${color ? 10 : 12}px`, whiteSpace: 'nowrap', fontFamily: 'inherit', fontSize: 15, fontWeight: on ? 700 : 500, color: '#000', background: '#fff', border: `1px solid ${on ? '#000' : '#b9c2cd'}`, boxShadow: on ? 'inset 0 0 0 2px #000' : 'none', opacity: c.sold_out ? 0.55 : 1, cursor: c.sold_out ? 'default' : 'pointer' }}>
-                {color && <span aria-hidden="true" style={{ width: 18, height: 18, borderRadius: '50%', background: c.name.toLowerCase().replace(/\s+/g, ''), border: '1px solid rgba(0,0,0,0.25)' }} />}
-                <span style={{ textDecoration: c.sold_out ? 'line-through' : 'none' }}>{c.name}{n > 0 && !c.sold_out && ` × ${n}`}</span>
-              </button>
-            )
-          })}
-        </div>
-      )}
-      {deal && (
-        <div className="flex items-center gap-3 mt-3" style={{ padding: '8px 8px 8px 14px', borderRadius: 8, background: '#e3ecff', fontSize: 15, lineHeight: 1.35 }} data-testid="order-deal">
-          <span className="flex-1">{deal.item.name} costs <b>{price(deal.item.price)}</b>, not {price(deal.now)}.</span>
-          <button type="button" onClick={deal.take} style={{ minHeight: 44, padding: '0 16px', borderRadius: 8, border: 'none', background: BLUE, color: '#fff', fontFamily: 'inherit', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>Switch</button>
-        </div>
-      )}
-    </li>
-  )
 }
 
 // Up to $1,000, in cents at most; anything else counts as no tip.
@@ -156,10 +97,7 @@ export default function OrderPage() {
   useEffect(() => { if (page) store(slug, { cart, tip, ...who, method, key: key.current }) }, [page, slug, cart, tip, who, method])
   const setTip = next => { key.current = null; setTipState(next) }
   const setPerson = patch => { setError(null); setWho(w => ({ ...w, ...patch })) }
-  const setQty = (k, qty) => {
-    key.current = null
-    setCart(c => { const next = { ...c, [k]: qty }; if (qty <= 0) delete next[k]; return next })
-  }
+  const changeCart = make => { key.current = null; setCart(make) }
 
   const lines = useMemo(() => (page ? page.items : []).flatMap(item => (item.choices.length ? item.choices.map(c => c.name) : [''])
     .map(choice => ({ item, choice, qty: cart[lineKey(item.id, choice)] || 0 })).filter(l => l.qty)), [page, cart])
@@ -169,21 +107,6 @@ export default function OrderPage() {
   // gets there with a link that shows while the cart is empty.
   const step = search.get('step')
   const tipOnly = !!page?.tips && !lines.length && (step === 'tip' || !page.items.length) // needs no name or email
-
-  // Enough single items to make a cheaper bundle?
-  function dealFor(item) {
-    if (item.choices.length) return null
-    const qty = cart[lineKey(item.id)] || 0
-    const best = page.items.filter(d => d.deal_item_id === item.id && !d.sold_out && !d.choices.length && d.deal_qty && qty >= d.deal_qty && d.price < item.price * d.deal_qty)
-      .sort((a, b) => b.deal_qty - a.deal_qty)[0]
-    return best && {
-      item: best, now: item.price * best.deal_qty,
-      take: () => {
-        key.current = null
-        setCart(c => { const next = { ...c, [lineKey(best.id)]: (c[lineKey(best.id)] || 0) + 1, [lineKey(item.id)]: qty - best.deal_qty }; if (!next[lineKey(item.id)]) delete next[lineKey(item.id)]; return next })
-      },
-    }
-  }
 
   async function submit(e) {
     e.preventDefault()
@@ -263,20 +186,11 @@ export default function OrderPage() {
 
   return (
     <Screen key="items">
-      <header className="relative flex flex-col justify-between shrink-0 overflow-hidden" style={{ minHeight: page.cover_key ? 170 : 0, gap: 22, padding: '18px 20px 16px', background: '#000', color: '#fff' }}>
-        {page.cover_key && <>
-          <img src={orderImage(page.cover_key)} alt="" className="absolute inset-0 w-full h-full" style={framingStyle({ x: page.cover_x, y: page.cover_y, zoom: page.cover_zoom })} />
-          <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0.35), rgba(0,0,0,0.05) 45%, rgba(0,0,0,0.75))' }} />
-        </>}
-        <div className="relative"><StudioLogo page={page} /></div>
-        <h1 className="relative" style={{ margin: 0, fontSize: 34, lineHeight: 1.05, ...HEAVY }}>{page.headline}</h1>
-      </header>
-      <main className="flex-1 px-5">
-        <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>{page.items.map(item => <Item key={item.id} item={item} cart={cart} setQty={setQty} deal={dealFor(item)} />)}</ul>
-      </main>
-      <div style={footer}>{alert}{tipAmount > 0 && lines.length > 0 && <p style={{ margin: 0, fontSize: 14, color: MUTED }}>Includes a {price(tipAmount)} tip</p>}{page.tips && !lines.length
+      <OrderMenu page={page} cart={cart} onCart={changeCart}>
+        {alert}{tipAmount > 0 && lines.length > 0 && <p style={{ margin: 0, fontSize: 14, color: MUTED }}>Includes a {price(tipAmount)} tip</p>}{page.tips && !lines.length
         ? <button type="button" onClick={() => { setError(null); navigate(`/order/${slug}?step=tip`) }} data-testid="tip-link" style={{ display: 'block', width: '100%', minHeight: 44, marginBottom: 6, padding: 0, background: 'none', border: 'none', color: '#000', fontFamily: 'inherit', fontSize: 16, fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>Just want to leave a tip?</button>
-        : totalRow}<BigButton disabled={!lines.length} onClick={() => { setError(null); navigate(`/order/${slug}?step=pay`) }} data-testid="order-next">Next</BigButton></div>
+        : totalRow}<BigButton disabled={!lines.length} onClick={() => { setError(null); navigate(`/order/${slug}?step=pay`) }} data-testid="order-next">Next</BigButton>
+      </OrderMenu>
     </Screen>
   )
 }

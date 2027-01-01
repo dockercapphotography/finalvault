@@ -116,7 +116,7 @@ function Panel({ booth, onAdd }) {
                     </select>
                   </Row>
                 )}
-                <Row label="Colors and font"><Link to="/tools/orders?tab=page" style={{ color: 'var(--accent)' }}>Same as your sign</Link></Row>
+                <Row label="Colors and font"><Link to="/tools/orders?tab=sign" style={{ color: 'var(--accent)' }}>Same as your sign</Link></Row>
               </>
             )}
           </>

@@ -1,31 +1,46 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ExternalLink, Receipt } from 'lucide-react'
+import { ArrowLeft, CalendarPlus, ChevronDown, ExternalLink, Eye, Pencil, Printer, Receipt, Smartphone, Tag, X } from 'lucide-react'
 import { supabase } from '../supabaseClient.js'
-import PageBreadcrumb from '../components/ui/PageBreadcrumb.jsx'
 import Button from '../components/ui/Button.jsx'
-import Tabs from '../components/ui/Tabs.jsx'
+import PortalMenu from '../components/ui/PortalMenu.jsx'
+import RenameModal from '../components/ui/RenameModal.jsx'
 import Toggle from '../components/ui/Toggle.jsx'
+import { IconButton, PanelTabs, Segmented } from '../components/tools/controls.jsx'
 import OrderItems from '../components/orders/OrderItems.jsx'
-import OrderCode from '../components/orders/OrderCode.jsx'
+import OrderPreview from '../components/orders/OrderPreview.jsx'
+import PagePanel from '../components/orders/PagePanel.jsx'
+import SignPreview from '../components/orders/SignPreview.jsx'
+import SignStyle from '../components/orders/SignStyle.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
+import { useMediaQuery } from '../hooks/useMediaQuery.js'
+import { APP_HEIGHT, useAppHeight } from '../hooks/useAppHeight.js'
 import { deleteFiles } from '../utils/fileCleanup.js'
 import { getOrderEvents, getOrderItems, openOrderPage, orderUrl, renameOrderEvent, startOrderEvent, updateOrderPage } from '../utils/orderApi.js'
 
-// Tools -> Order page: what to sell, the event, the code and the sign. The
-// orders themselves are invoices, in Financials.
+// Tools -> Order page: what to sell, the event, the code and the sign, with a
+// preview of what customers get. The orders themselves are invoices, in
+// Financials.
 
 const FAILED = "That couldn't be saved. Check your connection and try again."
+const TABS = [{ id: 'items', label: 'Items', icon: Tag }, { id: 'page', label: 'Page', icon: Smartphone }, { id: 'sign', label: 'Sign', icon: Printer }]
 
 export default function OrderSetup({ session }) {
   const userId = session.user.id
   const navigate = useNavigate()
+  const phone = useMediaQuery('(max-width: 899px)')
   const [search, setSearch] = useSearchParams()
-  const tab = search.get('tab') === 'page' ? 'page' : 'items'
+  const tab = TABS.some(t => t.id === search.get('tab')) ? search.get('tab') : 'items'
+  const [view, setView] = useState(tab === 'sign' ? 'sign' : 'phone')
   const [data, setData] = useState(null) // { page, events, profile }
   const [rows, setRows] = useState([])
+  const [editing, setEditing] = useState(null) // the item that is open
+  const [draft, setDraft] = useState(null) // that item as it looks now
+  const [typing, setTyping] = useState(null) // page fields while typing
+  const [naming, setNaming] = useState(null) // 'rename' or 'new'
   const [error, setError] = useState('')
   const later = useRef({ timer: null, fields: {} })
+  useAppHeight()
   useDocumentTitle('Order page')
 
   const reload = useCallback(() => getOrderItems().then(setRows), [])
@@ -72,27 +87,81 @@ export default function OrderSetup({ session }) {
       setData(d => ({ ...d, events, page: { ...d.page, event_id: id || d.page.event_id } }))
     } catch { setError(FAILED) }
   }
+  function openTab(id) {
+    setEditing(null)
+    if (id !== 'items') setView(id === 'sign' ? 'sign' : 'phone')
+    setSearch(id === 'items' ? {} : { tab: id }, { replace: true })
+  }
 
   const page = data?.page
   const canOpen = page?.tips_on || rows.some(r => r.visible && r.item.active)
+  const shownPage = useMemo(() => ({ ...page, ...typing }), [page, typing])
+  const shownRows = useMemo(() => (draft ? rows.map(r => (r.id === draft.id ? { ...r, ...draft } : r)) : rows), [rows, draft])
+  const eventName = data?.events.find(e => e.id === page.event_id)?.name || 'No event'
+  const open = page && <Toggle checked={page.is_open} disabled={!page.is_open && !canOpen} onChange={is_open => savePage({ is_open })} label="Taking orders" testId="setup-open" />
+  const seeOrders = () => navigate('/financials?view=orders')
+  const seePage = () => window.open(orderUrl(page.slug), '_blank', 'noopener')
+
+  const sign = page && <SignPreview page={shownPage} rows={shownRows} profile={data.profile} phone={phone} />
+  const panel = page && (
+    <>
+      <PanelTabs tabs={TABS} active={tab} onChange={openTab} />
+      {tab === 'items' && <OrderItems rows={rows} setRows={setRows} reload={reload} userId={userId} phone={phone} editing={editing} onEdit={setEditing} onDraft={setDraft} onOldPhotos={deleteFiles} onError={setError} />}
+      {tab === 'page' && <PagePanel page={page} profile={data.profile} userId={userId} onPage={savePage} onTyping={setTyping} onOldPhoto={key => deleteFiles([key])} />}
+      {tab === 'sign' && <>{phone && <div style={{ background: 'var(--surface-raised)' }}>{sign}</div>}<SignStyle page={page} onPage={savePage} /></>}
+    </>
+  )
+
   return (
-    <div className="space-y-5">
-      <PageBreadcrumb crumbs={[{ label: 'Tools', to: '/tools' }, { label: 'Order page' }]} />
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <h1 className="text-xl font-semibold mr-auto" style={{ margin: '0 auto 0 0', color: 'var(--text)' }}>Order page</h1>
-        {page && <>
-          <Toggle checked={page.is_open} disabled={!page.is_open && !canOpen} onChange={is_open => savePage({ is_open })} label="Taking orders" testId="setup-open" />
-          <Button variant="secondary" onClick={() => navigate('/financials?view=orders')}><Receipt size={15} />See orders</Button>
-          <Button variant="secondary" onClick={() => window.open(orderUrl(page.slug), '_blank', 'noopener')}><ExternalLink size={15} />Open the page</Button>
-        </>}
-      </div>
-      {error && <p role="alert" className="text-sm" style={{ margin: 0, color: 'var(--danger)' }}>{error}</p>}
-      {page && <>
-        <Tabs active={tab} onChange={id => setSearch(id === 'page' ? { tab: 'page' } : {}, { replace: true })} tabs={[{ id: 'items', label: 'Items' }, { id: 'page', label: 'Page and code' }]} />
-        {tab === 'items' ? <OrderItems rows={rows} setRows={setRows} reload={reload} userId={userId} onOldPhotos={deleteFiles} onError={setError} />
-          : <OrderCode page={page} event={data.events.find(e => e.id === page.event_id)} rows={rows} profile={data.profile} userId={userId} onPage={savePage} onOldPhoto={key => deleteFiles([key])}
-            onRenameEvent={name => event(() => renameOrderEvent(page.event_id, name))} onNewEvent={name => event(() => startOrderEvent(name))} />}
-      </>}
+    <div className="fv-tool flex flex-col" style={{ height: APP_HEIGHT, background: 'var(--bg)' }}>
+      <header className="flex items-center gap-1 shrink-0" style={{ height: phone ? 56 : 64, padding: phone ? '0 8px 0 4px' : '0 24px 0 12px', background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
+        <IconButton icon={ArrowLeft} iconSize={18} size={phone ? 44 : 36} label="Back to Tools" onClick={() => navigate('/tools')} />
+        <h1 className={phone ? 'sr-only' : 'text-base font-semibold ml-1'} style={{ margin: phone ? undefined : 0, color: 'var(--text)' }}>Order page</h1>
+        <div className="min-w-0 flex-1 flex">
+          {page && <PortalMenu mobileList triggerLabel={`Event: ${eventName}`} triggerTestId="event-menu"
+            triggerClassName="flex items-center gap-1.5 text-sm min-w-0 px-2 py-1.5 rounded-lg"
+            triggerStyle={{ background: 'none', color: phone ? 'var(--text)' : 'var(--text-secondary)', fontWeight: phone ? 600 : 400, maxWidth: '100%', cursor: 'pointer' }}
+            trigger={<><span className="truncate" style={{ maxWidth: phone ? 190 : 320 }} data-testid="event-name">{eventName}</span><ChevronDown size={14} className="shrink-0" /></>}
+            items={[
+              { label: 'Rename event', icon: <Pencil size={13} />, onClick: () => setNaming('rename') },
+              { label: 'Start a new event', icon: <CalendarPlus size={13} />, onClick: () => setNaming('new') },
+            ]} />}
+        </div>
+        {page && (phone ? <>
+          <IconButton icon={Eye} iconSize={19} size={44} label="Open the page" onClick={seePage} />
+          <IconButton icon={Receipt} iconSize={19} size={44} label="See orders" onClick={seeOrders} />
+        </> : <>
+          <span className="mr-4">{open}</span>
+          <Button variant="secondary" onClick={seeOrders}><Receipt size={15} />See orders</Button>
+          <Button variant="secondary" className="ml-1" onClick={seePage}><ExternalLink size={15} />Open the page</Button>
+        </>)}
+      </header>
+
+      {!page ? !error && <div className="flex-1 flex items-center justify-center"><div className="w-6 h-6 border-2 rounded-full animate-spin" style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }} /></div> : phone ? (
+        <>
+          <div className="shrink-0 px-4 py-3" style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>{open}</div>
+          <div className="flex-1 min-h-0 overflow-y-auto flex flex-col" style={{ background: 'var(--surface)' }}>{panel}</div>
+        </>
+      ) : (
+        <div className="flex-1 min-h-0 flex">
+          <div className="flex-1 min-w-0 flex flex-col items-center gap-5 p-5" style={{ background: 'var(--border-strong)' }}>
+            <div className="shrink-0" style={{ width: 290 }}><Segmented label="Preview" value={view} onChange={setView} options={[['phone', 'Customer’s phone'], ['sign', 'Sign']]} /></div>
+            {view === 'sign' ? sign : <OrderPreview page={shownPage} rows={shownRows} profile={data.profile} marked={editing} top={tab === 'page'} />}
+            {view === 'phone' && !page.is_open && <p className="text-sm shrink-0" style={{ margin: 0, color: 'var(--text)' }}>Customers see this once you turn on Taking orders.</p>}
+          </div>
+          <aside aria-label="Settings" className="overflow-y-auto shrink-0" style={{ width: 340, background: 'var(--surface)', borderLeft: '1px solid var(--border)' }} data-testid="order-settings">{panel}</aside>
+        </div>
+      )}
+
+      {error && (
+        <div role="alert" className="fixed z-40 flex items-center gap-3 rounded-xl text-sm shadow-lg" data-testid="order-message"
+          style={{ left: '50%', bottom: 'calc(14px + env(safe-area-inset-bottom))', transform: 'translateX(-50%)', width: 'max-content', maxWidth: 'calc(100% - 24px)', padding: '4px 4px 4px 14px', background: '#92400e', color: '#fff' }}>
+          <span style={{ padding: '6px 0' }}>{error}</span>
+          <button type="button" aria-label="Close message" onClick={() => setError('')} className="flex items-center justify-center shrink-0" style={{ width: 32, height: 32, padding: 0, background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}><X size={15} /></button>
+        </div>
+      )}
+      <RenameModal open={!!naming} value={naming === 'rename' ? eventName : ''} title={naming === 'rename' ? 'Rename event' : 'Start a new event'} label="Event name" onClose={() => setNaming(null)}
+        onSave={name => event(() => (naming === 'rename' ? renameOrderEvent(page.event_id, name) : startOrderEvent(name)))} />
     </div>
   )
 }

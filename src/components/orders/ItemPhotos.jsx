@@ -5,8 +5,8 @@ import PhotoFrame from './PhotoFrame.jsx'
 import { usePhotoPicker } from './usePhotoPicker.jsx'
 import { orderImage } from '../../utils/orderApi.js'
 
-// The photos of one item: pick several, then frame each. Nothing is uploaded
-// until the item is saved (see saveItemPhotos in orderApi.js).
+// The photos of one item: pick several, then frame each. EditItem uploads them
+// (see saveItemPhotos in orderApi.js).
 //
 //   photos: [{ id, x, y, zoom, src, key }] once stored, { id, x, y, zoom,
 //   source: canvas, url } when just picked, changed: framed again
@@ -56,9 +56,9 @@ export default function ItemPhotos({ photos, onChange, choices, onChoices }) {
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        {photos.length < MAX_PHOTOS && <Button variant="secondary" disabled={busy} onClick={pick}><ImagePlus size={15} />{busy ? 'Opening…' : 'Add photos'}</Button>}
-        {current && !first && <Button variant="secondary" onClick={() => onChange(list => [current, ...list.filter(p => p.id !== current.id)])}>Put in front</Button>}
-        {current && <Button variant="ghost" onClick={() => onChange(list => list.filter(p => p.id !== current.id))}><Trash2 size={15} />Remove</Button>}
+        {photos.length < MAX_PHOTOS && <Button size="sm" variant="secondary" disabled={busy} onClick={pick}><ImagePlus size={15} />{busy ? 'Opening…' : 'Add photos'}</Button>}
+        {current && !first && <Button size="sm" variant="secondary" onClick={() => onChange(list => [current, ...list.filter(p => p.id !== current.id)])}>Put in front</Button>}
+        {current && <Button size="sm" variant="ghost" onClick={() => onChange(list => list.filter(p => p.id !== current.id))}><Trash2 size={15} />Remove</Button>}
       </div>
       {photos.length > 1 && <p className="text-xs" style={{ margin: 0, color: 'var(--text-secondary)' }}>Customers see them as a stack, and can tap it to look through them.</p>}
       {error && <p role="alert" className="text-sm" style={{ margin: 0, color: 'var(--danger)' }}>{error}</p>}

@@ -297,7 +297,7 @@ export default function App() {
       <Route path="/order/:slug/:token" element={<OrderPlaced />} />
       <Route path="/tools/orders" element={
         <ProtectedRoute session={session}>
-          <PageWrapper session={session}><OrderSetup session={session} /></PageWrapper>
+          <OrderSetup session={session} />
         </ProtectedRoute>
       } />
       <Route path="/tools/booth" element={
