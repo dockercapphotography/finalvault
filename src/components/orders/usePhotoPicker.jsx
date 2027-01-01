@@ -23,6 +23,6 @@ export function usePhotoPicker(onPhotos, max = 1) {
     try { if (canvases.length) await onPhotos(canvases) } catch (err) { setError(err.message) }
     setBusy(false)
   }
-  const picker = open && <GalleryPhotoPicker accept={PHOTO_ACCEPT} onClose={() => setOpen(false)} onAdd={rows => use(rows, loadGalleryPhoto)} onUpload={files => use([...files], openUpload)} />
+  const picker = open && <GalleryPhotoPicker many={max > 1} accept={PHOTO_ACCEPT} onClose={() => setOpen(false)} onAdd={rows => use(rows, loadGalleryPhoto)} onUpload={files => use([...files], openUpload)} />
   return { pick: () => setOpen(true), busy, error, picker }
 }

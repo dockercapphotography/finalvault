@@ -16,9 +16,12 @@ import { IconButton, fieldStyle } from './controls.jsx'
 
 // Pick photos from any of the photographer's galleries. Shared by the Tools
 // editors. The selection is kept while moving between galleries, and the
-// numbers show the order the photos will be used in.
+// numbers show the order the photos will be used in. A click adds a photo or
+// takes it off again, with or without Ctrl or Cmd; Shift does the same for
+// every photo since the last click.
 //
 //   existing : Set of photo ids already in the project (marked, still pickable)
+//   many     : false when only one photo will be used
 //   accept   : file types for the Upload button; leave out to hide it
 //   onAdd(rows)     : gallery_images rows plus gallery_title and gallery_locked
 //   onUpload(files) : files chosen with the Upload button
@@ -31,7 +34,7 @@ function Thumb({ r2Key, token, alt = '' }) {
   return <img src={`${WORKER_URL}/preview/${encodeURIComponent(r2Key)}?token=${token}${unlockParam()}`} alt={alt} loading="lazy" className="w-full h-full object-cover" />
 }
 
-export default function GalleryPhotoPicker({ existing = new Set(), accept, onAdd, onUpload, onClose }) {
+export default function GalleryPhotoPicker({ existing = new Set(), accept, many = true, onAdd, onUpload, onClose }) {
   const phone = useMediaQuery('(max-width: 767px)')
   const token = useAuthToken()
   const { unlocked } = usePoseUnlock()
@@ -45,6 +48,8 @@ export default function GalleryPhotoPicker({ existing = new Set(), accept, onAdd
   const [pinFor, setPinFor] = useState(null)
   const [choosing, setChoosing] = useState(false) // phone: the gallery list is open
   const fileRef = useRef(null)
+  const last = useRef(null) // { id, on }: the last click, where Shift starts
+  const ctrlAt = useRef(0)
   useScrollLock(true)
 
   // Again after a PIN unlock: locked galleries then come back in full.
@@ -98,10 +103,42 @@ export default function GalleryPhotoPicker({ existing = new Set(), accept, onAdd
     setChoosing(false)
   }
 
-  function toggle(img) {
-    setPicked(list => (list.some(p => p.id === img.id)
-      ? list.filter(p => p.id !== img.id)
-      : [...list, { ...img, gallery_id: galleryId, gallery_title: gallery?.title, gallery_locked: !!gallery?.is_locked }]))
+  function pick(img, shift) {
+    const to = shown.indexOf(img), from = shift && last.current ? shown.findIndex(i => i.id === last.current.id) : -1
+    const range = from >= 0
+    const group = range ? shown.slice(Math.min(from, to), Math.max(from, to) + 1) : [img]
+    const on = range ? last.current.on : !picked.some(p => p.id === img.id)
+    set(group, on)
+    last.current = { id: img.id, on }
+  }
+  function set(group, on) {
+    const ids = new Set(group.map(i => i.id))
+    setPicked(list => {
+      if (!on) return list.filter(p => !ids.has(p.id))
+      const have = new Set(list.map(p => p.id))
+      return [...list, ...group.filter(i => !have.has(i.id)).map(i => ({ ...i, gallery_id: galleryId, gallery_title: gallery?.title, gallery_locked: !!gallery?.is_locked }))]
+    })
+  }
+
+  // Everything in view: the gallery, one of its sets, or the favorites.
+  const pickedIds = new Set(picked.map(p => p.id))
+  const allIn = shown.length > 0 && shown.every(i => pickedIds.has(i.id))
+  const selectAll = many && shown.length > 1 && (
+    <Button size="sm" variant="secondary" className="shrink-0 whitespace-nowrap" onClick={() => { set(shown, !allIn); last.current = null }}>
+      <span data-testid="photo-picker-all">{allIn ? 'Select none' : `Select all ${shown.length}`}</span>
+    </Button>
+  )
+
+  // On a Mac, Ctrl and a click is a right click. Some browsers send both.
+  function onContextMenu(e, img) {
+    if (!e.ctrlKey) return
+    e.preventDefault()
+    ctrlAt.current = e.timeStamp
+    pick(img, e.shiftKey)
+  }
+  function onClick(e, img) {
+    if (e.ctrlKey && e.timeStamp - ctrlAt.current < 500) return
+    pick(img, e.shiftKey)
   }
 
   const n = picked.length
@@ -143,8 +180,9 @@ export default function GalleryPhotoPicker({ existing = new Set(), accept, onAdd
 
   const grid = (
     <div className="flex-1 min-w-0 flex flex-col min-h-0" style={{ padding: phone ? 0 : '16px 20px 0' }}>
-      <div className="flex items-center gap-2 shrink-0 overflow-x-auto" style={{ paddingBottom: 12 }}>
-        {!phone && <h3 className="text-sm font-semibold truncate mr-auto" style={{ color: 'var(--text)', margin: 0, minWidth: 120 }}>{gallery?.title || ''}</h3>}
+      <div className="flex items-center gap-4 shrink-0" style={{ paddingBottom: 12 }}>
+      {!phone && <h3 className="text-sm font-semibold truncate" style={{ color: 'var(--text)', margin: 0, minWidth: 120 }}>{gallery?.title || ''}</h3>}
+      <div className="flex items-center gap-2 overflow-x-auto flex-1 min-w-0">
         {chips.length > 1 && chips.map(([id, label]) => (
           <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}
             className="inline-flex items-center gap-1.5 rounded-full text-sm font-medium whitespace-nowrap shrink-0"
@@ -156,17 +194,20 @@ export default function GalleryPhotoPicker({ existing = new Set(), accept, onAdd
           </button>
         ))}
       </div>
+      {!phone && selectAll}
+      </div>
+      {phone && selectAll && <div className="flex justify-end shrink-0" style={{ paddingBottom: 10 }}>{selectAll}</div>}
       <div className="overflow-y-auto flex-1 min-h-0" style={{ padding: '4px 4px 16px' }}>
         {error ? <p className="text-sm text-center py-16" style={{ color: 'var(--danger)' }}>{error}</p>
           : galleries && !galleryId ? <p className="text-sm text-center py-16" style={{ color: 'var(--text-secondary)' }}>No photos in your galleries yet.{accept ? ' You can upload some instead.' : ''}</p>
             : !content ? <div className="flex justify-center py-16"><div className="w-5 h-5 border-2 rounded-full animate-spin" style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }} /></div>
               : shown.length === 0 ? <p className="text-sm text-center py-16" style={{ color: 'var(--text-secondary)' }}>No photos here.</p>
                 : (
-                  <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${phone ? 3 : 5}, minmax(0, 1fr))` }} data-testid="photo-picker-grid">
+                  <div className="grid gap-2.5 select-none" style={{ gridTemplateColumns: `repeat(${phone ? 3 : 5}, minmax(0, 1fr))` }} data-testid="photo-picker-grid">
                     {shown.map(img => {
                       const at = picked.findIndex(p => p.id === img.id)
                       return (
-                        <button key={img.id} type="button" onClick={() => toggle(img)} aria-pressed={at >= 0} aria-label={img.file_name || 'Photo'} title={img.file_name}
+                        <button key={img.id} type="button" onClick={e => onClick(e, img)} onContextMenu={e => onContextMenu(e, img)} aria-pressed={at >= 0} aria-label={img.file_name || 'Photo'} title={img.file_name}
                           className="relative rounded-lg overflow-hidden"
                           style={{ aspectRatio: '1', padding: 0, border: 'none', background: 'var(--surface-raised)', boxShadow: at >= 0 ? '0 0 0 2px var(--surface), 0 0 0 4px var(--accent)' : 'none' }}>
                           <Thumb r2Key={img.preview_r2_key} token={token} />
@@ -226,7 +267,7 @@ export default function GalleryPhotoPicker({ existing = new Set(), accept, onAdd
           {!phone && picked.slice(0, 8).map(p => (
             <span key={p.id} className="w-11 h-11 rounded-md overflow-hidden shrink-0" style={{ background: 'var(--surface-raised)' }}><Thumb r2Key={p.preview_r2_key} token={token} /></span>
           ))}
-          {!phone && <p className="text-sm flex-1" style={{ color: 'var(--text-secondary)', margin: '0 0 0 4px' }}>{n > 8 ? `and ${n - 8} more` : n ? `${n} selected` : 'Select photos to add'}</p>}
+          {!phone && <p className="text-sm flex-1" style={{ color: 'var(--text-secondary)', margin: '0 0 0 4px' }}>{n > 8 ? `and ${n - 8} more` : n ? `${n} selected` : many ? 'Select photos to add. Hold Shift to select several in a row.' : 'Select a photo'}</p>}
           {!phone && <Button variant="secondary" onClick={onClose}>Cancel</Button>}
           <Button onClick={() => onAdd(picked)} disabled={!n} className={phone ? 'w-full py-3' : ''}><span data-testid="photo-picker-add">{addLabel}</span></Button>
         </div>
