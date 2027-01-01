@@ -444,14 +444,17 @@ function SubmissionsSection({ sessionId, session, questionnaires = [], clients =
 
   async function handleExportCSV() {
     if (!submissions.length) return
-    const questions = submissions[0].questions || []
-    const headers = ['Submitted At', 'Name', 'Email', 'Agreed to Terms', ...questions.map(q => q.label)]
+    // Every question anyone answered: a session can have several questionnaires.
+    const questions = [...new Map(submissions.flatMap(s => s.questions || []).map(q => [q.id, q])).values()]
+    const minors = submissions.some(s => s.under_18 !== null && s.under_18 !== undefined)
+    const headers = ['Submitted At', 'Name', 'Email', 'Agreed to Terms', ...(minors ? ['Under 18'] : []), ...questions.map(q => q.label)]
     const rows = submissions.map(s => {
       const base = [
         new Date(s.submitted_at).toLocaleString('en-US'),
         s.credit_handle || '',
         s.email || '',
         s.agreed_to_terms ? 'Yes' : 'No',
+        ...(minors ? [s.under_18 ? 'Yes' : s.under_18 === false ? 'No' : ''] : []),
       ]
       const answers = questions.map(q => formatAnswer(s.answers?.[q.id]))
       return [...base, ...answers]
@@ -680,6 +683,9 @@ function SubmissionsSection({ sessionId, session, questionnaires = [], clients =
                                 )}
                               </div>
                               <span className="text-xs shrink-0" style={{ color: 'var(--text-muted)' }}>{time}</span>
+                              {submission.under_18 && (
+                                <span className="text-xs px-1.5 py-0.5 rounded shrink-0 font-medium" style={{ background: 'rgba(245,158,11,0.15)', color: 'var(--text)' }}>Under 18</span>
+                              )}
                               {submission.client_id && (
                                 <span className="text-xs px-1.5 py-0.5 rounded shrink-0" style={{ background: 'rgba(16,185,129,0.1)', color: '#10b981' }}>Client</span>
                               )}
@@ -689,6 +695,12 @@ function SubmissionsSection({ sessionId, session, questionnaires = [], clients =
                           {isExpanded && (
                             <div className="px-5 pb-4 space-y-3" style={{ borderTop: '1px solid var(--border)', background: 'var(--bg-subtle)' }}>
                               <div className="pt-3 space-y-2">
+                                {typeof submission.under_18 === 'boolean' && (
+                                  <div>
+                                    <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>Is anyone in these photos under 18?</p>
+                                    <p className="text-sm mt-0.5" style={{ color: 'var(--text)' }}>{submission.under_18 ? 'Yes. The name and email are a parent or guardian’s.' : 'No'}</p>
+                                  </div>
+                                )}
                                 {questions.map(q => (
                                   <div key={q.id}>
                                     <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>{q.label}</p>

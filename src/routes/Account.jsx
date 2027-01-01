@@ -2117,6 +2117,7 @@ function QuestionnairesTab({ onSaveState }) {
   const [confirmationMessage, setConfirmationMessage] = useState('')
   const [collectEmail, setCollectEmail] = useState(false)
   const [collectName, setCollectName] = useState(false)
+  const [askUnder18, setAskUnder18] = useState(false)
   const [redirectEnabled, setRedirectEnabled] = useState(false)
   const [redirectPlatform, setRedirectPlatform] = useState('custom')
   const [redirectUrl, setRedirectUrl] = useState('')
@@ -2181,6 +2182,7 @@ function QuestionnairesTab({ onSaveState }) {
     setConfirmationMessage(editing.confirmation_message || '')
     setCollectEmail(editing.collect_email || false)
     setCollectName(editing.collect_name || false)
+    setAskUnder18(editing.ask_under_18 || false)
     setRedirectEnabled(!!editing.redirect_url)
     setRedirectPlatform('custom')
     setRedirectUrl(editing.redirect_url || '')
@@ -2311,7 +2313,7 @@ function QuestionnairesTab({ onSaveState }) {
     setSaving(true)
     try {
       const payload = {
-        name, headerText, requireAgreement, agreementLabel, confirmationMessage, collectEmail, collectName,
+        name, headerText, requireAgreement, agreementLabel, confirmationMessage, collectEmail, collectName, askUnder18,
         redirectUrl: redirectEnabled ? redirectUrl.trim() || null : null,
         redirectLabel: redirectEnabled ? (redirectLabel.trim() || 'Continue') : null,
         redirectAuto: redirectEnabled ? redirectAuto : false,
@@ -2494,12 +2496,19 @@ function QuestionnairesTab({ onSaveState }) {
                 </div>
                 <Toggle checked={collectEmail} onChange={setCollectEmail} />
               </div>
-              <div className="flex items-center justify-between px-4 py-3" style={{ background: 'var(--surface)' }}>
+              <div className="flex items-center justify-between px-4 py-3" style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
                 <div>
                   <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>Collect name</p>
                   <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>Shows a name field after the email field</p>
                 </div>
                 <Toggle checked={collectName} onChange={setCollectName} />
+              </div>
+              <div className="flex items-center justify-between gap-4 px-4 py-3" style={{ background: 'var(--surface)' }}>
+                <div>
+                  <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>Ask if anyone is under 18</p>
+                  <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>If yes, a parent or guardian fills in their own name and email, and agrees</p>
+                </div>
+                <Toggle checked={askUnder18} onChange={setAskUnder18} testId="ask-under-18" />
               </div>
             </div>
           </div>

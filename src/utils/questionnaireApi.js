@@ -27,7 +27,7 @@ export async function getQuestionnaireTemplate(id) {
   return data
 }
 
-export async function createQuestionnaireTemplate({ name, headerText, requireAgreement, agreementLabel, confirmationMessage, collectEmail, collectName, redirectUrl, redirectLabel, redirectAuto, redirectDelaySeconds, coverImageR2Key, coverFocusX, coverFocusY }) {
+export async function createQuestionnaireTemplate({ name, headerText, requireAgreement, agreementLabel, confirmationMessage, collectEmail, collectName, askUnder18, redirectUrl, redirectLabel, redirectAuto, redirectDelaySeconds, coverImageR2Key, coverFocusX, coverFocusY }) {
   const { data: { user } } = await supabase.auth.getUser()
   const { data, error } = await supabase
     .from('questionnaire_templates')
@@ -40,6 +40,7 @@ export async function createQuestionnaireTemplate({ name, headerText, requireAgr
       confirmation_message: confirmationMessage || null,
       collect_email: collectEmail || false,
       collect_name: collectName || false,
+      ask_under_18: askUnder18 || false,
       redirect_url: redirectUrl || null,
       redirect_label: redirectLabel || null,
       redirect_auto: redirectAuto || false,
@@ -55,7 +56,7 @@ export async function createQuestionnaireTemplate({ name, headerText, requireAgr
   return data
 }
 
-export async function updateQuestionnaireTemplate(id, { name, headerText, requireAgreement, agreementLabel, confirmationMessage, collectEmail, collectName, redirectUrl, redirectLabel, redirectAuto, redirectDelaySeconds, coverImageR2Key, coverFocusX, coverFocusY }) {
+export async function updateQuestionnaireTemplate(id, { name, headerText, requireAgreement, agreementLabel, confirmationMessage, collectEmail, collectName, askUnder18, redirectUrl, redirectLabel, redirectAuto, redirectDelaySeconds, coverImageR2Key, coverFocusX, coverFocusY }) {
   const { data, error } = await supabase
     .from('questionnaire_templates')
     .update({
@@ -66,6 +67,7 @@ export async function updateQuestionnaireTemplate(id, { name, headerText, requir
       confirmation_message: confirmationMessage || null,
       collect_email: collectEmail || false,
       collect_name: collectName || false,
+      ask_under_18: askUnder18 || false,
       redirect_url: redirectUrl || null,
       redirect_label: redirectLabel || null,
       redirect_auto: redirectAuto || false,
@@ -90,46 +92,28 @@ export async function deleteQuestionnaireTemplate(id) {
   if (error) throw error
 }
 
+// Copies everything, also settings added later: the row as it is, without
+// what belongs to the original alone.
 export async function duplicateQuestionnaireTemplate(template) {
-  const { data: { user } } = await supabase.auth.getUser()
-
-  // Create new template
-  const { data: newTemplate, error: tErr } = await supabase
+  const { id: _id, name, created_at: _c, updated_at: _u, questionnaire_questions: questions, ...rest } = await getQuestionnaireTemplate(template.id)
+  const { data: copy, error } = await supabase
     .from('questionnaire_templates')
-    .insert({
-      photographer_id: user.id,
-      name: `${template.name} (copy)`,
-      header_text: template.header_text,
-      require_agreement: template.require_agreement,
-      agreement_label: template.agreement_label,
-      updated_at: new Date().toISOString(),
-    })
+    .insert({ ...rest, name: `${name} (copy)` })
     .select()
     .single()
-  if (tErr) throw tErr
-
-  // Fetch and copy questions
-  const { data: questions } = await supabase
-    .from('questionnaire_questions')
-    .select('*')
-    .eq('template_id', template.id)
-    .order('sort_order')
+  if (error) throw error
 
   if (questions?.length) {
     const { error: qErr } = await supabase
       .from('questionnaire_questions')
-      .insert(questions.map(q => ({
-        template_id: newTemplate.id,
-        type: q.type,
-        label: q.label,
-        options: q.options,
-        required: q.required,
-        sort_order: q.sort_order,
-      })))
-    if (qErr) throw qErr
+      .insert(questions.map(({ id: _q, created_at: _qc, ...q }) => ({ ...q, template_id: copy.id })))
+    if (qErr) {
+      // Rather no copy than one without its questions.
+      await deleteQuestionnaireTemplate(copy.id).catch(() => {})
+      throw qErr
+    }
   }
-
-  return newTemplate
+  return copy
 }
 
 // ── Questions ─────────────────────────────────────────────────────────────────

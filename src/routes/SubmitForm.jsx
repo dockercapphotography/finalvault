@@ -21,7 +21,7 @@ async function getSessionByToken(token, questionnaireId) {
 
 // Sent through the form's own link (sql/135): the database finds the
 // session from the token and only takes the form's fields.
-async function submitForm({ token, email, creditHandle, questions, answers, agreedToTerms, questionnaireId }) {
+async function submitForm({ token, email, creditHandle, questions, answers, agreedToTerms, under18, questionnaireId }) {
   const { error } = await supabase.rpc('submit_session_form', {
     p_token: token,
     p_submission: {
@@ -30,6 +30,7 @@ async function submitForm({ token, email, creditHandle, questions, answers, agre
       questions,
       answers,
       agreed_to_terms: agreedToTerms,
+      under_18: under18,
       questionnaire_id: questionnaireId || null,
     },
   })
@@ -287,6 +288,7 @@ export default function SubmitForm() {
   const [creditHandle, setCreditHandle] = useState(() => readPortalPrefill(token).name)
   const [answers, setAnswers] = useState({})
   const [agreed, setAgreed] = useState(false)
+  const [under18, setUnder18] = useState(null) // null until answered
 
   // Called unconditionally, every render (rules of hooks) with a safe
   // unbranded default before session loads -- same pattern
@@ -311,20 +313,32 @@ export default function SubmitForm() {
     setAnswers(prev => ({ ...prev, [questionId]: value }))
   }
 
+  // A parent or guardian always gives a name and email, and agrees.
+  const guardian = !!session?.questionnaire_templates?.ask_under_18 && under18 === true
+  const askEmail = guardian || !!session?.questionnaire_templates?.collect_email
+  const askName = guardian || !!session?.questionnaire_templates?.collect_name
+  const askAgreement = guardian || !!session?.questionnaire_templates?.require_agreement
+
+  function answerUnder18(yes) {
+    if (yes !== guardian) setAgreed(false) // they agree to something else now
+    setUnder18(yes)
+  }
+
   function validate() {
     const tmpl = session?.questionnaire_templates
-    if (tmpl?.collect_email) {
+    if (tmpl?.ask_under_18 && under18 === null) return false
+    if (askEmail) {
       if (!email.trim()) return false
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return false
     }
-    if (tmpl?.collect_name && !creditHandle.trim()) return false
+    if (askName && !creditHandle.trim()) return false
     const questions = tmpl?.questionnaire_questions || []
     for (const q of questions) {
       if (!q.required) continue
       const a = answers[q.id]
       if (!a || (Array.isArray(a) && a.length === 0) || String(a).trim() === '') return false
     }
-    if (tmpl?.require_agreement && !agreed) return false
+    if (askAgreement && !agreed) return false
     return true
   }
 
@@ -344,7 +358,8 @@ export default function SubmitForm() {
         creditHandle: creditHandle.trim() || null,
         questions,
         answers,
-        agreedToTerms: agreed,
+        agreedToTerms: !!tmpl?.require_agreement && agreed,
+        under18: tmpl?.ask_under_18 ? under18 : null,
         questionnaireId: session._questionnaireId || null,
       })
       setSubmitted(true)
@@ -416,11 +431,39 @@ export default function SubmitForm() {
         {/* Form card */}
         <div style={{ background: 'var(--bk-surface)', border: '1px solid var(--bk-border)', borderRadius: 16, padding: '32px 36px', display: 'flex', flexDirection: 'column', gap: 28, boxShadow: '0 1px 4px rgba(0,0,0,0.05)' }}>
 
+          {/* Built-in: anyone under 18. First, because it decides who fills in the rest. */}
+          {tmpl?.ask_under_18 && (
+            <div role="group" aria-labelledby="under-18-label" data-testid="under-18">
+              <p id="under-18-label" style={{ fontSize: 15, fontWeight: 600, color: 'var(--bk-ink)', margin: '0 0 10px' }}>
+                Is anyone in these photos under 18? <span style={{ color: '#ef4444' }}>*</span>
+              </p>
+              <div style={{ display: 'flex', gap: 10 }}>
+                {[['No', false], ['Yes', true]].map(([label, yes]) => (
+                  <button key={label} type="button" aria-pressed={under18 === yes} onClick={() => answerUnder18(yes)}
+                    style={{
+                      flex: 1, padding: '12px 0', borderRadius: 8, fontSize: 15, fontWeight: 500,
+                      border: under18 === yes ? '2px solid var(--bk-accent)' : '2px solid var(--bk-border)',
+                      background: under18 === yes ? 'rgba(var(--bk-accent-rgb), 0.08)' : 'var(--bk-surface)',
+                      color: under18 === yes ? 'var(--bk-accent)' : 'var(--bk-ink)',
+                      cursor: 'pointer', fontFamily: 'inherit',
+                    }}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {guardian && (
+                <p role="status" style={{ margin: '14px 0 0', padding: '12px 14px', borderRadius: 8, background: 'rgba(var(--bk-accent-rgb), 0.08)', fontSize: 15, lineHeight: 1.5, color: 'var(--bk-ink)' }}>
+                  <strong>A parent or guardian needs to fill this out.</strong> The photos go to their email.
+                </p>
+              )}
+            </div>
+          )}
+
           {/* Built-in: email */}
-          {tmpl?.collect_email && (
+          {askEmail && (
             <div>
               <label style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--bk-ink)', marginBottom: 6 }}>
-                Email address <span style={{ color: '#ef4444' }}>*</span>
+                {guardian ? <>Parent or guardian&rsquo;s email</> : 'Email address'} <span style={{ color: '#ef4444' }}>*</span>
               </label>
               <input type="email" value={email} onChange={e => { setEmail(e.target.value); setEmailError('') }}
                 onBlur={() => {
@@ -438,10 +481,10 @@ export default function SubmitForm() {
           )}
 
           {/* Built-in: name / handle */}
-          {tmpl?.collect_name && (
+          {askName && (
             <div>
               <label style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--bk-ink)', marginBottom: 6 }}>
-                Name <span style={{ color: '#ef4444' }}>*</span>
+                {guardian ? <>Parent or guardian&rsquo;s name</> : 'Name'} <span style={{ color: '#ef4444' }}>*</span>
               </label>
               <input type="text" value={creditHandle} onChange={e => setCreditHandle(e.target.value)}
                 placeholder="Please enter your name"
@@ -463,13 +506,14 @@ export default function SubmitForm() {
           ))}
 
           {/* Agreement checkbox */}
-          {tmpl?.require_agreement && (
+          {askAgreement && (
             <div style={{ borderTop: '1px solid var(--bk-border)', paddingTop: 20 }}>
               <label style={{ display: 'flex', alignItems: 'flex-start', gap: 12, cursor: 'pointer' }}>
                 <input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)}
                   style={{ width: 18, height: 18, accentColor: 'var(--bk-accent)', flexShrink: 0, marginTop: 2, cursor: 'pointer' }} />
                 <span style={{ fontSize: 14, color: 'var(--bk-ink)', lineHeight: 1.6 }}>
-                  {tmpl.agreement_label || 'I have read and agree to the terms above.'}
+                  {guardian && (tmpl.require_agreement ? 'I am the parent or guardian. ' : 'I am the parent or guardian, and I\u2019m OK with these photos.')}
+                  {tmpl.require_agreement && (tmpl.agreement_label || 'I have read and agree to the terms above.')}
                 </span>
               </label>
             </div>
