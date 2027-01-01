@@ -10,6 +10,7 @@ import EditItem from './EditItem.jsx'
 import { SIGN_MAX } from './sign.js'
 import { createInvoiceCatalogItem, getInvoiceCatalogItems, parseMoneyInput } from '../../utils/invoiceApi.js'
 import { addOrderItem, orderImage, price, sortOrderItems, updateOrderItem } from '../../utils/orderApi.js'
+import { BOTTOM_INSET } from '../../utils/bottomInset.js'
 
 // Order page setup, Items: what customers can order. Name and price are the
 // invoice item's own; photo, short text and choices belong to the order page.
@@ -126,7 +127,7 @@ export default function OrderItems({ rows, setRows, reload, userId, editing, onE
         </SortableContext>
       </DndContext>
       {rows.length > 0 && <p className="text-xs px-5 py-3" style={{ ...muted, margin: 0 }}>{phone ? 'Tap' : 'Click'} an item to change its price, photos or choices.{signs > SIGN_MAX && ` The sign has room for ${SIGN_MAX} items, so it shows the first ${SIGN_MAX}. The order page shows them all.`}</p>}
-      {phone && <div className="sticky bottom-0 mt-auto px-4 pt-3" style={{ paddingBottom: 'calc(16px + env(safe-area-inset-bottom))', background: 'var(--surface)', borderTop: '1px solid var(--border)' }}><Button size="lg" className="w-full" onClick={() => setAdding(true)}><Plus size={16} />Add item</Button></div>}
+      {phone && <div className="sticky bottom-0 mt-auto px-4 pt-3" style={{ paddingBottom: `calc(16px + ${BOTTOM_INSET})`, background: 'var(--surface)', borderTop: '1px solid var(--border)' }}><Button size="lg" className="w-full" onClick={() => setAdding(true)}><Plus size={16} />Add item</Button></div>}
       {modal}
     </>
   )

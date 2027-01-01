@@ -16,6 +16,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { APP_HEIGHT, useAppHeight } from '../hooks/useAppHeight.js'
 import { deleteFiles } from '../utils/fileCleanup.js'
+import { BOTTOM_INSET } from '../utils/bottomInset.js'
 import { getOrderEvents, getOrderItems, openOrderPage, orderUrl, renameOrderEvent, startOrderEvent, updateOrderPage } from '../utils/orderApi.js'
 
 // Tools -> Order page: what to sell, the event, the code and the sign, with a
@@ -155,7 +156,7 @@ export default function OrderSetup({ session }) {
 
       {error && (
         <div role="alert" className="fixed z-40 flex items-center gap-3 rounded-xl text-sm shadow-lg" data-testid="order-message"
-          style={{ left: '50%', bottom: 'calc(14px + env(safe-area-inset-bottom))', transform: 'translateX(-50%)', width: 'max-content', maxWidth: 'calc(100% - 24px)', padding: '4px 4px 4px 14px', background: '#92400e', color: '#fff' }}>
+          style={{ left: '50%', bottom: `calc(14px + ${BOTTOM_INSET})`, transform: 'translateX(-50%)', width: 'max-content', maxWidth: 'calc(100% - 24px)', padding: '4px 4px 4px 14px', background: '#92400e', color: '#fff' }}>
           <span style={{ padding: '6px 0' }}>{error}</span>
           <button type="button" aria-label="Close message" onClick={() => setError('')} className="flex items-center justify-center shrink-0" style={{ width: 32, height: 32, padding: 0, background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}><X size={15} /></button>
         </div>

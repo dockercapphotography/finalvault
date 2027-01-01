@@ -7,6 +7,7 @@ import PortalMenu from '../ui/PortalMenu.jsx'
 import RenameModal from '../ui/RenameModal.jsx'
 import { IconButton } from './controls.jsx'
 import { useMediaQuery } from '../../hooks/useMediaQuery.js'
+import { BOTTOM_INSET } from '../../utils/bottomInset.js'
 
 // What is around every Tools editor: the header (name, menu, save state, undo,
 // redo), keyboard undo, messages, and the questions before leaving, deleting,
@@ -56,7 +57,7 @@ function Message({ editor, what, phone }) {
   return (
     <div role="status" data-testid={`${what}-message`} className="absolute z-20 flex items-center gap-3 rounded-xl text-sm shadow-lg"
       style={{
-        bottom: 'calc(12px + env(safe-area-inset-bottom))', right: 12, padding: '4px 4px 4px 14px',
+        bottom: `calc(12px + ${BOTTOM_INSET})`, right: 12, padding: '4px 4px 4px 14px',
         ...(phone ? { left: 12 } : { width: 296 }),
         background: m.bad ? '#92400e' : '#111827', color: '#fff',
       }}>

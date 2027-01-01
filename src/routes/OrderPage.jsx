@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { getOrderPage, methodLabel, placeOrder, price } from '../utils/orderApi.js'
 import { payLink } from '../utils/payLinks.js'
+import { BOTTOM_INSET } from '../utils/bottomInset.js'
 import OrderMenu from '../components/orders/OrderMenu.jsx'
 import { lineKey } from '../components/orders/cart.js'
 import { BigButton, HEAVY, LINE, MUTED, Notice, Screen } from '../components/orders/publicStyle.jsx'
@@ -142,7 +143,7 @@ export default function OrderPage() {
   if (!page.open || !(page.items.length || page.tips)) return <Notice title={`${page.studio || 'This studio'} isn’t taking orders right now`}>Ask your photographer if you’d like to order something.</Notice>
 
   const totalRow = <div className="flex items-baseline justify-between" style={{ marginBottom: 10 }}><span style={{ fontSize: 18, fontWeight: 600 }}>Total</span><b data-testid="order-total" style={{ fontSize: 36, lineHeight: 1.1, ...HEAVY }}>{price(total)}</b></div>
-  const footer = { position: 'sticky', bottom: 0, background: '#fff', borderTop: `1px solid ${LINE}`, padding: '14px 20px calc(18px + env(safe-area-inset-bottom))' }
+  const footer = { position: 'sticky', bottom: 0, background: '#fff', borderTop: `1px solid ${LINE}`, padding: `14px 20px calc(18px + ${BOTTOM_INSET})` }
   const alert = error && <p role="alert" style={{ margin: '0 0 10px', fontSize: 15, lineHeight: 1.4, fontWeight: 600, color: '#b91c1c' }}>{error.text}</p>
 
   if (tipOnly || (step === 'pay' && lines.length)) {

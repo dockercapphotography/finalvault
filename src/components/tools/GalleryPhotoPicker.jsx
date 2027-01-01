@@ -6,6 +6,7 @@ import { getGalleries } from '../../utils/galleryApi.js'
 import { getImages } from '../../utils/imageApi.js'
 import { getSets } from '../../utils/gallerySetApi.js'
 import { unlockParam } from '../../utils/poseUnlockStore.js'
+import { BOTTOM_INSET } from '../../utils/bottomInset.js'
 import { useAuthToken } from '../../hooks/useAuthToken.js'
 import { usePoseUnlock } from '../../hooks/usePoseUnlock.js'
 import { useScrollLock } from '../../hooks/useScrollLock.js'
@@ -263,7 +264,7 @@ export default function GalleryPhotoPicker({ existing = new Set(), accept, many 
         ) : (
           <div className="flex-1 min-h-0 flex">{galleryList}{grid}</div>
         )}
-        <div className="flex items-center gap-2 shrink-0" style={{ padding: phone ? '12px 16px calc(12px + env(safe-area-inset-bottom))' : '12px 20px', borderTop: '1px solid var(--border)' }}>
+        <div className="flex items-center gap-2 shrink-0" style={{ padding: phone ? `12px 16px calc(12px + ${BOTTOM_INSET})` : '12px 20px', borderTop: '1px solid var(--border)' }}>
           {!phone && picked.slice(0, 8).map(p => (
             <span key={p.id} className="w-11 h-11 rounded-md overflow-hidden shrink-0" style={{ background: 'var(--surface-raised)' }}><Thumb r2Key={p.preview_r2_key} token={token} /></span>
           ))}

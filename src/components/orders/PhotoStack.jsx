@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { orderImage } from '../../utils/orderApi.js'
+import { BOTTOM_INSET } from '../../utils/bottomInset.js'
 
 // An item's photos on the order page: one photo, or a small stack of prints.
 // Tapping it shows them large, side by side to swipe through.
@@ -42,7 +43,7 @@ function Viewer({ keys, name, choices, onClose }) {
           </div>
         ))}
       </div>
-      <div className="flex items-center justify-center shrink-0" style={{ height: 64, paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <div className="flex items-center justify-center shrink-0" style={{ height: `calc(64px + ${BOTTOM_INSET})`, paddingBottom: BOTTOM_INSET }}>
         {keys.length > 1 && keys.map((key, i) => (
           <button key={key} type="button" aria-label={`Photo ${i + 1} of ${keys.length}`} aria-current={i === at} onClick={() => go(i)} className="flex items-center justify-center" style={{ width: 32, height: 44, padding: 0, background: 'none', border: 'none', cursor: 'pointer' }}>
             <span style={{ width: 10, height: 10, borderRadius: '50%', background: i === at ? '#fff' : 'rgba(255,255,255,0.35)' }} />

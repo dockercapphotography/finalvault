@@ -3,6 +3,7 @@ import { ChevronDown } from 'lucide-react'
 import PortalMenu from '../ui/PortalMenu.jsx'
 import { deletePayment, PAYMENT_METHODS } from '../../utils/invoiceApi.js'
 import { markInvoicePaid, price, sendOrderReceipt } from '../../utils/orderApi.js'
+import { BOTTOM_INSET } from '../../utils/bottomInset.js'
 
 const UNDO_MS = 7000
 
@@ -59,7 +60,7 @@ export function useMarkPaid(onChanged, bottom = 72) {
 
   const undoBar = bar && (
     <div role="status" data-testid="mark-paid-bar" className="fixed left-1/2 z-40 flex items-center gap-2 rounded-xl pl-4 pr-2 text-sm"
-      style={{ bottom: `calc(${bottom}px + env(safe-area-inset-bottom))`, transform: 'translateX(-50%)', width: 'max-content', maxWidth: 'calc(100vw - 32px)', minHeight: 48, background: bar.error ? '#991b1b' : '#111827', color: '#fff', boxShadow: '0 6px 20px rgba(0,0,0,0.25)' }}>
+      style={{ bottom: `calc(${bottom}px + ${BOTTOM_INSET})`, transform: 'translateX(-50%)', width: 'max-content', maxWidth: 'calc(100vw - 32px)', minHeight: 48, background: bar.error ? '#991b1b' : '#111827', color: '#fff', boxShadow: '0 6px 20px rgba(0,0,0,0.25)' }}>
       <span className="py-2 pr-2">{bar.text}</span>
       {bar.paymentId && <button type="button" onClick={undo} className="px-3 font-semibold" style={{ height: 40, background: 'none', border: 'none', color: '#c7d2fe', cursor: 'pointer' }}>Undo</button>}
     </div>
