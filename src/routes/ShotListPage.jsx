@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { BOTTOM_INSET } from '../utils/bottomInset.js'
 import { Heart, Lock, X, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, ImageOff, MessageCircle, ImagePlus, Clock, LayoutGrid, Users, Camera, ArrowLeft } from 'lucide-react'
 import { useBookingBranding } from '../utils/bookingBranding.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
@@ -970,7 +971,7 @@ export default function ShotListPage() {
         )}
       </TitleCard>
 
-      <div style={{ maxWidth: 960, margin: '0 auto', padding: signedIn && !desktop ? '20px 16px calc(96px + env(safe-area-inset-bottom))' : '20px 16px 60px' }}>
+      <div style={{ maxWidth: 960, margin: '0 auto', padding: signedIn && !desktop ? `20px 16px calc(96px + ${BOTTOM_INSET})` : '20px 16px 60px' }}>
         {!signedIn ? (
           <div style={{ maxWidth: 520, margin: '0 auto' }}>
             <JoinForm token={token} code={data.requires_code ? code : null} onJoined={handleJoined} onCodeRejected={handleCodeRejected} />
