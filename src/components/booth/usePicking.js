@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { boothChannel, getPick, putPick } from './local.js'
 import { allowed, canPick, chooseFolder, mark, readJson, readPhoto, sameLook, shrinkPhoto } from './lightroom.js'
 import * as people from './people.js'
+import { useCodes } from './useCodes.js'
 
 // Everything behind "Pick photos": reading new photos from Lightroom's folder,
 // who is who, the picking itself, and what the monitor shows while it goes on.
@@ -13,7 +14,9 @@ const STUCK = 90
 const clock = t => new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 const middle = list => { const s = [...list].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null }
 
-export function usePicking(userId, screen) {
+// setup: { session, form, free, extra, studio }: what a customer's code leads to.
+// Without a session there are no codes.
+export function usePicking(userId, screen, setup) {
   const [link, setLink] = useState(canPick() ? 'loading' : 'unsupported') // loading, none, ask, other, on
   const [error, setError] = useState(null)
   const [photos, setPhotos] = useState([]) // what Lightroom sent, with the small picture and its shape
@@ -28,7 +31,7 @@ export function usePicking(userId, screen) {
   const live = useRef({ dir: null, pics: new Map(), seq: null, run: null, since: new Map(), times: { quick: {}, copy: {}, change: {} }, asked: '' }).current
   const now = useRef({})
   const channel = useRef(null)
-  now.current = { photos, state, link, screen }
+  now.current = { ...now.current, photos, state, link, screen, setup }
 
   // ── The folder ──
   const connect = useCallback(async dir => {
@@ -200,7 +203,7 @@ export function usePicking(userId, screen) {
     const before = now.current.state, { draft: d } = before
     if (!d) return
     const list = now.current.photos
-    update(s => people.endPick(s, list, keep && !d.look, Date.now() / 1000))
+    update(s => people.endPick(s, list, keep && !d.look, Date.now() / 1000, !!now.current.setup?.session))
     if (!keep || d.look) return
     // A flag asked for a moment ago may not be in Lightroom's list yet, so the
     // picks from before count too.
@@ -248,15 +251,34 @@ export function usePicking(userId, screen) {
     return () => clearTimeout(t)
   }, [order, draft, ask, live])
 
+  // ── Codes ──
+  const codes = useCodes({ live, now, update, ask, setup, on: link === 'on' })
+  const showing = !draft && state?.showing ? state.people.find(p => p.id === state.showing) : null
+  const setShowing = useCallback(person => update(s => ({ ...s, showing: person })), [update])
+  // They are done: thank them for a moment, then the slideshow comes back.
+  const thanked = showing?.code?.done && showing.id
+  useEffect(() => {
+    if (!thanked) return undefined
+    const t = setTimeout(() => update(s => (s.showing === thanked ? { ...s, showing: null } : s)), 12000)
+    return () => clearTimeout(t)
+  }, [thanked, update])
+  const qr = showing ? codes.draw(showing.code?.token) : null
+
   // ── The monitor ──
   // It gets the numbers and the layout, and asks for the pictures it lacks.
   const picture = useMemo(() => {
+    if (showing) {
+      const list = people.photosOf(state, photos, showing.id).map((p, i) => ({ id: p.id, n: i + 1, ver: p.ver, w: p.w, h: p.h })).filter(p => p.ver && showing.picks?.ids.includes(p.id))
+      const { code, done, sent, want } = showing.code || {}
+      const ready = sent === want
+      return { view: 'code', photos: list, off: [], laid: list.map(p => p.id), code: ready ? code : null, qr: ready ? qr : null, typed: !!setup?.typed, done: done ? { number: done.number } : null }
+    }
     if (!draft) return null
     return {
       view: draft.view, laid: draft.laid || [], at: draft.at, other: draft.other, hidden: draft.hidden, zoom: draft.zoom, off: draft.off,
       photos: draftPhotos.map((p, i) => ({ id: p.id, n: i + 1, ver: p.ver, w: p.w, h: p.h })).filter(p => p.ver),
     }
-  }, [draft, draftPhotos])
+  }, [draft, draftPhotos, showing, state, photos, qr, setup?.typed])
   now.current.picture = picture
   const tell = useCallback(() => {
     const { picture: p } = now.current
@@ -284,7 +306,7 @@ export function usePicking(userId, screen) {
 
   // The monitor window went away in the middle of picking.
   const had = useRef(false)
-  const picking = !!draft, open = !!screen
+  const picking = !!draft || !!showing, open = !!screen
   useEffect(() => {
     if (!picking || open) setLostScreen(false)
     if (picking && had.current && !open) setLostScreen(true)
@@ -308,11 +330,16 @@ export function usePicking(userId, screen) {
     const long = stuck.filter(id => photos.some(p => p.id === id && !p.error))
     if (!silent && !unread && long.length) list.push({ id: 'stuck', title: long.length === 1 ? 'One photo is taking very long' : `${long.length} photos are taking very long`, text: 'Lightroom may be busy, or may be showing a message that needs an answer. Have a look there.' })
     if (lostScreen) list.push({ id: 'screen', title: 'The monitor window was closed', text: 'The customer can’t see the photos now.', action: 'screen', label: 'Open it again' })
+    if (codes.trouble && state?.people.some(p => p.code && p.code.want !== p.code.sent && !p.code.done)) {
+      list.push(codes.trouble === 'offline' ? { id: 'code-offline', title: 'No connection for the code', text: 'The picks are saved here. The code shows up on the monitor once you’re online.' }
+        : { id: 'code', title: 'The code couldn’t be made', text: `${codes.trouble} Check the event and codes.`, action: 'event', label: 'Event and codes' })
+    }
     if (unsaved) list.push({ id: 'unsaved', title: 'This browser isn’t saving the picks', text: 'They would be gone if this page is closed. Private windows and a full disk can cause it. The flags in Lightroom are not affected.' })
     return list
-  }, [link, unread, silent, photos, state, stuck, lostScreen, unsaved, numberOf])
+  }, [link, unread, silent, photos, state, stuck, lostScreen, unsaved, numberOf, codes.trouble])
 
   return {
+    codes, showing, showCode: setShowing, hideCode: () => setShowing(null),
     link, error, choose, resume, state, photos, draft, draftPhotos, picture, waiting, silent, heard: () => live.heard, problems, numbers, key,
     photosOf: person => people.photosOf(state, photos, person),
     begin, finish, move, edit,

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, EyeOff, ImagePlus, Images, Maximize, Monitor, Pause, Play, Square, WifiOff, X } from 'lucide-react'
 import Button from '../components/ui/Button.jsx'
@@ -8,6 +8,7 @@ import { fieldStyle, IconButton, PanelSection, RangeRow, Row, Segmented } from '
 import BoothSlide, { useSignFont } from '../components/booth/BoothSlide.jsx'
 import { LAYOUTS, layoutFor } from '../components/booth/show.js'
 import PickView from '../components/booth/PickView.jsx'
+import { pickSetup } from '../components/booth/PickEvent.jsx'
 import { usePicking } from '../components/booth/usePicking.js'
 import { useBooth } from '../components/booth/useBooth.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
@@ -134,7 +135,8 @@ export default function BoothScreen({ session }) {
   const phone = useMediaQuery('(max-width: 899px)')
   const booth = useBooth(session.user.id)
   const [picking, setPicking] = useState(false)
-  const pick = usePicking(session.user.id, booth.screen)
+  const setup = useMemo(() => pickSetup(booth.settings, booth.info), [booth.settings, booth.info])
+  const pick = usePicking(session.user.id, booth.screen, setup)
   const [params, setParams] = useSearchParams()
   const [checking, setChecking] = useState(false)
   const narrow = useMediaQuery('(max-width: 1239px)')
@@ -183,7 +185,7 @@ export default function BoothScreen({ session }) {
       </header>
       {phone && pick.link !== 'unsupported' && <div className="shrink-0 px-3 py-2" style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>{tabs}</div>}
 
-      {choosing ? <PickView pick={pick} booth={booth} checking={checking} setChecking={setChecking} /> : !settings ? (
+      {choosing ? <PickView pick={pick} booth={booth} setup={setup} checking={checking} setChecking={setChecking} /> : !settings ? (
         <div className="flex-1 flex items-center justify-center"><div className="w-6 h-6 border-2 rounded-full animate-spin" style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }} /></div>
       ) : !settings.ids.length ? (
         <div className="relative flex-1 min-h-0 overflow-y-auto flex p-4">
@@ -199,7 +201,7 @@ export default function BoothScreen({ session }) {
         <div className={`relative flex-1 min-h-0 flex ${phone ? 'flex-col overflow-y-auto' : ''}`}>
           <div className={`relative flex flex-col min-w-0 ${phone ? 'shrink-0' : 'flex-1 min-h-0'}`}>
             <div className="flex flex-col gap-4 p-4 md:p-7" style={{ background: 'var(--surface-raised)', ...(phone ? {} : { flex: 1, minHeight: 0 }) }}>
-              <h2 className="text-sm font-semibold shrink-0" style={{ margin: 0, color: 'var(--text)' }}>{pick.draft ? 'A customer is picking photos. The slideshow goes on after that.' : on ? (screen.paused ? 'Paused on the other screen' : 'On the other screen now') : 'Preview'}</h2>
+              <h2 className="text-sm font-semibold shrink-0" style={{ margin: 0, color: 'var(--text)' }}>{pick.picture ? 'A customer is picking photos. The slideshow goes on after that.' : on ? (screen.paused ? 'Paused on the other screen' : 'On the other screen now') : 'Preview'}</h2>
               <Preview booth={booth} phone={phone} />
               <div className="flex flex-wrap items-center justify-center gap-2.5 shrink-0">
                 <Button variant="secondary" size="lg" onClick={() => booth.step(-1)}><ChevronLeft size={16} />Back</Button>

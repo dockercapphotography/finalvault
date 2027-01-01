@@ -7,6 +7,7 @@ import { payLink } from '../utils/payLinks.js'
 import { BOTTOM_INSET } from '../utils/bottomInset.js'
 import OrderMenu from '../components/orders/OrderMenu.jsx'
 import { lineKey } from '../components/orders/cart.js'
+import { codesOpen, findPicks } from '../utils/boothApi.js'
 import { BigButton, HEAVY, LINE, MUTED, Notice, Screen } from '../components/orders/publicStyle.jsx'
 
 // What a customer sees after scanning the code: pick items, then name, email
@@ -62,6 +63,37 @@ function Tips({ tips, tip, setTip, title }) {
   )
 }
 
+// Typing the code from the booth's screen, in place of scanning it.
+function CodeBox({ slug }) {
+  const navigate = useNavigate()
+  const [code, setCode] = useState('')
+  const [state, setState] = useState(null) // 'busy' while looking, or what went wrong
+  async function go(e) {
+    e.preventDefault()
+    if (code.length < 4 || state === 'busy') return
+    setState('busy')
+    try {
+      const res = await findPicks(slug, code)
+      if (res.token) return navigate(`/picks/${res.token}`)
+      setState(res.error === 'busy' ? 'Too many tries. Wait a few minutes, or scan the code.' : 'That code isn’t right, or it was used already.')
+    } catch { setState('That didn’t work. Check your connection and try again.') }
+    return undefined
+  }
+  return (
+    <form onSubmit={go} data-testid="code-box" style={{ padding: '18px 20px', borderBottom: `1px solid ${LINE}` }}>
+      <label style={{ display: 'block', fontSize: 18, fontWeight: 700 }}>Picked your photos with us?
+        <span style={{ display: 'block', fontSize: 15, fontWeight: 400, color: MUTED }}>Enter the code from the screen</span>
+        <span className="flex gap-2" style={{ marginTop: 10 }}>
+          <input value={code} maxLength={4} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} aria-invalid={!!state && state !== 'busy'} onChange={e => { setState(null); setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')) }} data-testid="code-input"
+            style={{ ...field(!!state && state !== 'busy'), marginTop: 0, width: 150, height: 54, fontSize: 26, fontWeight: 800, letterSpacing: '0.18em', textAlign: 'center' }} />
+          <span className="flex-1"><BigButton type="submit" disabled={code.length < 4 || state === 'busy'}>Go</BigButton></span>
+        </span>
+      </label>
+      {state && state !== 'busy' && <p role="alert" style={{ margin: '8px 0 0', fontSize: 15, fontWeight: 600, color: '#b91c1c' }}>{state}</p>}
+    </form>
+  )
+}
+
 const field = bad => ({ display: 'block', width: '100%', boxSizing: 'border-box', height: 50, marginTop: 6, padding: '0 14px', border: `1px solid ${bad ? '#b91c1c' : '#8b95a1'}`, borderRadius: 8, background: '#fff', color: '#000', fontFamily: 'inherit', fontSize: 17, fontWeight: 400 })
 
 export default function OrderPage() {
@@ -75,6 +107,7 @@ export default function OrderPage() {
   const [method, setMethod] = useState(null)
   const [error, setError] = useState(null) // { field?, text }
   const [sending, setSending] = useState(false)
+  const [codes, setCodes] = useState(false) // someone picked photos at the booth today
   const key = useRef(null)
   useDocumentTitle(page?.studio ? `Order from ${page.studio}` : 'Order')
 
@@ -93,6 +126,7 @@ export default function OrderPage() {
     }
   }, [slug])
   useEffect(() => { fetchPage(true) }, [fetchPage])
+  useEffect(() => { codesOpen(slug).then(setCodes, () => {}) }, [slug])
 
   // A new cart is a new order; the same cart sent twice is one order.
   useEffect(() => { if (page) store(slug, { cart, tip, ...who, method, key: key.current }) }, [page, slug, cart, tip, who, method])
@@ -140,7 +174,7 @@ export default function OrderPage() {
   if (page === undefined) return <Screen />
   if (page === false) return <Notice title="This page couldn’t be loaded"><p style={{ margin: '0 0 20px' }}>Check your connection and try again.</p><BigButton onClick={() => { setPage(undefined); fetchPage(true) }}>Try again</BigButton></Notice>
   if (page === null) return <Notice title="This page can’t be found">Check with your photographer.</Notice>
-  if (!page.open || !(page.items.length || page.tips)) return <Notice title={`${page.studio || 'This studio'} isn’t taking orders right now`}>Ask your photographer if you’d like to order something.</Notice>
+  if (!page.open || !(page.items.length || page.tips)) return <Notice title={`${page.studio || 'This studio'} isn’t taking orders right now`}>Ask your photographer if you’d like to order something.{codes && <div style={{ margin: '24px -20px 0' }}><CodeBox slug={slug} /></div>}</Notice>
 
   const totalRow = <div className="flex items-baseline justify-between" style={{ marginBottom: 10 }}><span style={{ fontSize: 18, fontWeight: 600 }}>Total</span><b data-testid="order-total" style={{ fontSize: 36, lineHeight: 1.1, ...HEAVY }}>{price(total)}</b></div>
   const footer = { position: 'sticky', bottom: 0, background: '#fff', borderTop: `1px solid ${LINE}`, padding: `14px 20px calc(18px + ${BOTTOM_INSET})` }
@@ -187,7 +221,7 @@ export default function OrderPage() {
 
   return (
     <Screen key="items">
-      <OrderMenu page={page} cart={cart} onCart={changeCart}>
+      <OrderMenu page={page} cart={cart} onCart={changeCart} top={codes && <CodeBox slug={slug} />}>
         {alert}{tipAmount > 0 && lines.length > 0 && <p style={{ margin: 0, fontSize: 14, color: MUTED }}>Includes a {price(tipAmount)} tip</p>}{page.tips && !lines.length
         ? <button type="button" onClick={() => { setError(null); navigate(`/order/${slug}?step=tip`) }} data-testid="tip-link" style={{ display: 'block', width: '100%', minHeight: 44, marginBottom: 6, padding: 0, background: 'none', border: 'none', color: '#000', fontFamily: 'inherit', fontSize: 16, fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>Just want to leave a tip?</button>
         : totalRow}<BigButton disabled={!lines.length} onClick={() => { setError(null); navigate(`/order/${slug}?step=pay`) }} data-testid="order-next">Next</BigButton>

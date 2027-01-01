@@ -14,6 +14,7 @@ import { BOTTOM_INSET } from '../../utils/bottomInset.js'
 //   page      : what get_order_page returns
 //   cart      : { lineKey: how many }, changed with onCart(cart => cart)
 //   marked    : preview only, the item that is being changed
+//   top       : something above the items
 //   children  : the bar at the bottom
 
 const isColor = name => { try { return CSS.supports('color', name.toLowerCase().replace(/\s+/g, '')) } catch { return false } }
@@ -25,7 +26,7 @@ function Round({ icon: Icon, label, dark, ...rest }) {
   )
 }
 
-function Item({ item, cart, setQty, deal, marked }) {
+export function Item({ item, cart, setQty, deal, marked }) {
   const open = item.choices.filter(c => !c.sold_out)
   const [picked, setPicked] = useState(null)
   const choice = item.choices.length ? (picked && open.some(c => c.name === picked) ? picked : open.find(c => cart[lineKey(item.id, c.name)])?.name || open[0]?.name) : ''
@@ -74,7 +75,7 @@ function Item({ item, cart, setQty, deal, marked }) {
   )
 }
 
-export default function OrderMenu({ page, cart, onCart, marked, children }) {
+export default function OrderMenu({ page, cart, onCart, marked, top, children }) {
   const setQty = (k, qty) => onCart(c => { const next = { ...c, [k]: qty }; if (qty <= 0) delete next[k]; return next })
 
   // Enough single items to make a cheaper bundle?
@@ -101,6 +102,7 @@ export default function OrderMenu({ page, cart, onCart, marked, children }) {
         <div className="relative"><StudioLogo page={page} /></div>
         <h1 className="relative" style={{ margin: 0, fontSize: 34, lineHeight: 1.05, ...HEAVY }}>{page.headline}</h1>
       </header>
+      {top}
       <main className="flex-1 px-5">
         <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>{page.items.map(item => <Item key={item.id} item={item} cart={cart} setQty={setQty} deal={dealFor(item)} marked={item.id === marked} />)}</ul>
       </main>

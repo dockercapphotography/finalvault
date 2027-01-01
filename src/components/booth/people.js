@@ -1,12 +1,14 @@
 // Who is in which photos, and what they picked, as plain data. Every function
 // takes the state and returns a new one.
 //
-// people:  [{ id, at, picks }], oldest first. at: when their first photo came
-//          in. picks: null, or { at, ids } once they are done.
+// people:  [{ id, at, picks, code }], oldest first. at: when their first photo came
+//          in. picks: null, or { at, ids } once they are done. code: see
+//          useCodes.js.
 // who:     photo id -> person id
 // pending: photos that came in while that person was picking, and that the
 //          photographer still has to place
 // next:    "Next person" was pressed since the last photo
+// showing: the person whose code is on the monitor
 // draft:   the picking going on now: { person, off, view, at, other, hidden,
 //          zoom, undo, look, laid }. at and other are photo ids. look: only showing
 //          saved picks, nothing changes. laid: the photos that have a place in
@@ -15,7 +17,7 @@
 
 export const GAP = 120 // seconds without a photo: probably the next person
 
-export const emptyState = run => ({ run, people: [], who: {}, pending: [], next: false, last: 0, draft: null })
+export const emptyState = run => ({ run, people: [], who: {}, pending: [], next: false, last: 0, draft: null, showing: null })
 
 const sorted = people => [...people].sort((a, b) => a.at - b.at)
 
@@ -63,16 +65,21 @@ export function beginPick(state, photos, person, look = false) {
   const mine = photosOf(state, photos, person).map(p => p.id)
   const picks = state.people.find(p => p.id === person).picks
   const off = picks ? mine.filter(id => !picks.ids.includes(id)) : []
-  return { ...state, draft: { person, off, laid: mine.filter(id => !off.includes(id)), view: 'all', at: mine.find(id => !off.includes(id)) || mine[0], other: null, hidden: false, zoom: null, undo: null, look } }
+  const free = state.people.find(p => p.id === person).code?.free
+  return { ...state, showing: null, draft: { person, free, off, laid: mine.filter(id => !off.includes(id)), view: 'all', at: mine.find(id => !off.includes(id)) || mine[0], other: null, hidden: false, zoom: null, undo: null, look } }
 }
 
+const codeFor = (code, now, free) => (code?.done ? code : { id: crypto.randomUUID(), ...code, want: now, full: false, ...(free !== undefined && { free }) })
+
 // keep: save the picks. Photos nobody placed belong to the next person.
-export function endPick(state, photos, keep, now) {
+// code: make a code for them too. Once their form is done it stays as it is.
+export function endPick(state, photos, keep, now, code = false) {
   const { draft } = state
   let s = { ...state, draft: null }
   if (keep) {
     const ids = photosOf(state, photos, draft.person).map(p => p.id).filter(id => !draft.off.includes(id))
-    s.people = s.people.map(p => (p.id === draft.person ? { ...p, picks: { at: now, ids } } : p))
+    s.people = s.people.map(p => (p.id === draft.person ? { ...p, picks: { at: now, ids }, ...(code && ids.length > 0 && { code: codeFor(p.code, now, draft.free) }) } : p))
+    if (code && ids.length && !state.people.find(p => p.id === draft.person).code?.done) s.showing = draft.person
   }
   if (s.pending.length) s = move(s, photos, s.pending, null)
   return s

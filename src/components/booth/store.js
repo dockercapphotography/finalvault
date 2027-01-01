@@ -39,12 +39,17 @@ export async function loadInfo(userId) {
     findOrderPage(),
     supabase.from('photographers').select('business_name, display_name, logo_r2_key, logo_dark_r2_key, payment_links').eq('id', userId).single().then(checked),
   ])
-  const s = signContent(page || { methods: [] }, page ? await getOrderItems() : [], profile)
+  const rows = page ? await getOrderItems() : []
+  const s = signContent(page || { methods: [] }, rows, profile)
   const style = signStyle(s.style)
   const logo = await blackLogo(s.logoKeys, 760, 170, style.block_ink).catch(() => null)
   return {
     studio: s.studio, style, logo: logo && logo.toDataURL('image/png'),
     code: page ? await QRCode.toString(printedOrderUrl(page.slug), { type: 'svg', margin: 0, errorCorrectionLevel: 'M' }) : null,
+    slug: page?.slug || null,
+    // What an extra photo can be sold as (PickEvent.jsx). bundled: there is a cheaper bundle of it.
+    extras: rows.filter(r => r.visible && r.item?.active && Number(r.item.default_unit_price) > 0 && !r.choices.length && !r.deal_item_id)
+      .map(r => ({ id: r.id, name: r.item.name, price: Number(r.item.default_unit_price), bundled: rows.some(x => x.deal_item_id === r.id) })),
     open: !!page?.is_open, title: s.headline, items: s.items, methods: s.methods, tips: !!s.tips,
   }
 }

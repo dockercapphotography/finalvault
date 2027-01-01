@@ -74,13 +74,54 @@ function Big({ n, size, face }) {
   return <div style={{ fontSize: String(n).length > 1 ? size * 0.72 : size, lineHeight: 0.8, whiteSpace: 'nowrap', ...face.big }}>{n}</div>
 }
 
+const yours = n => (n === 1 ? 'Your photo' : `Your ${n} photos`)
 const ASK = 'Which ones do you like?'
+
+// Their picks with the code to scan, and a thank you once the form is done.
+function CodeWords({ pick, face, size }) {
+  const { big, k } = face
+  const head = (text, by = 1) => <div style={{ fontSize: size * by * k, lineHeight: 1.02, ...big }}>{text}</div>
+  if (pick.done) return <div>{head(pick.done.number ? `You’re order ${pick.done.number}` : 'You’re all set')}<div style={{ fontSize: size * 0.56, lineHeight: 1.35, fontWeight: 500, marginTop: size * 0.4 }}>Thanks! We&rsquo;ll email you when your {pick.photos.length === 1 ? 'photo is' : 'photos are'} ready.</div></div>
+  if (!pick.qr) return <div>{head('One moment')}<div style={{ fontSize: size * 0.56, lineHeight: 1.35, fontWeight: 500, marginTop: size * 0.4 }}>Your code is on its way.</div></div>
+  return null
+}
+
+function Code({ pick, face, height: H, tall }) {
+  const { big, k, f } = face
+  const words = <CodeWords pick={pick} face={face} size={tall ? 62 : 44} />
+  const show = !pick.done && pick.qr
+  const typed = show && pick.typed && pick.code
+  const letters = typed && <div style={{ fontSize: (tall ? 112 : 84) * (f.family === 'Barlow Condensed' ? 1.15 : 1), lineHeight: 1, fontWeight: 900, letterSpacing: '0.06em' }} data-testid="stage-code">{pick.code}</div>
+  const image = size => <div role="img" aria-label="Code to scan" className="fv-booth-code" style={{ width: size, height: size, flex: 'none' }} dangerouslySetInnerHTML={{ __html: pick.qr }} />
+  const box = { position: 'absolute', boxSizing: 'border-box', background: '#fff', color: '#000', overflow: 'hidden', display: 'flex', flexDirection: 'column', justifyContent: 'center' }
+  if (tall) {
+    return (
+      <div style={{ ...box, left: 0, top: H - 860, width: TALL_W, height: 860, padding: '40px 40px' }}>
+        {words}{show && <><div style={{ fontSize: 66 * k, lineHeight: 1, ...big }}>Scan to finish</div><div style={{ margin: '36px 0' }}>{image(typed ? 430 : 560)}</div>{typed && <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}><div style={{ flex: 1, fontSize: 27, lineHeight: 1.3, fontWeight: 500 }}>Or enter this code on the order page</div>{letters}</div>}</>}
+      </div>
+    )
+  }
+  return (
+    <div style={{ ...box, right: 0, top: 0, width: 430, height: H, padding: '36px 50px' }}>
+      {words}{show && <><div style={{ fontSize: 46 * k, lineHeight: 1, ...big }}>Scan to finish</div><div style={{ margin: '28px 0' }}>{image(330)}</div>{typed && <><div style={{ fontSize: 24, lineHeight: 1.3, fontWeight: 500, marginBottom: 12 }}>Or enter this code on the order page</div>{letters}</>}</>}
+    </div>
+  )
+}
 
 function Wide({ pick, info, face, height: H, src, onZoom }) {
   const { s, big, k } = face
   const inn = pick.photos.filter(p => !pick.off.includes(p.id)), out = pick.photos.filter(p => pick.off.includes(p.id))
   const left = `${inn.length} ${inn.length === 1 ? 'photo' : 'photos'} left`, laid = laidOut(pick, inn)
   const column = (w, children) => <div style={{ position: 'absolute', left: 0, top: 0, width: w, height: H, boxSizing: 'border-box', padding: '40px 24px 40px 40px', background: s.block, color: s.block_ink, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}><Logo info={info} height={48} /><div style={{ marginTop: 'auto' }}>{children}</div></div>
+  if (pick.view === 'code') {
+    return (
+      <>
+        <div style={{ position: 'absolute', left: 0, top: 0, width: W - 430, height: 158, boxSizing: 'border-box', padding: '40px 40px 0', background: s.block, color: s.block_ink, display: 'flex', justifyContent: 'space-between', overflow: 'hidden' }}><div style={{ fontSize: 70 * k, lineHeight: 1, whiteSpace: 'nowrap', ...big }}>{yours(inn.length)}</div><Logo info={info} height={48} /></div>
+        <Group photos={inn} area={{ x: 40, y: 178, w: W - 510, h: H - 218 }} size={inn.length > 12 ? 40 : 54} src={src} big={inn.length <= 2} />
+        <Code pick={pick} face={face} height={H} />
+      </>
+    )
+  }
   if (pick.view === 'all') {
     const low = pick.hidden ? 168 : 0
     return (
@@ -119,6 +160,15 @@ function Tall({ pick, info, face, height: H, src, onZoom }) {
   const inn = pick.photos.filter(p => !pick.off.includes(p.id)), out = pick.photos.filter(p => pick.off.includes(p.id))
   const left = `${inn.length} ${inn.length === 1 ? 'photo' : 'photos'} left`, laid = laidOut(pick, inn)
   const band = (top, h, children) => <div style={{ position: 'absolute', left: 0, top, width: w, height: h, boxSizing: 'border-box', padding: '0 40px', background: s.block, color: s.block_ink, display: 'flex', alignItems: 'center', overflow: 'hidden' }}>{children}</div>
+  if (pick.view === 'code') {
+    return (
+      <>
+        {band(0, 130, <><div style={{ flex: 1, fontSize: 64 * k, lineHeight: 1, whiteSpace: 'nowrap', ...big }}>{yours(inn.length)}</div><Logo info={info} height={40} /></>)}
+        <Group photos={inn} area={{ x: 20, y: 150, w: w - 40, h: H - 1030 }} size={inn.length > 12 ? 36 : 48} src={src} big={inn.length <= 2} />
+        <Code pick={pick} face={face} height={H} tall />
+      </>
+    )
+  }
   if (pick.view === 'all') {
     const low = pick.hidden ? 196 : 0
     return (
@@ -179,7 +229,7 @@ export default function PickStage({ pick, info, width, height, src, onZoom }) {
 export function usePictures(pick, channel) {
   const [pics, setPics] = useState(() => ({ store: new Map(), asked: new Map(), n: 0 }))
   const [, draw] = useState(0)
-  const large = pick && (pick.view === 'all' ? laidOut(pick, pick.photos.filter(p => !pick.off.includes(p.id))).length <= 2 : true)
+  const large = pick && (pick.view === 'all' || pick.view === 'code' ? laidOut(pick, pick.photos.filter(p => !pick.off.includes(p.id))).length <= 2 : true)
   useEffect(() => {
     if (!pick) {
       for (const p of pics.store.values()) URL.revokeObjectURL(p.url)
@@ -187,7 +237,7 @@ export function usePictures(pick, channel) {
       return undefined
     }
     const want = () => {
-      const show = new Set(pick.view === 'all' ? pick.photos.filter(p => !pick.off.includes(p.id)).map(p => p.id) : [pick.at, pick.view === 'two' && pick.other])
+      const show = new Set(pick.view === 'all' || pick.view === 'code' ? pick.photos.filter(p => !pick.off.includes(p.id)).map(p => p.id) : [pick.at, pick.view === 'two' && pick.other])
       const need = (p, big) => {
         const k = `${p.id}:${big}`, have = pics.store.get(k)
         if (have?.ver === p.ver || Date.now() - (pics.asked.get(k + p.ver) || 0) < 3000) return

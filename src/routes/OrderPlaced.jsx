@@ -13,8 +13,10 @@ import { BigButton, BLUE, HEAVY, LINE, Notice, Screen, StudioLogo } from '../com
 const POLL_MS = 8000
 const paidLabel = o => (o.paid_with?.length === 1 && o.paid_with[0] ? `Paid with ${o.paid_with[0] === 'cash' ? 'cash' : methodLabel(o.paid_with[0])}` : 'Paid')
 
-export default function OrderPlaced() {
-  const { token } = useParams()
+// Also shown after the form for picked photos (PickedPhotos.jsx), which gives
+// the order's token, the photos (top) and a button of its own (extra).
+export default function OrderPlaced({ token: given, top, extra }) {
+  const params = useParams(), token = given || params.token
   const navigate = useNavigate()
   const [order, setOrder] = useState(undefined) // null = not found, false = could not load
   const [making, setMaking] = useState(false)
@@ -66,6 +68,7 @@ export default function OrderPlaced() {
         </h1>
       </header>
       <main className="flex-1 flex flex-col gap-4" style={{ padding: '22px 24px 28px' }}>
+        {top}
         {/* The order and what is owed read as one bill. */}
         <section aria-label="Your order" data-testid="order-bill">
           <h2 style={{ margin: '0 0 6px', fontSize: 20, fontWeight: 700 }}>{tipOnly ? 'Your tip' : 'Your order'}</h2>
@@ -101,6 +104,7 @@ export default function OrderPlaced() {
           <BigButton onClick={download} disabled={making} data-testid="download-receipt"><Download size={20} style={{ marginRight: 10 }} />{making ? 'Making your receipt…' : 'Download receipt'}</BigButton>
           {receiptError && <p role="alert" style={{ margin: 0, fontSize: 15, fontWeight: 600, color: '#b91c1c' }}>The receipt couldn’t be made. Check your connection and try again.</p>}
         </>}
+        {extra}
         <BigButton plain onClick={() => navigate(`/order/${order.slug}`)} data-testid="order-more">{tipOnly ? 'Want to order something?' : 'Want to order more?'}</BigButton>
       </main>
     </Screen>

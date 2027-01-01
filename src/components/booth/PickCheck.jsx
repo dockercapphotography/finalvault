@@ -47,7 +47,7 @@ export default function PickCheck({ pick, onFix, onClose }) {
           <Line title="The full copy is there after" value={sec(numbers.copy)}>The final look, sharp enough for the monitor.</Line>
           <Line title="A change shows after" value={change || 'Not yet'}>After you adjust a photo. The one on the monitor goes first, the others follow one by one.</Line>
           <Line title="Waiting for Lightroom" value={count(waiting.length, 'photo', 'photos')}>Goes down by itself. You get a notice if one is stuck.</Line>
-          <Line title="Flags set in Lightroom" value={flags}>One for each picked photo.</Line>
+          <Line title="Marks in Lightroom" value={`${count(flags, 'flag', 'flags')}, ${photos.filter(p => p.green).length} green`}>Flags are the picks. Green means the form is done.</Line>
         </div>
         <p className="text-xs py-3" style={{ margin: 0, color: 'var(--text-secondary)' }}>Times are usual ones since this page was opened.</p>
       </div>

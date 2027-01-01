@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, Flag, LayoutGrid, LoaderCircle, Monitor, Pencil, Plus, TriangleAlert, Undo2, UserPlus, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, Flag, LayoutGrid, LoaderCircle, Monitor, QrCode, Settings2, SquareArrowOutUpRight, Pencil, Plus, TriangleAlert, Undo2, UserPlus, X } from 'lucide-react'
 import Button from '../ui/Button.jsx'
 import Toggle from '../ui/Toggle.jsx'
 import { useMediaQuery } from '../../hooks/useMediaQuery.js'
@@ -7,6 +8,9 @@ import { fieldStyle, PanelSection, Row, Segmented } from '../tools/controls.jsx'
 import PickStage from './PickStage.jsx'
 import PickSetup from './PickSetup.jsx'
 import PickCheck from './PickCheck.jsx'
+import PickEvent from './PickEvent.jsx'
+import Stepper from './Stepper.jsx'
+import { onlyHere, picksUrl } from '../../utils/boothApi.js'
 
 // The photographer's side of picking photos with a customer.
 
@@ -17,11 +21,11 @@ const numbersText = list => `${list.length === 1 ? 'Number' : 'Numbers'} ${list.
 
 function Person({ person, photos, on, state, first, onOpen, flat }) {
   const picking = state.draft?.person === person.id && !state.draft.look
-  const text = picking ? 'Picking now' : person.picks ? `Picked ${person.picks.ids.length} of ${photos.length}` : first ? `${many(photos.length, 'new photo')}` : 'Not picked yet'
+  const text = picking ? 'Picking now' : person.code?.done ? (person.code.done.number ? `Order ${person.code.done.number}` : 'Form done') : person.picks ? `Picked ${person.picks.ids.length} of ${photos.length}${person.code ? ', no form' : ''}` : first ? `${many(photos.length, 'new photo')}` : 'Not picked yet'
   return (
     <button type="button" aria-pressed={on} onClick={onOpen} data-testid="pick-person" className={`flex items-center gap-3 rounded-xl text-left shrink-0 ${flat ? '' : 'w-full'}`} style={{ padding: flat ? '6px 14px 6px 6px' : 9, whiteSpace: 'nowrap', border: 'none', background: on ? 'var(--surface-raised)' : 'transparent', boxShadow: on ? 'inset 0 0 0 1px var(--border-strong)' : 'none' }}>
       <span className="rounded-md overflow-hidden shrink-0" style={{ width: 42, height: 54, background: 'var(--surface-raised)' }}>{photos[0]?.url && <img src={photos[0].url} alt="" className="w-full h-full object-cover block" />}</span>
-      <span className="min-w-0"><span className="block text-sm" style={{ color: 'var(--text)', fontWeight: on ? 600 : 500 }}>{clock(person.at)}</span><span className="block text-xs" style={{ color: !person.picks && !picking && first ? 'var(--accent)' : 'var(--text-secondary)' }}>{text}</span></span>
+      <span className="min-w-0"><span className="block text-sm" style={{ color: 'var(--text)', fontWeight: on ? 600 : 500 }}>{clock(person.at)}</span>{person.code?.done && <Check size={13} className="inline mr-1" style={{ color: 'var(--success)' }} />}<span className="inline text-xs" style={{ color: !person.picks && !picking && first ? 'var(--accent)' : 'var(--text-secondary)' }}>{text}</span></span>
     </button>
   )
 }
@@ -60,7 +64,7 @@ function OnMonitor({ pick, booth }) {
   )
 }
 
-function DraftPanel({ pick, booth, person }) {
+function DraftPanel({ pick, booth, person, setup }) {
   const { draft, draftPhotos } = pick
   const left = draftPhotos.filter(p => !draft.off.includes(p.id)).length
   const was = person.picks?.ids
@@ -77,6 +81,9 @@ function DraftPanel({ pick, booth, person }) {
             <p className="text-xs" style={muted}>The flags in Lightroom change too when you save.</p>
           </div>
         </PanelSection>
+      )}
+      {setup?.session && setup.extra && !draft.look && !person.code?.done && (
+        <PanelSection><Row label="Free photos"><Stepper value={draft.free ?? setup.free} min={0} max={50} label="free photos" testId="pick-draft-free" onChange={free => pick.edit(d => ({ ...d, free }))} /></Row></PanelSection>
       )}
       <PanelSection title="Keys">
         <div className="flex flex-col gap-1.5">
@@ -98,10 +105,43 @@ function DraftPanel({ pick, booth, person }) {
   )
 }
 
-function SavedPanel({ person, photos }) {
+function CodePanel({ pick, booth, person, photos, setup }) {
+  const { code } = person, showing = pick.showing?.id === person.id
+  if (!code) return setup?.session ? <PanelSection title="Code"><p className="text-sm" style={muted}>These were picked before the codes were set up. Change the picks and save them to get one.</p></PanelSection> : null
+  if (code.done) {
+    const same = code.done.kept.length === person.picks.ids.length && code.done.kept.every(id => person.picks.ids.includes(id))
+    const list = photos.flatMap((p, i) => (code.done.kept.includes(p.id) ? [i + 1] : []))
+    return (
+      <PanelSection title={code.done.number ? `Order ${code.done.number}` : 'Form done'}>
+        <div data-testid="pick-code-done" className="flex flex-col gap-3">
+          <Row label="Filled out"><span>{clock(code.done.at)}</span></Row>
+          <Row label="They want"><b className="font-semibold text-right">{numbersText(list)}</b></Row>
+          {!same && <p className="text-sm rounded-lg px-3 py-2.5" role="status" data-testid="pick-mismatch" style={{ margin: 0, background: 'var(--warning-subtle)', border: '1px solid var(--warning)', color: 'var(--text)' }}>You changed the picks after that. {code.done.number ? `Order ${code.done.number} stays as it was.` : 'Their form stays as it was.'}</p>}
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">{code.done.number && <Link to="/financials?view=orders" style={{ color: 'var(--accent)' }}>See the order</Link>}{setup?.session && <Link to={`/sessions/${setup.session}`} style={{ color: 'var(--accent)' }}>See the form</Link>}</div>
+        </div>
+      </PanelSection>
+    )
+  }
+  const ready = code.token && code.sent === code.want
+  return (
+    <PanelSection title="Their code">
+      {ready ? <div className="flex items-center gap-4" data-testid="pick-code"><b style={{ fontSize: 30, lineHeight: 1.1, letterSpacing: '0.08em', color: 'var(--text)' }}>{code.code}</b><span className="text-sm" style={muted}>Form not done yet</span></div>
+        : <p className="text-sm flex items-center gap-2" style={muted}><LoaderCircle size={15} className="animate-spin" />Making the code</p>}
+      <div className="flex flex-wrap gap-2">
+        {showing ? <Button onClick={pick.hideCode}><span data-testid="pick-code-hide">Back to the slideshow</span></Button>
+          : <Button variant="secondary" disabled={!!pick.draft} onClick={() => { pick.showCode(person.id); if (!booth.screen) booth.start() }}><QrCode size={15} /><span data-testid="pick-code-show">Show their code</span></Button>}
+        {ready && <a href={picksUrl(code.token)} target="_blank" rel="noopener noreferrer" data-testid="pick-code-open" className="inline-flex items-center gap-2 font-medium rounded-lg text-sm px-4 py-2" style={{ border: '1px solid var(--border-strong)', color: 'var(--text)', textDecoration: 'none' }}><SquareArrowOutUpRight size={14} />Fill it out here</a>}
+      </div>
+      {ready && onlyHere() && <p className="text-xs" style={muted}>You&rsquo;re running a test copy, so this code opens on this computer only.</p>}
+    </PanelSection>
+  )
+}
+
+function SavedPanel({ pick, booth, setup, person, photos }) {
   const ids = person.picks.ids, mine = photos.filter(p => ids.includes(p.id)), flagged = mine.filter(p => p.flag).length
   return (
     <>
+      {person.picks.ids.length > 0 && <CodePanel {...{ pick, booth, setup, person, photos }} />}
       <PanelSection title="Saved picks">
         {mine.length > 0 && <div className="flex flex-wrap gap-1.5">{mine.map(p => <span key={p.id} className="rounded overflow-hidden" style={{ width: 52, height: 70, background: 'var(--surface-raised)' }}>{p.url && <img src={p.url} alt="" className="w-full h-full object-cover block" />}</span>)}</div>}
         <Row label="Picked"><span>{clock(person.picks.at)}</span></Row>
@@ -112,10 +152,11 @@ function SavedPanel({ person, photos }) {
   )
 }
 
-export default function PickView({ pick, booth, checking, setChecking }) {
+export default function PickView({ pick, booth, setup, checking, setChecking }) {
   const { state, draft, photos, problems, waiting } = pick
   const [chosen, setChosen] = useState(null)
   const [moving, setMoving] = useState(null) // photo ids
+  const [event, setEvent] = useState(false) // the event panel is open
   const [target, setTarget] = useState('')
   const [closed, setClosed] = useState(() => new Set()) // notices that were closed
   const main = useRef(null)
@@ -144,11 +185,12 @@ export default function PickView({ pick, booth, checking, setChecking }) {
     if (p.action === 'again') pick.again(p.photo)
     else if (p.action === 'choose') pick.choose()
     else if (p.action === 'screen') booth.start()
+    else if (p.action === 'event') { setChecking(false); setEvent(true) }
   }
   if (pick.link !== 'on' || !state) return <PickSetup pick={pick.link === 'on' ? { ...pick, link: 'loading' } : pick} />
 
-  const open = id => { setChosen(id); setMoving(null); main.current?.scrollTo(0, 0) }
-  const begin = look => { setChosen(person.id); setMoving(null); pick.begin(person.id, look) }
+  const open = id => { setEvent(false); setChosen(id); setMoving(null); main.current?.scrollTo(0, 0) }
+  const begin = look => { setEvent(false); setChosen(person.id); setMoving(null); pick.begin(person.id, look) }
   const notice = problems.find(p => !closed.has(p.id))
   const late = new Set(waiting)
   const at = draft && (draft.view === 'two' ? draft.other : draft.at), atNumber = mine.findIndex(p => p.id === at) + 1, atOff = active && draft.off.includes(at)
@@ -176,6 +218,7 @@ export default function PickView({ pick, booth, checking, setChecking }) {
         </div>
         <div className={`p-2.5 flex gap-2 ${flat ? 'shrink-0 items-center' : 'flex-col'}`}>
           {state.next && <p className="text-xs px-2" style={muted} data-testid="pick-next-note">The next photo starts a new person.</p>}
+          <Button variant={setup?.session || !booth.settings ? 'ghost' : 'secondary'} className="min-w-0" onClick={() => { setChecking(false); setEvent(!event) }}><Settings2 size={15} className="shrink-0" /><span className="truncate" style={{ maxWidth: 150 }} data-testid="pick-event-open">{setup?.name || 'Set up codes'}</span></Button>
           <Button variant="secondary" onClick={pick.nextPerson} disabled={!people.length}>{state.next ? <X size={15} /> : <UserPlus size={15} />}<span data-testid="pick-next">{state.next ? 'Never mind' : 'Next person'}</span></Button>
         </div>
       </nav>
@@ -247,8 +290,9 @@ export default function PickView({ pick, booth, checking, setChecking }) {
 
       <aside aria-label="Details" className={`shrink-0 flex flex-col ${stacked ? '' : 'overflow-y-auto'}`} style={{ background: 'var(--surface)', ...(stacked ? { borderTop: '1px solid var(--border)' } : { width: flat ? 320 : 340, borderLeft: '1px solid var(--border)' }) }}>
         {checking ? <PickCheck pick={pick} onFix={fix} onClose={() => setChecking(false)} />
-          : active ? <DraftPanel pick={pick} booth={booth} person={person} />
-            : person?.picks ? <SavedPanel person={person} photos={mine} />
+          : event ? <PickEvent booth={booth} setup={setup} onClose={() => setEvent(false)} />
+          : active ? <DraftPanel pick={pick} booth={booth} setup={setup} person={person} />
+            : person?.picks ? <SavedPanel pick={pick} booth={booth} setup={setup} person={person} photos={mine} />
               : person && <PanelSection last title="Not picked yet"><p className="text-sm" style={muted}>Start picking puts these photos on the monitor, with a number on each. Turn off what they don&rsquo;t like until only their favorites are left.</p></PanelSection>}
       </aside>
       </div>
