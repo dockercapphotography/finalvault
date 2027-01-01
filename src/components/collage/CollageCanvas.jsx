@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeftRight, Expand, FlipHorizontal2, Hand, ImageMinus, Shrink, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowLeftRight, BringToFront, Crop, Expand, FlipHorizontal2, Hand, ImageMinus, SendToBack, Shrink, ZoomIn, ZoomOut } from 'lucide-react'
 import { IconButton } from '../tools/controls.jsx'
 import { clamp } from './engine.js'
 
@@ -21,6 +21,7 @@ export default function CollageCanvas({ editor, version, onPickFor }) {
   const stageRef = useRef(null)
   const canvasRef = useRef(null)
   const toolbarRef = useRef(null)
+  const gripsRef = useRef(null)
   // Things that change many times a second and never need a React render.
   const live = useRef({
     view: 1, frame: 0, pointers: new Map(), grab: null, moved: false, spread: 0,
@@ -74,7 +75,7 @@ export default function CollageCanvas({ editor, version, onPickFor }) {
         const x = b.x * K, y = b.y * K, bw = b.w * K, bh = b.h * K
         const p = c.p && col.pics.get(c.p)
         const waiting = p && !p.cv
-        if (!c.p || (waiting && !p.low)) {
+        if (!c.d && (!c.p || (waiting && !p.low))) {
           g.save()
           g.beginPath()
           g.roundRect(x, y, bw, bh, Math.min(S.rad * K, bw / 2, bh / 2))
@@ -102,7 +103,7 @@ export default function CollageCanvas({ editor, version, onPickFor }) {
           g.fillText(p.status === 'missing' ? "Can't be shown" : 'Loading…', x + bw / 2, y + bh / 2, bw - 8 * dpr)
           g.restore()
         }
-        if (i === editor.sel) {
+        if (i === editor.sel && !c.d) {
           g.strokeStyle = '#fff'
           g.lineWidth = 5 * dpr
           g.strokeRect(x + 2.5 * dpr, y + 2.5 * dpr, bw - 5 * dpr, bh - 5 * dpr)
@@ -146,7 +147,7 @@ export default function CollageCanvas({ editor, version, onPickFor }) {
         if (live.guide.y) { g.moveTo(0, fullH / 2); g.lineTo(fullW, fullH / 2) }
         g.stroke()
       }
-      if (S.cells[live.drop]) {
+      if (S.cells[live.drop] && !col.isPrints) {
         const b = col.rect(S.cells[live.drop])
         g.fillStyle = '#fff6'
         g.fillRect(b.x * K, b.y * K, b.w * K, b.h * K)
@@ -174,7 +175,7 @@ export default function CollageCanvas({ editor, version, onPickFor }) {
 
       const bar = toolbarRef.current, cell = editor.cell
       const onScreen = c => {
-        const b = col.rect(c)
+        const b = c.d ? col.bounds(c) : col.rect(c)
         const l = live.x + b.x * k, t = live.y + b.y * k
         return l < stageW && t < stageH && l + b.w * k > 0 && t + b.h * k > 0 && { l, t, w: b.w * k }
       }
@@ -183,6 +184,25 @@ export default function CollageCanvas({ editor, version, onPickFor }) {
       if (at) {
         bar.style.left = `${clamp(at.l + at.w / 2 - bar.offsetWidth / 2, 6, Math.max(6, stageW - bar.offsetWidth - 6))}px`
         bar.style.top = `${Math.max(4, at.t - bar.offsetHeight - 8)}px`
+      }
+
+      // The frame and handles of a selected print: drawn over the whole stage,
+      // because a print can stick out of the collage.
+      const grips = gripsRef.current, print = cell?.d && !live.hand
+      grips.style.display = print ? '' : 'none'
+      if (print) {
+        const at4 = col.corners(cell).map(([x, y]) => [live.x + x * k, live.y + y * k])
+        const pts = at4.map(p => p.map(v => v.toFixed(1)).join()).join(' ')
+        grips.querySelectorAll('polygon').forEach(el => el.setAttribute('points', pts))
+        grips.querySelectorAll('[data-corner]').forEach(el => { const [x, y] = at4[el.dataset.corner]; el.setAttribute('transform', `translate(${x} ${y})`) })
+        // The turning handle hangs below the middle of the lower edge.
+        const mx = (at4[2][0] + at4[3][0]) / 2, my = (at4[2][1] + at4[3][1]) / 2, a = (col.turn(cell) * Math.PI) / 180
+        let tx = mx - Math.sin(a) * 30, ty = my + Math.cos(a) * 30
+        if (ty > stageH - 14) { tx = mx + Math.sin(a) * 34; ty = my - Math.cos(a) * 34 }
+        grips.querySelector('line').setAttribute('x1', mx); grips.querySelector('line').setAttribute('y1', my)
+        grips.querySelector('line').setAttribute('x2', tx); grips.querySelector('line').setAttribute('y2', ty)
+        grips.querySelector('[data-turn]').setAttribute('transform', `translate(${tx} ${ty})`)
+        grips.querySelector('[data-all]').style.display = editor.framing ? 'none' : ''
       }
 
       // Once it holds still: more detail where the working copies run out.
@@ -277,10 +297,20 @@ export default function CollageCanvas({ editor, version, onPickFor }) {
   }
 
   function onPointerDown(e) {
-    const onCanvas = e.target === canvasRef.current, hand = live.hand || live.space
-    if (!onCanvas && e.target !== stageRef.current) return // a button on top
-    if (!onCanvas && !hand) { editor.clearSelection(); return }
+    const onCanvas = e.target === canvasRef.current, hand = live.hand || live.space, grip = e.target.dataset?.grip
+    if (!onCanvas && e.target !== stageRef.current && !grip) return // a button on top
     const col = editor.collage, p = point(e), i = col.cellAt(p.x, p.y)
+    // A print can be taken by the part that sticks out.
+    if (!onCanvas && !hand && !grip && !(col.isPrints && i >= 0 && i === editor.sel)) { editor.clearSelection(); return }
+    if (grip && live.pointers.size === 0) {
+      const { d } = editor.cell, cx = d.u * col.slideW, cy = d.v * col.S.H
+      live.moved = false
+      live.pressedEmpty = -1
+      live.grab = { grip, cx, cy, from: { ...d }, far: Math.max(1, Math.hypot(p.x - cx, p.y - cy)), at: Math.atan2(p.y - cy, p.x - cx), turn: col.turn(editor.cell) }
+      live.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      stageRef.current.setPointerCapture(e.pointerId)
+      return
+    }
     if (live.pointers.size === 0) {
       if (editor.swapping && i >= 0) { editor.swapWith(i); return }
       live.moved = false
@@ -308,6 +338,7 @@ export default function CollageCanvas({ editor, version, onPickFor }) {
     if (live.pointers.size === 2) {
       const [a, b] = [...live.pointers.values()]
       live.spread = Math.hypot(a.x - b.x, a.y - b.y)
+      live.slant = Math.atan2(a.y - b.y, a.x - b.x)
     }
     draw()
   }
@@ -349,7 +380,20 @@ export default function CollageCanvas({ editor, version, onPickFor }) {
         live.moved = true
       }
       const p = point(e)
-      if (live.grab.divider) {
+      if (live.grab.grip) {
+        const { grip, cx, cy, from: d0, far, at, turn } = live.grab, { d } = editor.cell
+        if (grip === 'turn') {
+          let t = turn + ((Math.atan2(p.y - cy, p.x - cx) - at) * 180) / Math.PI
+          t = ((t + 540) % 360) - 180
+          if (Math.abs(t) < 1.5) t = 0
+          d.t = t - d.a * col.S.pr.tilt
+        } else {
+          const q = clamp(Math.hypot(p.x - cx, p.y - cy) / far, 0.08 / Math.min(d0.w, d0.h), 4 / Math.max(d0.w, d0.h))
+          d.w = d0.w * q
+          d.h = d0.h * q
+        }
+        col.S.pr.touched = true
+      } else if (live.grab.divider) {
         const d = live.grab.divider
         col.resize(d.key, d.i, (d.key === 'cw' ? p.x : p.y) - d.off)
       } else {
@@ -376,13 +420,36 @@ export default function CollageCanvas({ editor, version, onPickFor }) {
       cursor('grabbing')
     }
     live.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
-    const n = live.pointers.size, m = col.place(cell)
-    cell.x -= dx / n / live.view / m.w
-    cell.y -= dy / n / live.view / m.h
+    const n = live.pointers.size
+    if (cell.d && !editor.framing) {
+      const { d } = cell
+      d.u = clamp(d.u + dx / n / live.view / col.slideW, -0.3, col.S.slides + 0.3)
+      d.v = clamp(d.v + dy / n / live.view / col.S.H, -0.3, 1.3)
+      if (n === 2) {
+        const [a, b] = [...live.pointers.values()], spread = Math.hypot(a.x - b.x, a.y - b.y), slant = Math.atan2(a.y - b.y, a.x - b.x)
+        const q = clamp(spread / (live.spread || spread), 0.08 / Math.min(d.w, d.h), 4 / Math.max(d.w, d.h))
+        d.w *= q
+        d.h *= q
+        let by = ((slant - live.slant) * 180) / Math.PI
+        if (by > 180) by -= 360
+        if (by < -180) by += 360
+        d.t = (d.t || 0) + by
+        live.spread = spread
+        live.slant = slant
+      }
+      col.S.pr.touched = true
+      editor.changed()
+      return
+    }
+    // Inside a turned print, left and right are turned too.
+    const a0 = (-col.turn(cell) * Math.PI) / 180, ix = dx * Math.cos(a0) - dy * Math.sin(a0), iy = dx * Math.sin(a0) + dy * Math.cos(a0)
+    const m = col.place(cell)
+    cell.x -= ix / n / live.view / m.w
+    cell.y -= iy / n / live.view / m.h
     col.place(cell)
     if (n === 2) {
       const [a, b] = [...live.pointers.values()], spread = Math.hypot(a.x - b.x, a.y - b.y)
-      if (live.spread > 0) col.zoomTo(cell, (cell.z * spread) / live.spread, point({ clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 }))
+      if (live.spread > 0) col.zoomTo(cell, (cell.z * spread) / live.spread, col.unturn(cell, point({ clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 })))
       live.spread = spread
     }
     editor.changed()
@@ -438,7 +505,7 @@ export default function CollageCanvas({ editor, version, onPickFor }) {
       e.preventDefault()
       if (editor.sel !== i || editor.overlay !== null) editor.select({ cell: i })
       const delta = clamp(e.deltaY * unit, -120, 120) * 0.002
-      editor.edit(() => col.zoomTo(cell, cell.z * Math.exp(-delta), p), `wheel${i}`)
+      editor.edit(() => col.zoomTo(cell, cell.z * Math.exp(-delta), col.unturn(cell, p)), `wheel${i}`)
     }
     // Safari on a Mac sends its own events for a trackpad pinch. An iPhone
     // sends them too, but there the fingers are followed one by one.
@@ -470,7 +537,8 @@ export default function CollageCanvas({ editor, version, onPickFor }) {
     const d = col.dividerAt(p.x, p.y, slack(e))
     if (d) { editor.edit(S => { S[d.key].fill(1) }); return }
     const cell = col.S.cells[col.cellAt(p.x, p.y)]
-    if (cell?.p) editor.edit(() => { cell.z = 1; cell.x = cell.y = 0.5 })
+    if (cell?.d) editor.setFraming(!editor.framing)
+    else if (cell?.p) editor.edit(() => { cell.z = 1; cell.x = cell.y = 0.5 })
   }
 
   function onKeyDown(e) {
@@ -478,7 +546,7 @@ export default function CollageCanvas({ editor, version, onPickFor }) {
     const step = e.shiftKey ? 40 : 8
     const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key]
     const remove = e.key === 'Delete' || e.key === 'Backspace'
-    if (e.altKey && move && cell) {
+    if (e.altKey && move && cell && !cell.d) {
       e.preventDefault()
       const isCol = move[0] !== 0, key = isCol ? 'cw' : 'rh', i = isCol ? cell.c + cell.w - 1 : cell.r + cell.h - 1
       if (i + 1 < S[key].length && !col.isSeam(isCol, i)) {
@@ -501,11 +569,12 @@ export default function CollageCanvas({ editor, version, onPickFor }) {
     } else if (e.key === 'Enter' || (editor.sel < 0 && move)) {
       e.preventDefault()
       editor.select({ cell: (editor.sel + 1) % S.cells.length })
-    } else if (e.key === 'Escape') editor.clearSelection()
+    } else if (e.key === 'Escape') { if (editor.framing) editor.setFraming(false); else editor.clearSelection() }
     else if (cell?.p) {
       if (move) {
         e.preventDefault()
-        editor.edit(() => { const m = col.place(cell); cell.x -= move[0] / m.w; cell.y -= move[1] / m.h }, `key${editor.sel}`)
+        if (cell.d && !editor.framing) editor.movePrint({ u: cell.d.u + move[0] / col.slideW, v: cell.d.v + move[1] / S.H }, `key${editor.sel}`)
+        else editor.edit(() => { const m = col.place(cell); cell.x -= move[0] / m.w; cell.y -= move[1] / m.h }, `key${editor.sel}`)
       } else if (['+', '=', '-'].includes(e.key)) {
         e.preventDefault()
         editor.edit(() => col.zoomTo(cell, cell.z * (e.key === '-' ? 1 / 1.05 : 1.05)), `key${editor.sel}`)
@@ -524,7 +593,8 @@ export default function CollageCanvas({ editor, version, onPickFor }) {
     const p = point(e), i = editor.collage.cellAt(p.x, p.y), id = e.dataTransfer.getData('text/x-collage-photo')
     live.drop = -1
     draw()
-    if (id) { if (i >= 0) editor.put(id, i) } else if (e.dataTransfer.files.length) editor.addFiles(e.dataTransfer.files, i)
+    if (id && editor.collage.isPrints) editor.put(id, -1, { u: p.x / editor.collage.slideW, v: p.y / editor.S.H })
+    else if (id) { if (i >= 0) editor.put(id, i) } else if (e.dataTransfer.files.length) editor.addFiles(e.dataTransfer.files, i)
   }
 
   const act = fn => () => editor.edit(() => fn(editor.cell))
@@ -540,10 +610,37 @@ export default function CollageCanvas({ editor, version, onPickFor }) {
         style={{ position: 'absolute', touchAction: 'none', cursor: 'grab', boxShadow: '0 1px 3px rgba(0,0,0,0.2), 0 8px 28px rgba(0,0,0,0.2)' }}
         onPointerLeave={() => { if (live.hover) { live.hover = null; draw() } }}
         onDoubleClick={onDoubleClick} onKeyDown={onKeyDown} />
+      <svg ref={gripsRef} className="absolute inset-0 w-full h-full" style={{ display: 'none', pointerEvents: 'none', overflow: 'hidden' }} data-testid="collage-grips">
+        <polygon fill="none" stroke="#fff" strokeWidth="5" strokeOpacity="0.9" />
+        <polygon fill="none" stroke={ACCENT} strokeWidth="2.5" strokeDasharray={editor.framing ? '7 5' : undefined} />
+        <g data-all="">
+          <line stroke={ACCENT} strokeWidth="2" />
+          {[0, 1, 2, 3].map(i => (
+            <g key={i} data-corner={i}>
+              <circle r={coarse ? 22 : 14} fill="transparent" data-grip="size" style={{ pointerEvents: 'auto', cursor: i % 2 ? 'nesw-resize' : 'nwse-resize', touchAction: 'none' }} />
+              <circle r="6.5" fill="#fff" stroke={ACCENT} strokeWidth="2.5" />
+            </g>
+          ))}
+          <g data-turn="">
+            <circle r={coarse ? 22 : 14} fill="transparent" data-grip="turn" data-testid="collage-turn" style={{ pointerEvents: 'auto', cursor: 'grab', touchAction: 'none' }} />
+            <circle r="8" fill={ACCENT} stroke="#fff" strokeWidth="2.5" />
+          </g>
+        </g>
+      </svg>
       <div ref={toolbarRef} role="toolbar" aria-label="Photo tools" className="absolute flex gap-0.5 p-1 rounded-xl" data-testid="collage-photo-toolbar"
         style={{ visibility: 'hidden', width: 'max-content', background: 'var(--surface)', boxShadow: '0 1px 3px rgba(0,0,0,0.25), 0 4px 14px rgba(0,0,0,0.18)' }}>
-        <IconButton size={size} icon={Expand} label="Fill the cell" onClick={act(c => { c.z = 1; c.x = c.y = 0.5 })} />
-        <IconButton size={size} icon={Shrink} label="Fit the whole photo" onClick={act(c => { c.z = 0 })} />
+        {editor.cell?.d ? (
+          <>
+            <IconButton size={size} icon={Crop} label="Move the photo inside its edge" active={editor.framing} onClick={() => editor.setFraming(!editor.framing)} />
+            <IconButton size={size} icon={BringToFront} label="Bring to the front" onClick={() => editor.pile(true)} />
+            <IconButton size={size} icon={SendToBack} label="Send to the back" onClick={() => editor.pile(false)} />
+          </>
+        ) : (
+          <>
+            <IconButton size={size} icon={Expand} label="Fill the cell" onClick={act(c => { c.z = 1; c.x = c.y = 0.5 })} />
+            <IconButton size={size} icon={Shrink} label="Fit the whole photo" onClick={act(c => { c.z = 0 })} />
+          </>
+        )}
         <IconButton size={size} icon={FlipHorizontal2} label="Flip" onClick={act(c => { c.f = !c.f })} />
         <IconButton size={size} icon={ArrowLeftRight} label="Swap with another photo" active={editor.swapping} onClick={() => editor.startSwap()} />
         <IconButton size={size} icon={ImageMinus} label="Take photo out" onClick={() => editor.takeOut()} />

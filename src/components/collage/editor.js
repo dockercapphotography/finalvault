@@ -8,6 +8,8 @@ import * as store from './store.js'
 
 // Passed where a cell number goes: split the new photo across slides instead.
 export const SPLIT = 'split'
+// Or make it scattered prints with these photos.
+export const PRINTS = 'prints'
 
 export class CollageEditor extends ProjectEditor {
   constructor(userId, id) {
@@ -18,6 +20,7 @@ export class CollageEditor extends ProjectEditor {
     this.logoSlide = 0
     this.slide = -1 // slide shown alone, -1 = all
     this.swapping = false
+    this.framing = false // a print: dragging moves the photo inside its edge
     this.tab = 'layout'
   }
 
@@ -39,6 +42,7 @@ export class CollageEditor extends ProjectEditor {
 
   changed() {
     this.settle()
+    if (this.sel >= this.S.cells.length) this.sel = -1
     if (this.slide >= this.S.slides || this.S.slides < 2) this.slide = -1
     if (this.logoSlide >= this.S.slides) this.logoSlide = 0
     this.save()
@@ -75,6 +79,23 @@ export class CollageEditor extends ProjectEditor {
     this.mark()
     added.forEach(p => this.pics.set(p.id, p))
     if (at === SPLIT) { this.split(ids[0]); return }
+    if (at === PRINTS) {
+      this.collage.makePrints()
+      this.sel = -1
+      this.changed()
+      this.say(this.S.slides > 1 ? `Spread over ${this.S.slides} slides. Drag a print to move it, or use Shuffle.` : 'Drag a print to move it. Shuffle arranges them again.')
+      return
+    }
+    if (this.collage.isPrints) {
+      const { touched } = this.S.pr
+      this.sel = -1
+      this.collage.autofill(ids.filter(id => this.collage.spare().includes(id)))
+      if (first) this.say('Drag a print to move it. Shuffle arranges them again.')
+      else if (touched) this.say('Added where there was room. Shuffle arranges everything again.')
+      else this.hush()
+      this.changed()
+      return
+    }
     const left = ids.filter(id => this.collage.spare().includes(id))
     if (at >= 0 && this.S.cells[at] && left.length) this.collage.setPhoto(this.S.cells[at], left.shift())
     this.collage.autofill(left)
@@ -86,8 +107,18 @@ export class CollageEditor extends ProjectEditor {
   }
 
   // Puts a photo from the strip into a cell (the first empty one if none).
-  put(id, index = this.sel) {
+  put(id, index = this.sel, at) {
     const cells = this.S.cells
+    if (this.collage.isPrints) {
+      const i = cells.findIndex(c => c.p === id)
+      if (i >= 0) return this.select({ cell: i })
+      this.mark()
+      this.collage.addPrints([id])
+      const c = cells === this.S.cells ? cells[cells.length - 1] : this.S.cells.find(x => x.p === id)
+      if (at) { Object.assign(c.d, at); this.S.pr.touched = true }
+      this.sel = this.S.cells.indexOf(c)
+      return this.changed()
+    }
     const i = index >= 0 ? index : cells.findIndex(c => !c.p)
     if (!cells[i]) return this.say('Select a cell first, then choose a photo.')
     const from = cells.findIndex(c => c.p === id)
@@ -140,6 +171,7 @@ export class CollageEditor extends ProjectEditor {
   // ── Selection ───────────────────────────────────────────────────────────
 
   select({ cell = -1, overlay = null, slide }) {
+    if (cell !== this.sel) this.framing = false
     this.sel = cell
     this.overlay = overlay
     if (slide !== undefined) this.logoSlide = slide
@@ -181,10 +213,49 @@ export class CollageEditor extends ProjectEditor {
 
   takeOut() {
     if (!this.cell?.p) return
-    this.edit((_, c) => c.setPhoto(this.cell, null))
+    const print = this.collage.isPrints
+    this.edit((s, c) => { c.setPhoto(this.cell, null); if (print) s.pr.touched = true })
+    if (print) this.select({})
     this.swapping = false
     this.say('Moved to the photo strip.', { undo: () => this.undo() })
   }
+
+  // ── Scattered prints ────────────────────────────────────────────────────
+
+  setKind(kind) {
+    if ((kind === 'prints') === this.collage.isPrints) return
+    const { slides } = this.S
+    this.select({})
+    this.slide = -1
+    this.edit((_, c) => (kind === 'prints' ? c.makePrints() : c.makeGrid()))
+    if (this.S.slides !== slides) this.say(`Spread over ${this.S.slides} slides. Change that under Carousel.`, { undo: () => this.undo() })
+    else if (kind === 'grid') this.sayWaiting()
+  }
+
+  shuffle() {
+    if (this.collage.isPrints) this.select({})
+    this.edit((_, c) => c.shuffle())
+  }
+
+  // Changes the place of the selected print.
+  movePrint(patch, tag) {
+    this.edit(s => { Object.assign(this.cell.d, patch); s.pr.touched = true }, tag)
+  }
+
+  // To the top or the bottom of the pile.
+  pile(top) {
+    const c = this.cell
+    this.edit(s => {
+      s.cells = s.cells.filter(x => x !== c)
+      if (top) s.cells.push(c)
+      else s.cells.unshift(c)
+      s.pr.touched = true
+    })
+    this.sel = this.S.cells.indexOf(c)
+    this.notify()
+  }
+
+  setFraming(on) { this.framing = on; this.notify() }
 
   // ── Layout ──────────────────────────────────────────────────────────────
 
@@ -304,7 +375,8 @@ export class CollageEditor extends ProjectEditor {
 
   setSize(w, h) {
     if (w === this.collage.slideW && h === this.S.H) return
-    this.edit(S => { S.W = w * S.slides; S.H = h })
+    if (this.collage.isPrints) this.select({})
+    this.edit((_, c) => c.setSize(w, h))
   }
 
   // ── Text and logo ───────────────────────────────────────────────────────

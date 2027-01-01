@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { GalleryHorizontal, ImagePlus, LayoutGrid, Palette, Plus, Shuffle, Stamp, Trash2, Type, X } from 'lucide-react'
+import { BringToFront, GalleryHorizontal, ImagePlus, LayoutGrid, Palette, Plus, SendToBack, Shuffle, Stamp, Trash2, Type, X } from 'lucide-react'
 import Button from '../ui/Button.jsx'
 import Toggle from '../ui/Toggle.jsx'
 import {
-  ColorRow, Disclosure, IconButton, PanelSection, PanelTabs, RangeRow, Row, SelectRow, StepperRow, fieldStyle,
+  ColorRow, Disclosure, IconButton, PanelSection, PanelTabs, RangeRow, Row, Segmented, SelectRow, StepperRow, fieldStyle,
 } from '../tools/controls.jsx'
 import { SPLIT } from './editor.js'
 import PhotoThumb from './PhotoThumb.jsx'
@@ -168,25 +168,43 @@ function SplitOnePhoto({ editor, onPickFor }) {
   )
 }
 
+// How all prints lie together.
+function PrintsLayout({ editor }) {
+  const { pr } = editor.S, n = editor.collage.placed().length
+  const set = key => v => editor.edit(s => { s.pr[key] = Math.round(v) }, `pr-${key}`)
+  return (
+    <PanelSection>
+      <Button variant="secondary" disabled={!n} onClick={() => editor.shuffle()}><Shuffle size={15} /><span data-testid="collage-shuffle">Shuffle</span></Button>
+      <RangeRow label="Size" id="pr-size" min={60} max={160} value={pr.size} onChange={set('size')} format={v => `${Math.round(v)}%`} />
+      <RangeRow label="Tilt" id="pr-tilt" min={0} max={30} value={pr.tilt} onChange={set('tilt')} />
+      <p style={note}>Drag a print to move it, and use its corners to resize or the handle below it to turn it. Fewer photos make larger prints.</p>
+    </PanelSection>
+  )
+}
+
 function LayoutTab({ editor, onPickFor }) {
-  const S = editor.S
+  const S = editor.S, prints = editor.collage.isPrints
   return (
     <>
       <PanelSection>
+        <Segmented label="Kind of collage" options={[['grid', 'Grid'], ['prints', 'Scattered prints']]} value={S.kind} onChange={v => editor.setKind(v)} />
+      </PanelSection>
+      {prints ? <PrintsLayout editor={editor} /> : <PanelSection>
         <PresetGrid editor={editor} />
         <StepperRow label="Columns" value={S.cols} onStep={d => editor.resizeGrid('cols', d)} testId="collage-cols" />
         <StepperRow label="Rows" value={S.rows} onStep={d => editor.resizeGrid('rows', d)} testId="collage-rows" />
         <div className="grid grid-cols-2 gap-2">
-          <Button variant="secondary" disabled={editor.collage.placed().length < 2} onClick={() => editor.edit((_, c) => c.shuffle())}><Shuffle size={15} />Shuffle</Button>
+          <Button variant="secondary" disabled={editor.collage.placed().length < 2} onClick={() => editor.shuffle()}><Shuffle size={15} />Shuffle</Button>
           <Button variant="secondary" disabled={editor.collage.isEven} onClick={() => editor.edit(s => { s.cw.fill(1); s.rh.fill(1) })}>Even out</Button>
         </div>
-      </PanelSection>
+      </PanelSection>}
       <PanelSection title="Size">
         <SizePicker editor={editor} />
       </PanelSection>
       <PanelSection title="Carousel">
         <StepperRow label="Slides" value={S.slides} onStep={d => editor.setSlides(d)} testId="collage-slides" />
-        <SplitOnePhoto editor={editor} onPickFor={onPickFor} />
+        {prints ? <p style={note}>Prints run on from one slide to the next. Export can also make a video that scrolls past all of them.</p>
+          : <SplitOnePhoto editor={editor} onPickFor={onPickFor} />}
       </PanelSection>
       <PanelSection last>
         <Disclosure label="Saved layouts"><SavedLayouts editor={editor} /></Disclosure>
@@ -209,11 +227,22 @@ function StyleTab({ editor }) {
   }
   return (
     <>
-      <PanelSection title="Spacing">
+      {editor.collage.isPrints ? (
+        <PanelSection title="Paper edge">
+          <RangeRow label="Width" id="pr-edge" min={0} max={15} step={0.5} value={S.pr.edge} onChange={v => editor.edit(s => { s.pr.edge = v }, 'pr-edge')} />
+          {S.pr.edge > 0 && (
+            <>
+              <Toggle checked={S.pr.lip} onChange={v => editor.edit(s => { s.pr.lip = v })} label="Wider at the bottom" testId="collage-lip" />
+              <ColorRow label="Color" id="pr-color" value={S.pr.color} onChange={v => editor.edit(s => { s.pr.color = v }, 'pr-color')} />
+            </>
+          )}
+          <RangeRow label="Shadow" id="pr-shadow" min={0} max={100} value={S.pr.shadow} onChange={v => editor.edit(s => { s.pr.shadow = Math.round(v) }, 'pr-shadow')} />
+        </PanelSection>
+      ) : <PanelSection title="Spacing">
         <RangeRow label="Between" id="c-gap" min={0} max={Math.max(most(0.12), S.gap)} value={S.gap} onChange={v => editor.edit(s => { s.gap = Math.round(v) }, 'gap')} />
         <RangeRow label="Border" id="c-pad" min={0} max={Math.max(most(0.12), S.pad)} value={S.pad} onChange={v => editor.edit(s => { s.pad = Math.round(v) }, 'pad')} />
         <RangeRow label="Corners" id="c-rad" min={0} max={Math.max(most(0.35), S.rad)} value={S.rad} onChange={v => editor.edit(s => { s.rad = Math.round(v) }, 'rad')} />
-      </PanelSection>
+      </PanelSection>}
       <PanelSection title="Background" last>
         <div className="grid grid-cols-2 gap-2">
           <input type="color" value={S.bg} onChange={e => setBg(e.target.value, 'bg')} aria-label="Background color" style={{ ...fieldStyle, padding: 4, cursor: 'pointer' }} />
@@ -304,6 +333,21 @@ function LogoTab({ editor }) {
   )
 }
 
+function PrintSettings({ editor }) {
+  const { d } = editor.cell, angle = Math.round(editor.collage.turn(editor.cell)), long = Math.max(d.w, d.h)
+  return (
+    <PanelSection title="Print">
+      <RangeRow label="Size" id="d-size" min={10} max={200} value={long * 100} format={v => `${Math.round(v)}%`}
+        onChange={v => editor.movePrint({ w: (d.w * v) / 100 / long, h: (d.h * v) / 100 / long }, `d-size${editor.sel}`)} />
+      <RangeRow label="Turn" id="d-turn" min={-90} max={90} value={angle} format={v => `${Math.round(v)}°`} onChange={v => editor.movePrint({ t: v - d.a * editor.S.pr.tilt }, `d-turn${editor.sel}`)} />
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="secondary" onClick={() => editor.pile(true)}><BringToFront size={15} />To front</Button>
+        <Button variant="secondary" onClick={() => editor.pile(false)}><SendToBack size={15} />To back</Button>
+      </div>
+    </PanelSection>
+  )
+}
+
 function PhotoSettings({ editor, onPickFor }) {
   const cell = editor.cell, col = editor.collage
   const pic = cell.p && editor.pics.get(cell.p)
@@ -325,15 +369,18 @@ function PhotoSettings({ editor, onPickFor }) {
   const low = col.minZoom(cell), enlarged = col.place(cell).s * editor.S.scale
   const adjust = key => v => editor.edit(() => { info.adj[key] = Math.round(v) }, `adj-${key}`)
   const setCap = (key, tag) => v => editor.edit(s => { s.cap[key] = v }, tag)
+  const print = !!cell.d, onEdge = print && editor.S.pr.lip && editor.S.pr.edge > 0
   return (
     <>
-      <PanelSection>
+      {print && <PrintSettings editor={editor} />}
+      <PanelSection title={print ? 'Photo inside the print' : undefined}>
         <RangeRow label="Zoom" id="p-zoom" min={0} max={1000} value={(1000 * Math.log(cell.z / low)) / Math.log(MAX_ZOOM / low)}
           format={() => `${Math.round(cell.z * 100)}%`} onChange={v => editor.edit(() => col.zoomTo(cell, low * Math.pow(MAX_ZOOM / low, v / 1000)), `zoom${editor.sel}`)} />
+        {print && <Button variant="secondary" onClick={() => editor.setFraming(!editor.framing)}><span data-testid="collage-framing">{editor.framing ? 'Done moving the photo' : 'Move the photo inside'}</span></Button>}
         {pic.cv && enlarged > 1.05 && <p style={{ ...note, color: '#92400e' }}>Enlarged to {Math.round(enlarged * 100)}% of its real pixels, so it may look soft.</p>}
         <p className="truncate" style={note} title={pic.name}>{pic.galleryTitle ? `From ${pic.galleryTitle}` : 'Uploaded'}, {pic.name}</p>
       </PanelSection>
-      {col.isSplit ? (
+      {print ? null : col.isSplit ? (
         <PanelSection title="Carousel">
           <StepperRow label="Slides" value={editor.S.slides} onStep={d => editor.setSlides(d)} testId="collage-split-slides" />
           <p style={note}>The dashed lines are where one slide ends and the next begins. Export makes one image per slide, numbered in order.</p>
@@ -348,11 +395,13 @@ function PhotoSettings({ editor, onPickFor }) {
           onChange={e => editor.edit(() => { info.cap = e.target.value }, `cap${cell.p}`)} />
         <Disclosure label="Style for all captions">
           <SelectRow label="Font" id="cap-font" value={cap.font} options={FONT_OPTIONS} onChange={setCap('font')} />
+          {onEdge ? <p style={note}>Captions are written on the paper edge, below the photo.</p> : <>
           <ColorRow label="Color" id="cap-color" value={cap.color} onChange={setCap('color', 'cap-color')} />
           <SelectRow label="Effect" id="cap-fx" value={cap.fx} options={EFFECTS} onChange={setCap('fx')} />
           <SelectRow label="Position" id="cap-pos" value={cap.pos} onChange={setCap('pos')}
             options={[['bl', 'Bottom left'], ['bc', 'Bottom center'], ['br', 'Bottom right'], ['tl', 'Top left'], ['tc', 'Top center'], ['tr', 'Top right']]} />
           <RangeRow label="Size" id="cap-size" min={8} max={300} value={cap.size} onChange={setCap('size', 'cap-size')} />
+          </>}
           <Toggle checked={cap.on} onChange={setCap('on')} label="Show captions" />
         </Disclosure>
       </PanelSection>
@@ -365,7 +414,7 @@ function PhotoSettings({ editor, onPickFor }) {
           editor.say('Used on every photo.', { undo: () => editor.undo() })
         }}>Use on all photos</Button>
       </PanelSection>
-      {!col.isSplit && spans}
+      {!col.isSplit && !print && spans}
     </>
   )
 }
@@ -381,7 +430,7 @@ export default function CollagePanel({ editor, onPickFor }) {
     return (
       <>
         <div className="sticky top-0 z-10 flex items-center justify-between shrink-0" style={{ height: 52, padding: '0 8px 0 20px', background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
-          <h2 className="text-sm font-semibold" style={{ margin: 0, color: 'var(--text)' }}>{editor.cell.p ? 'Photo' : 'Empty cell'}</h2>
+          <h2 className="text-sm font-semibold" style={{ margin: 0, color: 'var(--text)' }}>{editor.cell.d ? 'Print' : editor.cell.p ? 'Photo' : 'Empty cell'}</h2>
           <Button variant="ghost" onClick={() => editor.clearSelection()}><span style={{ color: 'var(--accent)' }}>Done</span></Button>
         </div>
         <PhotoSettings editor={editor} onPickFor={onPickFor} />

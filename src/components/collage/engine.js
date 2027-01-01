@@ -1,3 +1,5 @@
+import { freeSpot, freshPrints, scatter, tidyPrints, tidySpot } from './prints.js'
+
 // Collage maker: the engine (geometry, drawing, layout changes).
 //
 // Plain JavaScript with no page elements in it, so the preview, the export
@@ -51,6 +53,7 @@ export const MAX_COLS = 20
 export const MAX_ROWS = 10
 export const MAX_SLIDES = 10
 
+const PRINTS_BG = '#dfe3e9'
 const newCell = (c, r) => ({ c, r, w: 1, h: 1, p: null, z: 1, x: 0.5, y: 0.5, f: false })
 const overlaps = (a, b) => a.c < b.c + b.w && b.c < a.c + a.w && a.r < b.r + b.h && b.r < a.r + a.h
 const sum = list => list.reduce((a, b) => a + b, 0)
@@ -63,6 +66,9 @@ export function freshState() {
     texts: [],
     wm: { on: true, size: 18, op: 75, x: 0.87, y: 0.95, tint: 'none', src: 'main' },
     cells: [0, 1, 2, 3].map(i => newCell(i % 2, i >> 1)),
+    // kind 'prints': scattered prints instead of a grid, see prints.js.
+    // at: their places at the other sizes, grid: the grid they came from.
+    kind: 'grid', pr: freshPrints(), at: {}, grid: null,
   }
 }
 
@@ -133,6 +139,18 @@ export function tidyState(input) {
     on: wm.on !== false, size: num(wm.size, 2, 100, 18), op: int(wm.op, 5, 100, 75),
     x: num(wm.x, 0, 1, 0.87), y: num(wm.y, 0, 1, 0.95),
     tint: one(wm.tint, ['none', '#ffffff', '#000000'], 'none'), src: one(wm.src, ['main', 'dark'], 'main'),
+  }
+
+  S.kind = o.kind === 'prints' ? 'prints' : 'grid'
+  S.pr = tidyPrints(o.pr, num, hex)
+  S.grid = o.grid && typeof o.grid === 'object' ? o.grid : null
+  S.at = {}
+  if (S.kind === 'prints') {
+    S.cells = (Array.isArray(o.cells) ? o.cells : []).slice(0, 300).map(c => ({ ...newCell(0, 0), p: typeof c?.p === 'string' ? c.p : null, ...frame(c), f: !!c?.f, d: tidySpot(c?.d, num) }))
+    for (const [k, list] of Object.entries(o.at && typeof o.at === 'object' ? o.at : {})) {
+      if (/^\d+x\d+$/.test(k) && Array.isArray(list)) S.at[k] = list.slice(0, 300).map(v => ({ id: String(v?.id || ''), d: tidySpot(v?.d, num) }))
+    }
+    return S
   }
 
   S.cells = []
@@ -228,6 +246,7 @@ export class Collage {
 
   get slideW() { return this.S.W / this.S.slides }
   get sizeKey() { return `${this.S.W}x${this.S.H}` }
+  get isPrints() { return this.S.kind === 'prints' }
   get hasPhotos() { return this.S.cells.some(c => c.p) }
 
   // In a carousel whose columns divide evenly into slides, every slide edge
@@ -263,7 +282,114 @@ export class Collage {
 
   isSeam(isCol, i) { return this.groups(isCol) > 1 && (i + 1) % (this.S.cols / this.S.slides) === 0 }
 
+  // ── Scattered prints ────────────────────────────────────────────────────
+
+  // The whole print with its paper edge, before it is turned.
+  paper(c) {
+    const q = (this.slideW * this.S.pr.size) / 100, w = c.d.w * q, h = c.d.h * q
+    const x = c.d.u * this.slideW - w / 2, y = c.d.v * this.S.H - h / 2
+    const edge = (Math.min(w, h) * this.S.pr.edge) / 100
+    return { x, y, w, h, edge, lip: this.S.pr.lip ? Math.max(edge, Math.min(w, h) * 0.02) * 2.6 : edge }
+  }
+  // In degrees.
+  turn(c) { return c.d ? c.d.a * this.S.pr.tilt + (c.d.t || 0) : 0 }
+
+  // The corners of a cell or print on the canvas.
+  corners(c) {
+    const b = c.d ? this.paper(c) : this.rect(c), a = (this.turn(c) * Math.PI) / 180
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2, cos = Math.cos(a), sin = Math.sin(a)
+    return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => {
+      const x = (i * b.w) / 2, y = (j * b.h) / 2
+      return [cx + x * cos - y * sin, cy + x * sin + y * cos]
+    })
+  }
+  bounds(c) {
+    const p = this.corners(c), xs = p.map(q => q[0]), ys = p.map(q => q[1]), x = Math.min(...xs), y = Math.min(...ys)
+    return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }
+  }
+  // A point on the canvas as if the print weren't turned.
+  unturn(c, pt) {
+    if (!c.d) return pt
+    const a = (-this.turn(c) * Math.PI) / 180, cx = c.d.u * this.slideW, cy = c.d.v * this.S.H, x = pt.x - cx, y = pt.y - cy
+    return { x: cx + x * Math.cos(a) - y * Math.sin(a), y: cy + x * Math.sin(a) + y * Math.cos(a) }
+  }
+
+  get tall() { return this.S.H / this.slideW }
+  shapes(ids) { return ids.map(id => { const p = this.pics.get(id); return { id, ar: p ? p.w / p.h : 0.75 } }) }
+
+  newPrint(id, d) {
+    const c = { ...newCell(0, 0), d }
+    this.setPhoto(c, id)
+    // Faces are mostly in the upper part of a photo.
+    const p = this.pics.get(id), r = this.photo(id)
+    if (p && r.w.z === 1 && r.w.x === 0.5 && r.w.y === 0.5) { r.w = { z: 1, x: 0.5, y: p.h > p.w ? 0.32 : 0.42 }; this.setPhoto(c, id) }
+    return c
+  }
+
+  // Lays all photos out again. seed: another arrangement.
+  spread(ids = [...this.placed(), ...this.spare()], seed = this.S.pr.seed) {
+    const S = this.S
+    Object.assign(S.pr, { seed, touched: false })
+    S.at = {}
+    S.cells = scatter(this.shapes(ids), S.slides, this.tall, seed).map(({ id, d }) => this.newPrint(id, d))
+  }
+
+  // Photos that were added. Nothing moved by hand yet: arrange all of them
+  // again. Otherwise they go where there is room.
+  addPrints(ids) {
+    const S = this.S
+    if (!ids.length) return
+    if (!S.pr.touched) { this.spread([...this.placed(), ...ids]); return }
+    for (const id of ids) S.cells.push(this.newPrint(id, freeSpot(S.cells.map(c => c.d), S.slides, this.tall)))
+  }
+
+  makePrints() {
+    const S = this.S, ids = [...this.placed(), ...this.spare()]
+    if (!this.isPrints) S.grid = { cols: S.cols, rows: S.rows, cw: S.cw, rh: S.rh, cells: S.cells.map(({ c, r, w, h }) => ({ c, r, w, h })), slides: S.slides }
+    S.kind = 'prints'
+    // White paper would disappear on a white background.
+    if (S.bg === '#ffffff') S.bg = PRINTS_BG
+    if (S.slides === 1 && ids.length > 9) { const w = S.W; S.slides = clamp(Math.round(ids.length / 6.5), 2, MAX_SLIDES); S.W = w * S.slides }
+    this.spread(ids, 1 + Math.floor(Math.random() * 1e9))
+  }
+
+  // Back to the grid it came from, or one with room for all photos.
+  makeGrid() {
+    const S = this.S, ids = [...this.placed(), ...this.spare()], was = S.grid
+    S.kind = 'grid'
+    S.grid = null
+    S.at = {}
+    if (S.bg === PRINTS_BG) S.bg = '#ffffff'
+    if (was && was.slides === S.slides) {
+      Object.assign(S, { cols: was.cols, rows: was.rows, cw: was.cw, rh: was.rh, cells: was.cells.map(c => ({ ...newCell(c.c, c.r), w: c.w, h: c.h })) })
+      plug(S)
+      this.autofill(ids)
+      return
+    }
+    const equal = PRESETS.filter(p => p.cells.length === p.cols * p.rows && p.cols * S.slides <= MAX_COLS).sort((a, b) => a.cells.length - b.cells.length)
+    this.usePreset(equal.find(p => p.cells.length * S.slides >= ids.length) || equal[equal.length - 1])
+  }
+
+  // Another size. Prints are laid out for each size on its own.
+  setSize(w, h) {
+    const S = this.S
+    if (this.isPrints) {
+      const at = { ...S.at, [`${this.slideW}x${S.H}`]: S.cells.map(c => ({ id: c.p, d: c.d })) }
+      const ids = this.placed(), { touched } = S.pr, known = at[`${w}x${h}`]
+      Object.assign(S, { W: w * S.slides, H: h })
+      if (known && known.length === ids.length && known.every(k => ids.includes(k.id))) {
+        S.cells = known.map(k => this.newPrint(k.id, k.d))
+      } else this.spread(ids)
+      S.at = at
+      S.pr.touched = touched
+    } else Object.assign(S, { W: w * S.slides, H: h })
+  }
+
   rect(c) {
+    if (c.d) {
+      const b = this.paper(c)
+      return { x: b.x + b.edge, y: b.y + b.edge, w: Math.max(1, b.w - 2 * b.edge), h: Math.max(1, b.h - b.edge - b.lip) }
+    }
     const X = this.axis(true), Y = this.axis(false)
     const x = X[c.c].a, y = Y[c.r].a
     return { x, y, w: X[c.c + c.w - 1].b - x, h: Y[c.r + c.h - 1].b - y }
@@ -331,6 +457,7 @@ export class Collage {
   // Photos nobody touched go back to the framing asked for, whatever shape
   // their cell is now; changed ones are remembered.
   settle() {
+    if (this.isPrints) this.S.cells = this.S.cells.filter(c => c.p && this.pics.has(c.p))
     for (const c of this.S.cells) {
       if (!c.p) continue
       if (!this.pics.has(c.p)) { c.p = null; continue }
@@ -351,6 +478,7 @@ export class Collage {
   placed() { return this.S.cells.map(c => c.p).filter(Boolean) }
 
   autofill(ids) {
+    if (this.isPrints) { this.addPrints(ids); return }
     const empty = this.S.cells.filter(c => !c.p).sort((a, b) => a.r - b.r || a.c - b.c)
     empty.forEach((c, i) => { if (ids[i]) this.setPhoto(c, ids[i]) })
   }
@@ -361,6 +489,7 @@ export class Collage {
   }
 
   shuffle() {
+    if (this.isPrints) { this.spread(undefined, 1 + Math.floor(Math.random() * 1e9)); return }
     const cells = this.S.cells.filter(c => c.p)
     if (cells.length < 2) return
     const ids = cells.map(c => c.p)
@@ -404,12 +533,12 @@ export class Collage {
   }
 
   // One photo that runs on from slide to slide, edge to edge.
-  get isSplit() { return this.S.slides > 1 && this.S.cells.length === 1 && !!this.S.cells[0].p }
+  get isSplit() { return !this.isPrints && this.S.slides > 1 && this.S.cells.length === 1 && !!this.S.cells[0].p }
 
   splitPhoto(id) {
     const S = this.S, w = this.slideW
     S.slides = this.slidesFor(id)
-    Object.assign(S, { W: w * S.slides, cols: 1, rows: 1, cw: [1], rh: [1], pad: 0, rad: 0, cells: [newCell(0, 0)] })
+    Object.assign(S, { kind: 'grid', at: {}, grid: null, W: w * S.slides, cols: 1, rows: 1, cw: [1], rh: [1], pad: 0, rad: 0, cells: [newCell(0, 0)] })
     Object.assign(this.setPhoto(S.cells[0], id), { z: 1, x: 0.5, y: 0.5 })
   }
 
@@ -419,6 +548,7 @@ export class Collage {
     const w = this.slideW, per = S.cols / S.slides
     S.slides = v
     S.W = w * v
+    if (this.isPrints) { this.spread(); return }
     if (Number.isInteger(per) && per * v <= MAX_COLS && per * v !== S.cols) this.setGrid('cols', per * v)
   }
 
@@ -451,6 +581,7 @@ export class Collage {
 
   isPreset(p) {
     const S = this.S
+    if (this.isPrints) return false
     return signature(p.cols * S.slides, p.rows, this.presetCells(p)) ===
       signature(S.cols, S.rows, S.cells.map(c => [c.c, c.r, c.w, c.h]))
   }
@@ -459,6 +590,7 @@ export class Collage {
     const S = this.S
     if (p.cols * S.slides > MAX_COLS) return false
     const ids = [...this.placed(), ...this.spare()]
+    S.kind = 'grid'
     S.cols = p.cols * S.slides
     S.rows = p.rows
     S.cw = Array(S.cols).fill(1)
@@ -475,13 +607,20 @@ export class Collage {
     const ph = this.S.ph
     this.S = tidyState(state)
     this.S.ph = ph
+    if (this.isPrints) {
+      const spots = this.S.cells.map(c => c.d)
+      if (spots.length === ids.length) this.S.cells = spots.map((d, i) => this.newPrint(ids[i], d))
+      else this.spread(ids)
+      this.S.at = {}
+      return
+    }
     this.S.cells.forEach(c => { c.p = null })
     this.autofill(ids)
   }
 
   layoutOnly() {
     const S = JSON.parse(JSON.stringify(this.S))
-    return { ...S, ph: {}, cells: S.cells.map(({ c, r, w, h }) => ({ c, r, w, h })) }
+    return { ...S, ph: {}, at: {}, cells: S.cells.map(({ c, r, w, h, d }) => ({ c, r, w, h, ...(d && { d }) })) }
   }
 
   get isEven() {
@@ -504,6 +643,12 @@ export class Collage {
   // ── What is under a point ───────────────────────────────────────────────
 
   cellAt(x, y) {
+    if (this.isPrints) {
+      return this.S.cells.findLastIndex(c => {
+        const b = this.paper(c), p = this.unturn(c, { x, y })
+        return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h
+      })
+    }
     return this.S.cells.findIndex(c => {
       const r = this.rect(c)
       return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h
@@ -513,6 +658,7 @@ export class Collage {
   // The gap between two columns or rows, unless a merged cell crosses it here.
   dividerAt(x, y, slack) {
     const S = this.S
+    if (this.isPrints) return null
     for (const key of ['cw', 'rh']) {
       const isCol = key === 'cw'
       const a = this.axis(isCol)
@@ -581,6 +727,30 @@ export class Collage {
     return p.tuned
   }
 
+  // A cell, or a print with its paper. src: null while the photo is loading.
+  drawCell(g, k, c, src) {
+    if (!c.d) { if (src) this.drawPhoto(g, k, c, src); return }
+    const b = this.paper(c), pr = this.S.pr, cx = (b.x + b.w / 2) * k, cy = (b.y + b.h / 2) * k
+    g.save()
+    g.translate(cx, cy)
+    g.rotate((this.turn(c) * Math.PI) / 180)
+    g.translate(-cx, -cy)
+    g.save()
+    if (pr.shadow) {
+      // Shadows aren't turned or scaled by the canvas.
+      const q = (Math.min(b.w, b.h) * k) / 100
+      g.shadowColor = `rgba(18,20,32,${(0.2 + pr.shadow / 160).toFixed(3)})`
+      g.shadowBlur = q * (1.5 + pr.shadow / 14)
+      g.shadowOffsetY = q * (0.3 + pr.shadow / 60)
+    }
+    g.fillStyle = pr.edge ? pr.color : '#9ca3af'
+    g.fillRect(b.x * k, b.y * k, b.w * k, b.h * k)
+    g.restore()
+    if (src) this.drawPhoto(g, k, c, src)
+    else if (pr.edge) { const r = this.rect(c); g.fillStyle = '#9ca3af'; g.fillRect(r.x * k, r.y * k, r.w * k, r.h * k) }
+    g.restore()
+  }
+
   drawPhoto(g, k, c, src) {
     const m = this.place(c), b = m.b
     const x0 = Math.max(b.x, m.x), y0 = Math.max(b.y, m.y)
@@ -591,7 +761,7 @@ export class Collage {
     if (w < 1 || h < 1) return
     g.save()
     g.beginPath()
-    const r = Math.min(this.S.rad * k, w / 2, h / 2)
+    const r = this.isPrints ? 0 : Math.min(this.S.rad * k, w / 2, h / 2)
     if (r > 0) g.roundRect(X0, Y0, w, h, r)
     else g.rect(X0, Y0, w, h)
     g.clip()
@@ -614,6 +784,20 @@ export class Collage {
     const t = this.S.cap
     const line = this.S.ph[c.p]?.cap?.trim()
     if (!t.on || !line) return
+    if (c.d && this.S.pr.lip && this.S.pr.edge) {
+      // Written on the wide edge below the photo.
+      const b = this.paper(c), ink = { ...t, color: isLight(this.S.pr.color) ? '#23252b' : '#ffffff', fx: 'none' }
+      measure.font = fontCss(t, 100)
+      const s = Math.min(b.lip * 0.55, ((b.w - 2 * b.edge) / measure.measureText(line).width) * 100)
+      g.save()
+      g.font = fontCss(t, s * k)
+      g.textAlign = 'center'
+      g.textBaseline = 'middle'
+      g.fillStyle = ink.color
+      drawInk(g, line, (b.x + b.w / 2) * k, (b.y + b.h - b.lip * 0.5) * k, s * k, ink)
+      g.restore()
+      return
+    }
     measure.font = fontCss(t, 100)
     const pad = t.size * 0.5 + Math.min(this.S.rad, w / 2, h / 2) * 0.3
     const s = Math.min(t.size, ((w - 2 * pad) / measure.measureText(line).width) * 100, h * 0.5)
@@ -659,9 +843,9 @@ export class Collage {
     g.restore()
   }
 
-  drawOverlays(g, k) {
+  drawOverlays(g, k, logo = true) {
     this.S.texts.forEach((_, i) => this.drawText(g, k, i))
-    if (this.logoOn) this.drawLogo(g, k)
+    if (logo && this.logoOn) this.drawLogo(g, k)
   }
 
   // The whole collage from the working copies.
@@ -670,8 +854,7 @@ export class Collage {
     g.fillRect(0, 0, Math.ceil(this.S.W * k), Math.ceil(this.S.H * k))
     for (const c of this.S.cells) {
       if (!c.p || !this.pics.has(c.p)) continue
-      const src = this.previewImage(c.p)
-      if (src) this.drawPhoto(g, k, c, src)
+      this.drawCell(g, k, c, this.previewImage(c.p))
     }
     this.drawOverlays(g, k)
   }
@@ -688,8 +871,7 @@ export class Collage {
     const copy = new Collage(JSON.parse(JSON.stringify(this.S)), this.pics, this.logo)
     if (key) {
       const [w, h] = key.split('x').map(Number)
-      copy.S.W = w * copy.S.slides
-      copy.S.H = h
+      if (w !== copy.slideW || h !== copy.S.H) copy.setSize(w, h)
     }
     copy.settle()
     return copy

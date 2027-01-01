@@ -10,7 +10,6 @@ import { layout, spotKey, styleColors, styleFonts } from './styles.js'
 //   pop   everything lands one after the other
 //   cuts  one photo and one big word at a time, then the whole ad
 
-export const FPS = 30
 export const MOTIONS = { swap: 'Photo swap', zoom: 'Slow zoom', pop: 'Pop-up', cuts: 'Quick cuts' }
 export const CHANGES = [['slide', 'Slide'], ['fade', 'Fade'], ['cut', 'Cut']]
 const RAY = Math.PI / 8 // after this turn the rays look the same again

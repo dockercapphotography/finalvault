@@ -1,7 +1,8 @@
 import { loadSharp } from '../collage/photos.js'
+import { FPS, encodeVideo } from '../tools/video.js'
 import { toBlob } from './cutout.js'
 import { SIZES, drawAd, makeCanvas } from './engine.js'
-import { FPS, drawFrame, videoLength } from './motion.js'
+import { drawFrame, videoLength } from './motion.js'
 import { layout, spotKey } from './styles.js'
 
 // Ad maker: making the files. Pictures are JPG; videos are MP4 (H.264), which
@@ -31,28 +32,13 @@ export async function renderPicture(S, size, page, env) {
   return blob
 }
 
-export const canMakeVideo = () => 'VideoEncoder' in window
-
-export async function renderVideo(S, size, page, env, onProgress, stopped = () => false) {
-  const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, canEncodeVideo } = await import('mediabunny')
-  const { W, H } = SIZES.story, bitrate = 9_000_000
-  if (!canMakeVideo() || !(await canEncodeVideo('avc', { width: W, height: H, bitrate }))) throw new Error('This browser can’t make videos. Use a current version of Chrome, Edge or Safari.')
+export async function renderVideo(S, size, page, env, onProgress, stopped) {
+  const { W, H } = SIZES.story
   const ids = S.photos.filter(id => env.pic(id)), sharp = await sharpPics(ids.slice(0, 12), env, W * 1.3)
-  const c = makeCanvas(W, H), g = c.getContext('2d', { alpha: false })
-  const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() })
-  const track = new CanvasSource(c, { codec: 'avc', bitrate, keyFrameInterval: 1 })
-  output.addVideoTrack(track, { frameRate: FPS })
-  await output.start()
-  const frames = Math.round(videoLength(S, ids.length) * FPS)
-  for (let i = 0; i < frames; i++) {
-    if (stopped()) { await output.cancel(); return null }
-    g.setTransform(1, 0, 0, 1, 0, 0)
-    drawFrame(g, 1, S, page, sharp, i / FPS, size)
-    await track.add(i / FPS, 1 / FPS)
-    if (i % 6 === 0) { onProgress?.(i / frames); await new Promise(r => setTimeout(r)) } // lets the page breathe
-  }
-  await output.finalize()
-  return new Blob([output.target.buffer], { type: 'video/mp4' })
+  return encodeVideo({
+    width: W, height: H, frames: Math.round(videoLength(S, ids.length) * FPS), onProgress, stopped,
+    draw: (g, i) => drawFrame(g, 1, S, page, sharp, i / FPS, size),
+  })
 }
 
 // parts: [{ type: 'picture', size, page, tag } | { type: 'video', size, page, tag }]

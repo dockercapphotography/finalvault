@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Download, GalleryHorizontal, ImagePlus, Images, Upload, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, GalleryHorizontal, GalleryVerticalEnd, ImagePlus, Images, Upload, X } from 'lucide-react'
 import Button from '../components/ui/Button.jsx'
 import EditorFrame from '../components/tools/EditorFrame.jsx'
 import { IconButton } from '../components/tools/controls.jsx'
@@ -9,7 +9,7 @@ import CollageCanvas from '../components/collage/CollageCanvas.jsx'
 import CollagePanel, { PresetGrid } from '../components/collage/CollagePanel.jsx'
 import PhotoThumb from '../components/collage/PhotoThumb.jsx'
 import CollageExport from '../components/collage/CollageExport.jsx'
-import { CollageEditor as Editor, SPLIT } from '../components/collage/editor.js'
+import { CollageEditor as Editor, PRINTS, SPLIT } from '../components/collage/editor.js'
 import { SIZES, sizeKey } from '../components/collage/engine.js'
 import { PHOTO_ACCEPT } from '../components/collage/photos.js'
 import * as store from '../components/collage/store.js'
@@ -77,7 +77,7 @@ function ViewBar({ editor }) {
   )
 }
 
-function Welcome({ editor, onGallery, onUpload, onSplit }) {
+function Welcome({ editor, onGallery, onUpload, onSplit, onPrints }) {
   return (
     <div className="flex-1 min-h-0 overflow-y-auto flex p-4 md:p-6">
       <div className="m-auto w-full rounded-2xl p-5 md:p-9 text-center" style={{ maxWidth: 580, background: 'var(--surface)', boxShadow: '0 1px 3px rgba(0,0,0,0.12), 0 10px 34px rgba(0,0,0,0.12)' }} data-testid="collage-welcome">
@@ -90,7 +90,11 @@ function Welcome({ editor, onGallery, onUpload, onSplit }) {
           </div>
           <p className="text-sm" style={{ margin: '4px 0 0', color: 'var(--text-secondary)' }}>You can also drop files here. JPG, PNG, WEBP or camera RAW.</p>
         </div>
-        <button type="button" onClick={onSplit} className="fv-ghost flex items-center gap-3 w-full text-left rounded-xl mt-3 p-3" style={{ background: 'none', border: '1px solid var(--border)', color: 'var(--text)' }}>
+        <button type="button" onClick={onPrints} data-testid="collage-start-prints" className="fv-ghost flex items-center gap-3 w-full text-left rounded-xl mt-3 p-3" style={{ background: 'none', border: '1px solid var(--border)', color: 'var(--text)' }}>
+          <GalleryVerticalEnd size={22} strokeWidth={1.6} className="shrink-0" style={{ color: 'var(--accent)', transform: 'rotate(-12deg)' }} />
+          <span className="text-sm"><span className="block font-medium">Scatter photos like prints</span><span style={{ color: 'var(--text-secondary)' }}>Tilted and overlapping, over as many slides as you like.</span></span>
+        </button>
+        <button type="button" onClick={onSplit} className="fv-ghost flex items-center gap-3 w-full text-left rounded-xl mt-2 p-3" style={{ background: 'none', border: '1px solid var(--border)', color: 'var(--text)' }}>
           <GalleryHorizontal size={22} strokeWidth={1.6} className="shrink-0" style={{ color: 'var(--accent)' }} />
           <span className="text-sm"><span className="block font-medium">Split one photo into a carousel</span><span style={{ color: 'var(--text-secondary)' }}>Cuts a wide photo into slides that line up when people swipe.</span></span>
         </button>
@@ -127,7 +131,7 @@ function OpenCollage({ editor, onReload }) {
         </Button>
       )}>
       <div className="flex-1 min-w-0 min-h-0 flex flex-col relative" style={{ background: 'var(--border-strong)' }}>
-        {empty ? <Welcome editor={editor} onGallery={() => openPicker(-1)} onSplit={() => openPicker(SPLIT)} onUpload={() => { pickFor.current = -1; fileRef.current.click() }} /> : (
+        {empty ? <Welcome editor={editor} onGallery={() => openPicker(-1)} onSplit={() => openPicker(SPLIT)} onPrints={() => openPicker(PRINTS)} onUpload={() => { pickFor.current = -1; fileRef.current.click() }} /> : (
           <>
             <ViewBar editor={editor} />
             <CollageCanvas editor={editor} version={version} onPickFor={openPicker} />

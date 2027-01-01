@@ -4,11 +4,13 @@ import { uploadToR2, deleteFromR2, buildOriginalKey, buildPreviewKey, buildWebKe
 import { addImage } from '../../utils/imageApi.js'
 import { checkStorageCapacity } from '../../hooks/useImageUpload.js'
 import { SIZES, sizeKey, adjustImage } from './engine.js'
+import { FPS, encodeVideo } from '../tools/video.js'
 import { decodeImage } from './photos.js'
 
-// One slide of a collage as an image file. full: use the full-size photos,
-// opened one at a time so a big collage doesn't fill the memory.
-export async function renderSlide(collage, slide, full) {
+// One slide of a collage on a canvas. full: use the full-size photos, opened
+// one at a time so a big collage doesn't fill the memory. around: what sticks
+// out on one end comes back in on the other, for a video that scrolls in a loop.
+async function paintSlide(collage, slide, full, around = false) {
   const S = collage.S
   const k = S.scale, w = collage.slideW
   const canvas = document.createElement('canvas')
@@ -22,17 +24,25 @@ export async function renderSlide(collage, slide, full) {
   for (const c of S.cells) {
     const p = c.p && collage.pics.get(c.p)
     if (!p?.cv) continue
-    const r = collage.rect(c)
-    if (r.x >= (slide + 1) * w || r.x + r.w <= slide * w) continue
-    if (!full) {
-      collage.drawPhoto(g, k, c, collage.previewImage(c.p))
-      continue
+    const r = c.d ? collage.bounds(c) : collage.rect(c), edge = c.d ? w * 0.06 : 0 // its shadow
+    const shifts = (around ? [-S.W, 0, S.W] : [0]).filter(x => r.x + x - edge < (slide + 1) * w && r.x + x + r.w + edge > slide * w)
+    if (!shifts.length) continue
+    const src = full && await decodeImage(p.blob)
+    const pic = full ? adjustImage(src, S.ph[c.p]?.adj, collage.place(c).w * k * 1.5) : collage.previewImage(c.p)
+    for (const x of shifts) {
+      g.save()
+      g.translate(x * k, 0)
+      collage.drawCell(g, k, c, pic)
+      g.restore()
     }
-    const src = await decodeImage(p.blob)
-    collage.drawPhoto(g, k, c, adjustImage(src, S.ph[c.p]?.adj, collage.place(c).w * k * 1.5))
-    src.close?.()
+    src?.close?.()
   }
-  collage.drawOverlays(g, k)
+  collage.drawOverlays(g, k, !around)
+  return canvas
+}
+
+export async function renderSlide(collage, slide, full) {
+  const S = collage.S, canvas = await paintSlide(collage, slide, full)
   const type = 'image/' + S.fmt
   const blob = await new Promise(done => canvas.toBlob(done, type, S.q / 100))
   canvas.width = canvas.height = 0
@@ -42,6 +52,53 @@ export async function renderSlide(collage, slide, full) {
 }
 
 const safeName = name => name.replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_|_$/g, '') || 'collage'
+
+// ── A video that scrolls past all slides ─────────────────────────────────
+
+// Seconds per slide. Whole pixels per frame, so nothing flickers: a slide is
+// 1080 wide, and at 30 pictures a second these move 6, 9 and 15 pixels.
+export const SPEEDS = { slow: ['Slow', 6], medium: ['Medium', 4], fast: ['Fast', 2.4] }
+export const SCROLL = { w: 1080, h: 1920 }
+
+// The slides of the tall version next to each other, ready to scroll.
+export async function scrollStrip(collage, full, onProgress, stopped = () => false) {
+  await collage.loadFonts()
+  const at = collage.atSize(`${SCROLL.w}x${SCROLL.h}`)
+  at.S.scale = 1
+  const list = []
+  for (let i = 0; i < at.S.slides; i++) {
+    if (stopped()) return null
+    onProgress?.(i, at.S.slides)
+    list.push(await paintSlide(at, i, full, true))
+  }
+  // The logo stays where it is while the photos go by.
+  if (at.logoOn) {
+    list.logo = document.createElement('canvas')
+    list.logo.width = SCROLL.w
+    list.logo.height = SCROLL.h
+    at.drawLogo(list.logo.getContext('2d'), 1)
+  }
+  return list
+}
+
+// How it looks after x pixels.
+export function drawScroll(g, strip, x, k = 1) {
+  const w = SCROLL.w, first = Math.floor(x / w)
+  for (const i of [first, first + 1]) g.drawImage(strip[i % strip.length], (i * w - x) * k, 0, w * k, SCROLL.h * k)
+  if (strip.logo) g.drawImage(strip.logo, 0, 0, w * k, SCROLL.h * k)
+}
+
+export async function renderScroll(collage, name, speed, onProgress, stopped) {
+  const strip = await scrollStrip(collage, true, (i, n) => onProgress(`Preparing ${i + 1} of ${n}…`), stopped)
+  if (!strip) return null
+  const step = SCROLL.w / SPEEDS[speed][1] / FPS
+  const blob = await encodeVideo({
+    width: SCROLL.w, height: SCROLL.h, frames: Math.round((strip.length * SCROLL.w) / step),
+    draw: (g, i) => drawScroll(g, strip, i * step), onProgress: q => onProgress(`Making the video, ${Math.round(q * 100)}%`), stopped,
+  })
+  strip.forEach(c => { c.width = c.height = 0 })
+  return blob && new File([blob], `${safeName(name)}_scroll.mp4`, { type: blob.type })
+}
 
 // Every size and slide asked for. onProgress(done, total) as they finish.
 export async function renderAll(collage, name, onProgress) {
