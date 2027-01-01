@@ -63,34 +63,54 @@ function Tips({ tips, tip, setTip, title }) {
   )
 }
 
-// Typing the code from the booth's screen, in place of scanning it.
+// Typing the code from the booth's screen, in place of scanning it. Four boxes
+// over one real field, so pasting and screen readers work as usual. The last
+// character sends it.
+const CODE = 4
 function CodeBox({ slug }) {
   const navigate = useNavigate()
   const [code, setCode] = useState('')
-  const [state, setState] = useState(null) // 'busy' while looking, or what went wrong
-  async function go(e) {
-    e.preventDefault()
-    if (code.length < 4 || state === 'busy') return
-    setState('busy')
+  const [focus, setFocus] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null) // { text, again }
+  const input = useRef(null)
+  async function send(value) {
+    if (busy) return undefined
+    setBusy(true)
+    setError(null)
     try {
-      const res = await findPicks(slug, code)
+      const res = await findPicks(slug, value)
       if (res.token) return navigate(`/picks/${res.token}`)
-      setState(res.error === 'busy' ? 'Too many tries. Wait a few minutes, or scan the code.' : 'That code isn’t right, or it was used already.')
-    } catch { setState('That didn’t work. Check your connection and try again.') }
+      setCode('')
+      setError({ text: res.error === 'busy' ? 'Too many tries. Wait a few minutes, or scan the code.' : 'That code didn’t work. Please try again.' })
+      input.current?.focus()
+    } catch { setError({ text: 'No connection.', again: true }) } // the code may be right, so it stays
+    setBusy(false)
     return undefined
   }
+  const type = text => {
+    if (busy) return
+    const next = text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE)
+    setCode(next)
+    setError(null)
+    if (next.length === CODE && next !== code) send(next)
+  }
   return (
-    <form onSubmit={go} data-testid="code-box" style={{ padding: '18px 20px', borderBottom: `1px solid ${LINE}` }}>
-      <label style={{ display: 'block', fontSize: 18, fontWeight: 700 }}>Picked your photos with us?
-        <span style={{ display: 'block', fontSize: 15, fontWeight: 400, color: MUTED }}>Enter the code from the screen</span>
-        <span className="flex gap-2" style={{ marginTop: 10 }}>
-          <input value={code} maxLength={4} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} aria-invalid={!!state && state !== 'busy'} onChange={e => { setState(null); setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')) }} data-testid="code-input"
-            style={{ ...field(!!state && state !== 'busy'), marginTop: 0, width: 150, height: 54, fontSize: 26, fontWeight: 800, letterSpacing: '0.18em', textAlign: 'center' }} />
-          <span className="flex-1"><BigButton type="submit" disabled={code.length < 4 || state === 'busy'}>Go</BigButton></span>
-        </span>
-      </label>
-      {state && state !== 'busy' && <p role="alert" style={{ margin: '8px 0 0', fontSize: 15, fontWeight: 600, color: '#b91c1c' }}>{state}</p>}
-    </form>
+    <div data-testid="code-box" style={{ padding: '13px 20px', borderBottom: `1px solid ${LINE}` }}>
+      <div className="flex items-center justify-between gap-3">
+        <label htmlFor="booth-code" style={{ fontSize: 16, lineHeight: 1.25, fontWeight: 700 }}>Picked photos?<span style={{ display: 'block', fontSize: 14, fontWeight: 400, color: MUTED }}>{busy ? 'Checking…' : 'Enter your code'}</span></label>
+        <div className="relative flex gap-1.5 shrink-0">
+          {Array.from({ length: CODE }, (_, i) => {
+            const here = focus && !busy && i === Math.min(code.length, CODE - 1)
+            return <span key={i} aria-hidden="true" className="flex items-center justify-center" style={{ width: 'min(44px, 11.5vw)', height: 48, boxSizing: 'border-box', borderRadius: 8, fontSize: 23, fontWeight: 800, background: '#fff', border: here ? '2px solid #000' : `1px solid ${error && !error.again ? '#b91c1c' : '#8b95a1'}`, opacity: busy ? 0.5 : 1 }}>{code[i]}</span>
+          })}
+          <input id="booth-code" ref={input} value={code} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="go" aria-invalid={!!error} aria-describedby={error ? 'booth-code-error' : undefined} data-testid="code-input"
+            onChange={e => type(e.target.value)} onFocus={e => { setFocus(true); e.target.setSelectionRange(CODE, CODE) }} onBlur={() => setFocus(false)} onKeyDown={e => { if (e.key === 'Enter' && code.length === CODE) send(code) }}
+            className="absolute inset-0 w-full h-full" style={{ padding: 0, border: 'none', outline: 'none', background: 'transparent', color: 'transparent', caretColor: 'transparent', fontSize: 16, cursor: 'text' }} />
+        </div>
+      </div>
+      {error && <p id="booth-code-error" role="alert" style={{ margin: '9px 0 0', fontSize: 15, lineHeight: 1.35, fontWeight: 600, color: '#b91c1c' }}>{error.text}{error.again && <button type="button" onClick={() => send(code)} style={{ minHeight: 44, margin: '-12px 0 -12px 8px', padding: '0 4px', background: 'none', border: 'none', color: '#000', fontFamily: 'inherit', fontSize: 15, fontWeight: 700, textDecoration: 'underline', cursor: 'pointer' }}>Try again</button>}</p>}
+    </div>
   )
 }
 
