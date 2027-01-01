@@ -1,0 +1,130 @@
+// Who is in which photos, and what they picked, as plain data. Every function
+// takes the state and returns a new one.
+//
+// people:  [{ id, at, picks }], oldest first. at: when their first photo came
+//          in. picks: null, or { at, ids } once they are done.
+// who:     photo id -> person id
+// pending: photos that came in while that person was picking, and that the
+//          photographer still has to place
+// next:    "Next person" was pressed since the last photo
+// draft:   the picking going on now: { person, off, view, at, other, hidden,
+//          zoom, undo, look, laid }. at and other are photo ids. look: only showing
+//          saved picks, nothing changes. laid: the photos that have a place in
+//          the overview. One that is turned off leaves its place empty, so
+//          nothing moves until the overview is opened again.
+
+export const GAP = 120 // seconds without a photo: probably the next person
+
+export const emptyState = run => ({ run, people: [], who: {}, pending: [], next: false, last: 0, draft: null })
+
+const sorted = people => [...people].sort((a, b) => a.at - b.at)
+
+// photos: new ones, in the order they came in: [{ id, found }]
+export function arrive(state, photos) {
+  const s = { ...state, who: { ...state.who }, pending: [...state.pending], people: [...state.people] }
+  const known = new Set(s.pending)
+  for (const p of photos) {
+    if (s.who[p.id] || known.has(p.id)) continue
+    const person = s.people.at(-1)
+    const fresh = !person || s.next || person.picks || p.found - s.last > GAP
+    if (fresh) {
+      s.people = sorted([...s.people, { id: p.id, at: p.found, picks: null }])
+      s.who[p.id] = p.id
+      s.next = false
+    } else if (s.draft?.person === person.id) s.pending.push(p.id)
+    else s.who[p.id] = person.id
+    s.last = Math.max(s.last, p.found)
+  }
+  return s
+}
+
+// The photos of one person, in order. Their numbers are their places in this list.
+export const photosOf = (state, photos, person) => photos.filter(p => state.who[p.id] === person)
+
+// Puts photos with a person, or with a new one (to: null). They are not among
+// that person's picks yet.
+export function move(state, photos, ids, to) {
+  const moving = new Set(ids), who = { ...state.who }
+  const at = Math.min(...photos.filter(p => moving.has(p.id)).map(p => p.found))
+  let people = state.people
+  const target = to || ids[0]
+  if (!to) people = [...people.map(p => (p.id === target ? { ...p, id: `${p.id}+` } : p)), { id: target, at, picks: null }]
+  // The person was named after this photo, and keeps the rest of them.
+  if (!to) for (const [photo, person] of Object.entries(who)) if (person === target) who[photo] = `${target}+`
+  for (const id of ids) who[id] = target
+  const left = new Set(Object.values(who))
+  people = people.filter(p => left.has(p.id)).map(p => (p.picks ? { ...p, picks: { ...p.picks, ids: p.picks.ids.filter(id => who[id] === p.id) } } : p))
+  return { ...state, who, people: sorted(people), pending: state.pending.filter(id => !moving.has(id)) }
+}
+
+// ── Picking ──
+
+export function beginPick(state, photos, person, look = false) {
+  const mine = photosOf(state, photos, person).map(p => p.id)
+  const picks = state.people.find(p => p.id === person).picks
+  const off = picks ? mine.filter(id => !picks.ids.includes(id)) : []
+  return { ...state, draft: { person, off, laid: mine.filter(id => !off.includes(id)), view: 'all', at: mine.find(id => !off.includes(id)) || mine[0], other: null, hidden: false, zoom: null, undo: null, look } }
+}
+
+// keep: save the picks. Photos nobody placed belong to the next person.
+export function endPick(state, photos, keep, now) {
+  const { draft } = state
+  let s = { ...state, draft: null }
+  if (keep) {
+    const ids = photosOf(state, photos, draft.person).map(p => p.id).filter(id => !draft.off.includes(id))
+    s.people = s.people.map(p => (p.id === draft.person ? { ...p, picks: { at: now, ids } } : p))
+  }
+  if (s.pending.length) s = move(s, photos, s.pending, null)
+  return s
+}
+
+// The next photo that is still in, leaving out one.
+function after(draft, ids, from, by, skip) {
+  const n = ids.length, start = ids.indexOf(from)
+  for (let k = 1; k <= n; k++) {
+    const id = ids[(start + by * k + n * k) % n]
+    if (id !== skip && !draft.off.includes(id)) return id
+  }
+  return null
+}
+
+export function show(draft, id) {
+  if (draft.view === 'two') return id === draft.at ? draft : { ...draft, other: id }
+  return { ...draft, at: id, view: 'one' }
+}
+
+export function step(draft, ids, by) {
+  if (draft.view === 'two') return { ...draft, other: after(draft, ids, draft.other, by, draft.at) || draft.other }
+  const id = after(draft, ids, draft.at, by)
+  return id ? { ...draft, at: id, view: 'one' } : draft
+}
+
+export function setView(draft, ids, view) {
+  if (view !== 'two') return { ...draft, view, laid: view === 'all' ? ids.filter(id => !draft.off.includes(id)) : draft.laid, zoom: view === 'all' ? null : draft.zoom }
+  const other = after(draft, ids, draft.at, 1, draft.at)
+  if (!other) return draft
+  // Both have to be in, or the customer compares with one they turned off.
+  return draft.off.includes(draft.at) ? { ...draft, view, at: other, other: after(draft, ids, other, 1, other) || draft.at } : { ...draft, view, other }
+}
+
+// Turns a photo off or back on. What was turned off leaves the monitor, and
+// the next one comes up in its place.
+export function flip(draft, ids, id = draft.view === 'two' ? draft.other : draft.at) {
+  if (draft.look) return draft
+  const undo = { off: draft.off, at: draft.at, other: draft.other, view: draft.view, id }
+  if (draft.off.includes(id)) return { ...draft, off: draft.off.filter(x => x !== id), undo }
+  const d = { ...draft, off: [...draft.off, id], undo }
+  if (d.view === 'two') {
+    if (id === d.at) d.at = d.other
+    d.other = after(d, ids, id, 1, d.at)
+    if (!d.other) d.view = 'one'
+  } else d.at = after(d, ids, id, 1) || id
+  if (d.off.length === ids.length) { d.view = 'all'; d.zoom = null }
+  return d
+}
+
+export function undo(draft) {
+  if (!draft.undo || draft.look) return draft
+  const { off, at, other, view } = draft.undo
+  return { ...draft, off, at, other, view, undo: null }
+}

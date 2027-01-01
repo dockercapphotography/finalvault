@@ -190,7 +190,8 @@ export function useBooth(userId) {
         setScreen({ at: data.at, seed: data.seed, paused: data.paused, full: data.full })
         if (data.shape) { setShape(data.shape); try { localStorage.setItem(SHAPE, data.shape) } catch { /* only for the next preview */ } }
         // Our click also counts for the window we opened with it.
-        if (!data.full && live.fill && navigator.userActivation?.isActive) { live.fill = false; fillWindow(win.current) }
+        if (live.fill < Date.now()) live.fill = 0
+        if (!data.full && live.fill && navigator.userActivation?.isActive) { live.fill = 0; fillWindow(win.current) }
       } else if (data.type === 'bye') { last = 0; setScreen(s => { if (s) setPos({ at: s.at, seed: s.seed }); return null }) }
     }
     ch.postMessage({ type: 'hello' })
@@ -205,7 +206,8 @@ export function useBooth(userId) {
 
   const start = useCallback(async () => {
     setMessage(null)
-    live.fill = true
+    // Only right after this click, and not on the screen with the controls.
+    live.fill = window.screen.isExtended === false ? 0 : Date.now() + 6000
     const w = window.open('/tools/booth/screen', 'fv-booth-screen', 'popup,width=1200,height=700')
     if (!w) { setMessage({ bad: true, text: 'Your browser blocked the window. Allow pop-ups for FinalVault and press Start again.' }); return }
     win.current = w

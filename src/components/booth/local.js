@@ -8,8 +8,12 @@ let opening = null
 
 function open() {
   opening ||= new Promise((ok, no) => {
-    const req = indexedDB.open(DB, 1)
-    req.onupgradeneeded = () => { req.result.createObjectStore('photos', { keyPath: 'id' }); req.result.createObjectStore('show') }
+    const req = indexedDB.open(DB, 2)
+    req.onupgradeneeded = e => {
+      if (e.oldVersion < 1) { req.result.createObjectStore('photos', { keyPath: 'id' }); req.result.createObjectStore('show') }
+      if (e.oldVersion < 2) req.result.createObjectStore('pick')
+    }
+    // An older window still has it open. It lets go by itself (see below).
     req.onsuccess = () => {
       // Another window is signing out: let go, or it could not delete.
       req.result.onversionchange = () => { req.result.close(); opening = null }
@@ -38,6 +42,11 @@ export const dropPhotos = ids => run('photos', 'readwrite', s => { ids.forEach(i
 // { userId, settings, photos: [{ id, w, h }], info }
 export const putShow = show => run('show', 'readwrite', s => s.put(show, 'now'))
 export const getShow = () => run('show', 'readonly', s => s.get('now'))
+
+// Picking photos with a customer (usePicking.js): the folder Lightroom writes
+// to, and who picked what. The photos stay in that folder.
+export const putPick = (key, value) => run('pick', 'readwrite', s => s.put(value, key))
+export const getPick = key => run('pick', 'readonly', s => s.get(key))
 
 export async function clearBooth() {
   if (!('indexedDB' in window)) return

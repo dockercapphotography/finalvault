@@ -33,7 +33,7 @@ function usePhotos(slide) {
   return photos
 }
 
-function look(info) {
+export function look(info) {
   const s = signStyle(info?.style), f = SIGN_FONTS[s.font]
   return {
     s, f,
@@ -51,7 +51,7 @@ function Code({ info, size }) {
   return <div role="img" aria-label="Order code" style={{ width: size, height: size, flex: 'none', background: '#fff', padding: size * 0.07, boxSizing: 'border-box' }} dangerouslySetInnerHTML={{ __html: info.code }} className="fv-booth-code" />
 }
 
-function Logo({ info, height }) {
+export function Logo({ info, height }) {
   if (info.logo) return <img src={info.logo} alt="" style={{ height, maxWidth: '100%', objectFit: 'contain', objectPosition: 'left', display: 'block' }} />
   return <div style={{ fontSize: height * 0.5, lineHeight: 1.15, fontWeight: 800 }}>{info.studio}</div>
 }

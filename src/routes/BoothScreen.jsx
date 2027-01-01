@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, EyeOff, ImagePlus, Images, Maximize, Monitor, Pause, Play, Square, WifiOff, X } from 'lucide-react'
 import Button from '../components/ui/Button.jsx'
 import Toggle from '../components/ui/Toggle.jsx'
@@ -7,6 +7,8 @@ import GalleryPhotoPicker from '../components/tools/GalleryPhotoPicker.jsx'
 import { fieldStyle, IconButton, PanelSection, RangeRow, Row, Segmented } from '../components/tools/controls.jsx'
 import BoothSlide, { useSignFont } from '../components/booth/BoothSlide.jsx'
 import { LAYOUTS, layoutFor } from '../components/booth/show.js'
+import PickView from '../components/booth/PickView.jsx'
+import { usePicking } from '../components/booth/usePicking.js'
 import { useBooth } from '../components/booth/useBooth.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
@@ -14,6 +16,7 @@ import { APP_HEIGHT, useAppHeight } from '../hooks/useAppHeight.js'
 
 // Tools -> Booth screen: the slideshow for a second screen at the booth, and
 // its controls. The slideshow itself runs in its own window (BoothShow.jsx).
+// Pick photos (PickView.jsx) shows a customer their photos there instead.
 
 const muted = { margin: 0, color: 'var(--text-secondary)' }
 
@@ -131,13 +134,25 @@ export default function BoothScreen({ session }) {
   const phone = useMediaQuery('(max-width: 899px)')
   const booth = useBooth(session.user.id)
   const [picking, setPicking] = useState(false)
+  const pick = usePicking(session.user.id, booth.screen)
+  const [params, setParams] = useSearchParams()
+  const [checking, setChecking] = useState(false)
+  const narrow = useMediaQuery('(max-width: 1239px)')
+  const choosing = params.get('tab') === 'pick' && !(phone && pick.link === 'unsupported')
+  const setTab = to => setParams(to === 'pick' ? { tab: 'pick' } : {}, { replace: true })
   const { settings, screen, slides, message } = booth
   useAppHeight()
-  useDocumentTitle('Booth screen')
+  useDocumentTitle(pick.problems.length ? `(!) ${pick.problems[0].title}` : 'Booth screen')
   useSignFont(booth.info)
   const slide = slides[booth.at]
   const on = !!screen
-  const pick = () => setPicking(true)
+  const addPhotos = () => setPicking(true)
+
+  const tabs = (
+    <div className={phone ? '' : 'shrink-0'} style={phone ? undefined : { width: narrow ? 230 : 290 }} data-testid="booth-tabs">
+      <Segmented label="What to do" value={choosing ? 'pick' : 'show'} onChange={setTab} options={[['show', 'Slideshow'], ['pick', 'Pick photos']]} />
+    </div>
+  )
 
   const taken = message && (
     <div role={message.bad ? 'alert' : 'status'} data-testid="booth-message" className="absolute z-20 flex items-center gap-3 rounded-xl text-sm shadow-lg"
@@ -152,14 +167,23 @@ export default function BoothScreen({ session }) {
     <div className="fv-tool flex flex-col" style={{ height: APP_HEIGHT, background: 'var(--bg)' }}>
       <header className="flex items-center gap-2 shrink-0" style={{ height: phone ? 56 : 64, padding: phone ? '0 12px 0 4px' : '0 24px 0 12px', background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
         <IconButton icon={ArrowLeft} iconSize={18} size={phone ? 44 : 36} label="Back to Tools" onClick={() => navigate('/tools')} />
-        <h1 className="text-base font-semibold mr-auto" style={{ margin: '0 auto 0 0', color: 'var(--text)' }}>Booth screen</h1>
-        {on && !phone && <span className="text-sm inline-flex items-center gap-2 mr-2" style={{ color: 'var(--text)' }} data-testid="booth-on"><span className="rounded-full" style={{ width: 9, height: 9, background: '#16a34a' }} />{screen.full ? 'Filling the other screen' : 'Window is open'}</span>}
-        {on && !screen.full && booth.ownsWindow && <Button variant="secondary" onClick={booth.fill}><Maximize size={15} />Fill the screen</Button>}
+        <h1 className="text-base font-semibold whitespace-nowrap" style={{ margin: narrow ? '0 8px 0 0' : '0 16px 0 0', color: 'var(--text)' }}>Booth screen</h1>
+        {!phone && tabs}
+        <span className="mr-auto" />
+        {pick.link === 'on' && (!phone || choosing) && (
+          <button type="button" aria-expanded={choosing && checking} onClick={() => { setChecking(!(choosing && checking)); setTab('pick') }} data-testid="pick-lightroom" className="fv-ghost inline-flex items-center gap-2 rounded-lg text-sm font-medium whitespace-nowrap px-3.5 py-2 mr-2"
+            style={pick.problems.length ? { background: 'var(--warning-subtle)', border: '1px solid var(--warning)', color: 'var(--text)' } : { background: 'var(--surface)', border: '1px solid var(--border-strong)', color: 'var(--text)' }}>
+            <span className="rounded-full" style={{ width: 9, height: 9, background: pick.problems.length ? 'var(--warning)' : '#16a34a' }} />{pick.problems.length ? `Lightroom: ${pick.problems.length === 1 ? '1 problem' : `${pick.problems.length} problems`}` : narrow ? 'Lightroom' : 'Lightroom connected'}
+          </button>
+        )}
+        {on && !narrow && <span className="text-sm whitespace-nowrap inline-flex items-center gap-2 mr-2" style={{ color: 'var(--text)' }} data-testid="booth-on"><span className="rounded-full" style={{ width: 9, height: 9, background: '#16a34a' }} />{screen.full ? 'Filling the other screen' : 'Window is open'}</span>}
+        {on && !phone && !screen.full && booth.ownsWindow && <Button variant="secondary" onClick={booth.fill}><Maximize size={15} /><span className="whitespace-nowrap">{narrow ? 'Fill' : 'Fill the screen'}</span></Button>}
         {on ? <Button variant="secondary" onClick={booth.stop}><Square size={14} /><span data-testid="booth-stop">Stop</span></Button>
-          : settings?.ids.length > 0 && slides.length > 0 && <Button onClick={booth.start}><Monitor size={15} /><span data-testid="booth-start">{phone ? 'Start' : 'Start on the other screen'}</span></Button>}
+          : ((settings?.ids.length > 0 && slides.length > 0) || (choosing && pick.link === 'on')) && <Button onClick={booth.start}><Monitor size={15} /><span data-testid="booth-start">{narrow ? 'Start' : 'Start on the other screen'}</span></Button>}
       </header>
+      {phone && pick.link !== 'unsupported' && <div className="shrink-0 px-3 py-2" style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>{tabs}</div>}
 
-      {!settings ? (
+      {choosing ? <PickView pick={pick} booth={booth} checking={checking} setChecking={setChecking} /> : !settings ? (
         <div className="flex-1 flex items-center justify-center"><div className="w-6 h-6 border-2 rounded-full animate-spin" style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }} /></div>
       ) : !settings.ids.length ? (
         <div className="relative flex-1 min-h-0 overflow-y-auto flex p-4">
@@ -167,7 +191,7 @@ export default function BoothScreen({ session }) {
             <Monitor size={34} strokeWidth={1.5} style={{ color: 'var(--accent)' }} />
             <h2 className="text-xl font-semibold" style={{ margin: 0, color: 'var(--text)' }}>A slideshow for your booth</h2>
             <p className="text-sm" style={{ ...muted, maxWidth: 420 }}>Shows your photos, order code and prices on a second screen. Add the photos while you have internet. After that it runs without.</p>
-            <Button onClick={pick} size="lg"><Images size={16} /><span data-testid="booth-first">Choose photos</span></Button>
+            <Button onClick={addPhotos} size="lg"><Images size={16} /><span data-testid="booth-first">Choose photos</span></Button>
           </div>
           {taken}
         </div>
@@ -175,7 +199,7 @@ export default function BoothScreen({ session }) {
         <div className={`relative flex-1 min-h-0 flex ${phone ? 'flex-col overflow-y-auto' : ''}`}>
           <div className={`relative flex flex-col min-w-0 ${phone ? 'shrink-0' : 'flex-1 min-h-0'}`}>
             <div className="flex flex-col gap-4 p-4 md:p-7" style={{ background: 'var(--surface-raised)', ...(phone ? {} : { flex: 1, minHeight: 0 }) }}>
-              <h2 className="text-sm font-semibold shrink-0" style={{ margin: 0, color: 'var(--text)' }}>{on ? (screen.paused ? 'Paused on the other screen' : 'On the other screen now') : 'Preview'}</h2>
+              <h2 className="text-sm font-semibold shrink-0" style={{ margin: 0, color: 'var(--text)' }}>{pick.draft ? 'A customer is picking photos. The slideshow goes on after that.' : on ? (screen.paused ? 'Paused on the other screen' : 'On the other screen now') : 'Preview'}</h2>
               <Preview booth={booth} phone={phone} />
               <div className="flex flex-wrap items-center justify-center gap-2.5 shrink-0">
                 <Button variant="secondary" size="lg" onClick={() => booth.step(-1)}><ChevronLeft size={16} />Back</Button>
@@ -184,10 +208,10 @@ export default function BoothScreen({ session }) {
                 {slide?.ids.length > 0 && <Button variant="secondary" size="lg" className="md:ml-6" onClick={() => booth.remove(slide.ids)}><EyeOff size={15} /><span data-testid="booth-off">{slide.ids.length === 1 ? 'Take this off' : 'Take these off'}</span></Button>}
               </div>
             </div>
-            <Strip booth={booth} onAdd={pick} />
+            <Strip booth={booth} onAdd={addPhotos} />
             {!phone && taken}
           </div>
-          <aside aria-label="Settings" className={phone ? '' : 'overflow-y-auto shrink-0'} style={{ background: 'var(--surface)', ...(phone ? { borderTop: '1px solid var(--border)' } : { width: 340, borderLeft: '1px solid var(--border)' }) }} data-testid="booth-panel"><Panel booth={booth} onAdd={pick} /></aside>
+          <aside aria-label="Settings" className={phone ? '' : 'overflow-y-auto shrink-0'} style={{ background: 'var(--surface)', ...(phone ? { borderTop: '1px solid var(--border)' } : { width: 340, borderLeft: '1px solid var(--border)' }) }} data-testid="booth-panel"><Panel booth={booth} onAdd={addPhotos} /></aside>
         </div>
       )}
       {phone && settings?.ids.length > 0 && message && <div className="fixed inset-x-0 bottom-0 z-30" style={{ height: 0 }}>{taken}</div>}

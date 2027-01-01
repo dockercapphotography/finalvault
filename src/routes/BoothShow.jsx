@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Maximize } from 'lucide-react'
 import BoothSlide, { useSignFont } from '../components/booth/BoothSlide.jsx'
+import PickStage, { usePictures } from '../components/booth/PickStage.jsx'
 import { boothSettings, buildSlides, keepPlace } from '../components/booth/show.js'
 import { boothChannel, getShow } from '../components/booth/local.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
@@ -10,6 +11,8 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 // with the controls: browsers slow down pages that are hidden behind another
 // app, and the controls usually are. That page sends messages (see
 // local.js) and is told what is on screen.
+//
+// While someone picks photos, those cover the slideshow, which waits.
 
 const FADE = 800
 
@@ -50,9 +53,11 @@ export default function BoothShow() {
   const [paused, setPaused] = useState(false)
   const [full, setFull] = useState(!!document.fullscreenElement)
   const [idle, setIdle] = useState(false)
+  const [pick, setPick] = useState(null)
   const size = useSize()
   const channel = useRef(null)
   const now = useRef({})
+  const pictures = usePictures(pick, channel)
   useDocumentTitle('Booth screen', { suffix: false })
   useSignFont(show?.info)
 
@@ -63,7 +68,7 @@ export default function BoothShow() {
     () => (show ? buildSlides(show.photos, settings, pos.seed, show.info, tall) : []),
     [show, settings, pos.seed, tall])
   const at = Math.min(pos.at, Math.max(0, slides.length - 1))
-  now.current = { slides, at, seed: pos.seed, paused, full, photos: show?.photos, tall, shape }
+  now.current = { slides, at, seed: pos.seed, paused, full, photos: show?.photos, tall, shape, pick, take: pictures.take }
 
   const tell = useCallback(() => {
     const { at: a, seed, paused: p, full: f, shape: s } = now.current
@@ -90,6 +95,7 @@ export default function BoothShow() {
   useEffect(() => {
     const ch = boothChannel()
     channel.current = ch
+    let ending = null
     ch.onmessage = ({ data }) => {
       if (data.type === 'load') load()
       else if (data.type === 'go') setPos({ at: data.at, seed: data.seed })
@@ -97,11 +103,16 @@ export default function BoothShow() {
       else if (data.type === 'pause') setPaused(data.on)
       else if (data.type === 'stop') window.close()
       else if (data.type === 'hello') tell()
+      else if (data.type === 'pick') { clearTimeout(ending); setPick(data.pick) }
+      else if (data.type === 'pickPhoto') now.current.take(data)
+      // The page with the controls may only be reloading: give it a moment.
+      else if (data.type === 'pickEnd') { clearTimeout(ending); ending = setTimeout(() => setPick(null), data.later ? 6000 : 0) }
     }
     load()
+    ch.postMessage({ type: 'pickHello' })
     const bye = () => ch.postMessage({ type: 'bye' })
     window.addEventListener('pagehide', bye)
-    return () => { window.removeEventListener('pagehide', bye); bye(); ch.close(); channel.current = null }
+    return () => { window.removeEventListener('pagehide', bye); clearTimeout(ending); bye(); ch.close(); channel.current = null }
   }, [load, step, tell])
 
   // Tells the controls after every change, and now and then that it is alive.
@@ -112,10 +123,10 @@ export default function BoothShow() {
   }, [tell, at, pos.seed, paused, full, show, shape])
 
   useEffect(() => {
-    if (paused || slides.length < 2) return undefined
+    if (paused || pick || slides.length < 2) return undefined
     const t = setTimeout(() => step(1), (slides[at].kind === 'prices' ? Math.max(8, settings.seconds) : settings.seconds) * 1000)
     return () => clearTimeout(t)
-  }, [paused, slides, at, settings.seconds, step])
+  }, [paused, pick, slides, at, settings.seconds, step])
 
   useEffect(() => {
     const onFull = () => setFull(!!document.fullscreenElement)
@@ -123,6 +134,10 @@ export default function BoothShow() {
     const onMessage = e => { if (e.origin === window.location.origin && e.data?.boothFull) fill() }
     const onKey = e => {
       if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (now.current.pick && e.key !== 'f') { // the controls decide what it does
+        if (/^([0-9aoczhu ]|Arrow(Left|Right))$/i.test(e.key)) { e.preventDefault(); channel.current?.postMessage({ type: 'pickKey', key: e.key, repeat: e.repeat }) }
+        return
+      }
       const act = { ArrowRight: () => step(1), ArrowLeft: () => step(-1), ' ': () => setPaused(p => !p), f: fill }[e.key]
       if (act) { e.preventDefault(); act() }
     }
@@ -150,7 +165,8 @@ export default function BoothShow() {
   return (
     <div style={{ position: 'fixed', inset: 0, background: '#000', color: '#fff', overflow: 'hidden', cursor: idle ? 'none' : 'default' }} data-testid="booth-show">
       {slide && <Fading slide={slide} info={show.info} settings={settings} width={size.w} height={size.h} />}
-      {show !== undefined && !slide && (
+      {pick && <div data-testid="booth-pick-show" style={{ position: 'absolute', inset: 0 }}><PickStage pick={pick} info={show?.info} width={size.w} height={size.h} src={pictures.src} /></div>}
+      {show !== undefined && !slide && !pick && (
         <p style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: 0, padding: 40, textAlign: 'center', fontSize: 28 }}>Add photos on the Booth screen page, and they show up here.</p>
       )}
       {!full && !idle && (
