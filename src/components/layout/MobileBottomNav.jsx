@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom'
+import { BOTTOM_INSET } from '../../utils/bottomInset.js'
 
 // Phone bottom menu. Used by the app (Sidebar), the microsite editor and,
 // from v1.7.0, the client shot list page. The optional props only exist for
@@ -17,11 +18,11 @@ export default function MobileBottomNav({ items, breakpoint = 'md', navStyle, ac
       style={{
         background: 'var(--surface)',
         borderTop: '1px solid var(--border)',
-        // 60px of bar plus the device's bottom inset. With a plain height of 60
-        // the inset ate into the bar (border-box), squeezing the icons and
-        // labels out of line in in-app browsers such as Facebook's on Android.
-        height: 'calc(60px + env(safe-area-inset-bottom))',
-        paddingBottom: 'env(safe-area-inset-bottom)',
+        // 60px of bar plus the device's bottom inset (see utils/bottomInset.js).
+        // With a plain height of 60 the inset ate into the bar (border-box),
+        // squeezing the icons and labels out of line.
+        height: `calc(60px + ${BOTTOM_INSET})`,
+        paddingBottom: BOTTOM_INSET,
         ...navStyle,
       }}
     >
