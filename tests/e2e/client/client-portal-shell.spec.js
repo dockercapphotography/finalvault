@@ -170,7 +170,9 @@ test.describe('Client portal: phone bottom bar and More', () => {
     await page.goto(`/client/${client.portal_token}/home`)
     await ready(page)
 
-    await expect(page.locator('aside')).toBeHidden()
+    // The sidebar is the first <aside> on the page. Home can show a second one
+    // (the next shoot / messages column), so a bare 'aside' matches both.
+    await expect(page.locator('aside').first()).toBeHidden()
     const bar = page.locator('nav.fixed.bottom-0')
     await expect(bar.getByRole('link')).toHaveText([/Home/, /Sessions/, /Galleries/, /Messages/, /More/])
     await expect(bar.getByRole('link', { name: /Shot lists/ })).toHaveCount(0)
