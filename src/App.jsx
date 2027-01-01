@@ -58,6 +58,7 @@ import MicrositeEditor from './routes/MicrositeEditor.jsx'
 import MicrositePreviewPage from './routes/MicrositePreviewPage.jsx'
 import Tools from './routes/Tools.jsx'
 import CollageEditor from './routes/CollageEditor.jsx'
+import CollageList from './routes/CollageList.jsx'
 import OrderPage from './routes/OrderPage.jsx'
 import OrderPlaced from './routes/OrderPlaced.jsx'
 import OrderSetup from './routes/OrderSetup.jsx'
@@ -303,6 +304,11 @@ export default function App() {
       <Route path="/tools/booth" element={
         <ProtectedRoute session={session}>
           <BoothScreen session={session} />
+        </ProtectedRoute>
+      } />
+      <Route path="/tools/collage" element={
+        <ProtectedRoute session={session}>
+          <CollageList />
         </ProtectedRoute>
       } />
       <Route path="/tools/collage/:id" element={

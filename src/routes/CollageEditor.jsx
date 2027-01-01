@@ -125,7 +125,7 @@ function ConflictModal({ editor, onReload }) {
       </p>
       {state === 'failed' && <p role="alert" className="text-sm" style={{ margin: '0 0 16px', color: 'var(--danger)' }}>That didn&rsquo;t work. Check your connection and try again.</p>}
       <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="secondary" disabled={state === 'busy'} onClick={deleted ? () => navigate('/tools') : onReload}>{deleted ? 'Go to Tools' : 'Open newer version'}</Button>
+        <Button variant="secondary" disabled={state === 'busy'} onClick={deleted ? () => navigate('/tools/collage') : onReload}>{deleted ? 'Your collages' : 'Open newer version'}</Button>
         <Button disabled={state === 'busy'} onClick={copy}>{state === 'busy' ? 'Saving…' : 'Keep mine as a copy'}</Button>
       </div>
     </Modal>
@@ -183,7 +183,7 @@ function OpenCollage({ editor, onReload }) {
       <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center px-6">
         <h1 className="text-lg font-semibold" style={{ margin: 0, color: 'var(--text)' }}>{failed ? 'This collage couldn’t be loaded' : 'This collage can’t be found'}</h1>
         <p className="text-sm" style={{ margin: 0, maxWidth: 420, color: 'var(--text-secondary)' }}>{failed ? 'Check your connection and try again.' : 'It may have been deleted.'}</p>
-        <Button onClick={failed ? onReload : () => navigate('/tools')}>{failed ? 'Try again' : 'Go to Tools'}</Button>
+        <Button onClick={failed ? onReload : () => navigate('/tools/collage')}>{failed ? 'Try again' : 'Your collages'}</Button>
       </div>
     )
   }
@@ -196,7 +196,7 @@ function OpenCollage({ editor, onReload }) {
     await editor.flush()
     if (editor.conflict) return
     if (editor.saveState === 'error') setLeaving(true)
-    else navigate('/tools')
+    else navigate('/tools/collage')
   }
   async function duplicate() {
     await editor.write()
@@ -210,7 +210,7 @@ function OpenCollage({ editor, onReload }) {
   async function remove() {
     try {
       await editor.remove()
-      navigate('/tools', { replace: true })
+      navigate('/tools/collage', { replace: true })
     } catch {
       setDeleting(false)
       editor.say("The collage couldn't be deleted. Check your connection and try again.", { bad: true })
@@ -220,7 +220,7 @@ function OpenCollage({ editor, onReload }) {
   return (
     <>
       <header className="flex items-center gap-1 shrink-0" style={{ height: phone ? 56 : 64, padding: phone ? '0 12px 0 4px' : '0 24px 0 12px', background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
-        <IconButton icon={ArrowLeft} iconSize={18} size={phone ? 44 : 36} label="Back to Tools" onClick={leave} />
+        <IconButton icon={ArrowLeft} iconSize={18} size={phone ? 44 : 36} label="Back to your collages" onClick={leave} />
         {!phone && <h1 className="text-base font-semibold ml-1" style={{ margin: 0, color: 'var(--text)' }}>Collage</h1>}
         <div className="min-w-0 flex-1 flex">
           <PortalMenu mobileList triggerLabel="Collage options" triggerTestId="collage-menu"
@@ -292,7 +292,7 @@ function OpenCollage({ editor, onReload }) {
       {leaving && !editor.conflict && (
         <Modal title="Leave without saving?" size="sm" onClose={() => setLeaving(false)}>
           <p className="text-sm" style={{ margin: '0 0 16px', color: 'var(--text-secondary)' }}>Your last changes couldn&rsquo;t be saved. Check your connection. They are lost if you leave now.</p>
-          <div className="flex justify-end gap-2"><Button variant="danger" onClick={() => navigate('/tools')}>Leave</Button><Button onClick={() => setLeaving(false)}>Stay here</Button></div>
+          <div className="flex justify-end gap-2"><Button variant="danger" onClick={() => navigate('/tools/collage')}>Leave</Button><Button onClick={() => setLeaving(false)}>Stay here</Button></div>
         </Modal>
       )}
       {deleting && (
