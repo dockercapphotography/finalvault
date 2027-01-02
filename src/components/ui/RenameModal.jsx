@@ -18,10 +18,12 @@ import Button from './Button.jsx'
  *   open    : bool
  *   value   : string  -- current name, used as the field's starting value
  *   label   : string  -- field label (default 'Name')
+ *   note    : string  -- a line under the field
+ *   saveLabel : string -- the button (default 'Save')
  *   onSave  : async (trimmedValue) => void
  *   onClose : () => void
  */
-export default function RenameModal({ open, value, label = 'Name', title = 'Rename', onSave, onClose }) {
+export default function RenameModal({ open, value, label = 'Name', title = 'Rename', note, saveLabel = 'Save', onSave, onClose }) {
   const [name, setName] = useState('')
   const [saving, setSaving] = useState(false)
   const [visible, setVisible] = useState(false)
@@ -86,10 +88,11 @@ export default function RenameModal({ open, value, label = 'Name', title = 'Rena
               onFocus={e => e.target.style.borderColor = 'var(--border-strong)'}
               onBlur={e => e.target.style.borderColor = 'var(--border)'}
             />
+            {note && <p className="text-sm" style={{ margin: '10px 0 0', color: 'var(--text-secondary)' }}>{note}</p>}
           </div>
           <div className="px-4 py-3 flex gap-2" style={{ borderTop: '1px solid var(--border)' }}>
             <Button onClick={handleSave} disabled={!name.trim() || saving}>
-              {saving ? 'Saving…' : 'Save'}
+              {saving ? 'Saving…' : saveLabel}
             </Button>
             <Button variant="secondary" onClick={onClose}>Cancel</Button>
           </div>

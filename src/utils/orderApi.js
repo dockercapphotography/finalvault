@@ -47,8 +47,11 @@ export async function updateOrderPage(userId, fields) {
   return checked(await supabase.from('order_pages').update(fields).eq('photographer_id', userId).select('*').single())
 }
 
-export const getOrderEvents = async () => checked(await supabase.from('order_events').select('id, name, created_at').order('created_at', { ascending: false }))
+export const getOrderEvents = async () => checked(await supabase.from('order_events').select('id, name, created_at, next_number').order('created_at', { ascending: false }))
 export const startOrderEvent = async name => checked(await supabase.rpc('start_order_event', { p_name: name }))
+// False when it can't go: it has orders. When it is the one taking orders,
+// those go to `nextId` from then on.
+export const deleteOrderEvent = async (id, nextId) => checked(await supabase.rpc('delete_order_event', { p_event_id: id, p_next_id: nextId }))
 export async function renameOrderEvent(id, name) {
   checked(await supabase.from('order_events').update({ name }).eq('id', id).select('id').single())
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, CalendarPlus, ChevronDown, ExternalLink, Eye, Pencil, Printer, Receipt, Smartphone, Tag, X } from 'lucide-react'
+import { ArrowLeft, CalendarPlus, Check, ChevronDown, ExternalLink, Eye, Pencil, Printer, Receipt, Smartphone, Tag, Trash2, X } from 'lucide-react'
 import { supabase } from '../supabaseClient.js'
 import Button from '../components/ui/Button.jsx'
 import PortalMenu from '../components/ui/PortalMenu.jsx'
@@ -17,7 +17,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { APP_HEIGHT, useAppHeight } from '../hooks/useAppHeight.js'
 import { deleteFiles } from '../utils/fileCleanup.js'
 import { BOTTOM_INSET } from '../utils/bottomInset.js'
-import { getOrderEvents, getOrderItems, openOrderPage, orderUrl, renameOrderEvent, startOrderEvent, updateOrderPage } from '../utils/orderApi.js'
+import { deleteOrderEvent, getOrderEvents, getOrderItems, openOrderPage, orderUrl, renameOrderEvent, startOrderEvent, updateOrderPage } from '../utils/orderApi.js'
 
 // Tools -> Order page: what to sell, the event, the code and the sign, with a
 // preview of what customers get. The orders themselves are invoices, in
@@ -88,6 +88,11 @@ export default function OrderSetup({ session }) {
       setData(d => ({ ...d, events, page: { ...d.page, event_id: id || d.page.event_id } }))
     } catch { setError(FAILED) }
   }
+  const switchEvent = id => event(async () => { await updateOrderPage(userId, { event_id: id }); return id })
+  const removeEvent = (id, next) => event(async () => {
+    if (await deleteOrderEvent(id, next)) return next
+    setError("This event has orders, so it can't be deleted.")
+  })
   function openTab(id) {
     setEditing(null)
     if (id !== 'items') setView(id === 'sign' ? 'sign' : 'phone')
@@ -98,7 +103,26 @@ export default function OrderSetup({ session }) {
   const canOpen = page?.tips_on || rows.some(r => r.visible && r.item.active)
   const shownPage = useMemo(() => ({ ...page, ...typing }), [page, typing])
   const shownRows = useMemo(() => (draft ? rows.map(r => (r.id === draft.id ? { ...r, ...draft } : r)) : rows), [rows, draft])
-  const eventName = data?.events.find(e => e.id === page.event_id)?.name || 'No event'
+  const current = data?.events.find(e => e.id === page.event_id)
+  const eventName = current?.name || 'No event'
+  // Numbers start at 1, so a 1 here means no orders yet.
+  const others = (data?.events || []).filter(e => e.id !== current?.id)
+  const eventItems = [
+    ...(others.length ? [
+      ...data.events.map(e => ({
+        key: e.id, label: e.name, selected: e.id === current?.id, testId: 'event-option',
+        icon: phone ? undefined : <Check size={14} style={{ color: 'var(--accent)', visibility: e.id === current?.id ? 'visible' : 'hidden' }} />,
+        onClick: () => { if (e.id !== current?.id) switchEvent(e.id) },
+      })),
+      { type: 'divider' },
+    ] : []),
+    { label: 'Rename event', icon: <Pencil size={14} />, onClick: () => setNaming('rename') },
+    { label: 'Start a new event', icon: <CalendarPlus size={14} />, onClick: () => setNaming('new') },
+    ...(others.length && current?.next_number === 1 ? [{
+      label: 'Delete event', icon: <Trash2 size={14} />, danger: true,
+      confirm: { title: `Delete “${eventName}”?`, message: `It has no orders. New orders go to “${others[0].name}” instead.`, confirmLabel: 'Delete', onConfirm: () => removeEvent(current.id, others[0].id) },
+    }] : []),
+  ]
   const open = page && <Toggle checked={page.is_open} disabled={!page.is_open && !canOpen} onChange={is_open => savePage({ is_open })} label="Taking orders" testId="setup-open" />
   const seeOrders = () => navigate('/financials?view=orders')
   const seePage = () => window.open(orderUrl(page.slug), '_blank', 'noopener')
@@ -123,10 +147,7 @@ export default function OrderSetup({ session }) {
             triggerClassName="flex items-center gap-1.5 text-sm min-w-0 px-2 py-1.5 rounded-lg"
             triggerStyle={{ background: 'none', color: phone ? 'var(--text)' : 'var(--text-secondary)', fontWeight: phone ? 600 : 400, maxWidth: '100%', cursor: 'pointer' }}
             trigger={<><span className="truncate" style={{ maxWidth: phone ? 190 : 320 }} data-testid="event-name">{eventName}</span><ChevronDown size={14} className="shrink-0" /></>}
-            items={[
-              { label: 'Rename event', icon: <Pencil size={13} />, onClick: () => setNaming('rename') },
-              { label: 'Start a new event', icon: <CalendarPlus size={13} />, onClick: () => setNaming('new') },
-            ]} />}
+            width={260} items={eventItems} heading={others.length > 0 && <p className="text-xs" style={{ margin: 0, color: 'var(--text-secondary)' }}>New orders go to</p>} />}
         </div>
         {page && (phone ? <>
           <IconButton icon={Eye} iconSize={19} size={44} label="Open the page" onClick={seePage} />
@@ -161,7 +182,8 @@ export default function OrderSetup({ session }) {
           <button type="button" aria-label="Close message" onClick={() => setError('')} className="flex items-center justify-center shrink-0" style={{ width: 32, height: 32, padding: 0, background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}><X size={15} /></button>
         </div>
       )}
-      <RenameModal open={!!naming} value={naming === 'rename' ? eventName : ''} title={naming === 'rename' ? 'Rename event' : 'Start a new event'} label="Event name" onClose={() => setNaming(null)}
+      <RenameModal open={!!naming} value={naming === 'rename' ? eventName : ''} title={naming === 'rename' ? 'Rename event' : 'Start a new event'} label="Event name"
+        note={naming === 'new' ? 'Order numbers and totals start over. Your link, code, items and prices stay the same. You can switch back any time.' : undefined} saveLabel={naming === 'new' ? 'Start' : 'Save'} onClose={() => setNaming(null)}
         onSave={name => event(() => (naming === 'rename' ? renameOrderEvent(page.event_id, name) : startOrderEvent(name)))} />
     </div>
   )

@@ -21,7 +21,7 @@ fresh_db() {
   local db=$1 skip=${2:-}
   dropdb --if-exists "$db" >/dev/null 2>&1
   createdb "$db" || exit 1
-  for f in "$STUB" sql/1*.sql; do
+  for f in "$STUB" sql/1*.sql sql/2*.sql; do
     # Only the invoicing migrations (107 on) are covered by the stub.
     local n; n=$(basename "$f"); n=${n:0:3}
     if [ "$f" != "$STUB" ] && [ "$((10#$n))" -lt 107 ]; then continue; fi

@@ -1,4 +1,4 @@
--- Behaviour tests for 191 to 194 (order page). Fresh copy, as postgres.
+-- Behaviour tests for 191 to 194 and 201 (order page). Fresh copy, as postgres.
 \set ON_ERROR_STOP 1
 \pset footer off
 create or replace function t_eq(p_label text, p_got anyelement, p_want anyelement) returns text language plpgsql as $$
@@ -169,5 +169,24 @@ select t_eq('tips alone share one client', (select count(*) from clients where f
 select t_eq('both tips are on it', (select count(*) from invoices i join clients c on c.id = i.client_id where c.first_name = 'Booth'), 2::bigint);
 select t_eq('three tip lines, none taxed', (select count(*) from invoice_line_items where title = 'Tip' and not taxable and catalog_item_id is null), 3::bigint);
 select t_eq('notification says it is a tip', (select count(*) from notifications where title in ('New tip', 'Tip from Lee')), 2::bigint);
+
+-- deleting an event (201)
+select event_id as busy from order_pages where photographer_id = '00000000-0000-0000-0000-0000000000a1' \gset
+select event_id as theirs from order_pages where photographer_id = '00000000-0000-0000-0000-0000000000a2' \gset
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select start_order_event('By accident') as oops \gset
+select t_eq('an event with orders stays', delete_order_event(:'busy', null), false);
+select t_eq('the one in use needs another', delete_order_event(:'oops', null), false);
+select t_eq('not itself', delete_order_event(:'oops', :'oops'), false);
+select t_eq('not someone else''s', delete_order_event(:'oops', :'theirs'), false);
+select t_eq('someone else''s event stays', delete_order_event(:'theirs', null), false);
+select t_eq('an empty event goes', delete_order_event(:'oops', :'busy'), true);
+select t_eq('and the page is back on the other one', (select event_id from order_pages), :'busy'::uuid);
+select t_eq('no delete around it', t_try('delete from order_events'), 'denied');
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+select t_eq('customers cannot delete', t_try(format('select delete_order_event(%L)', :'busy')), 'denied');
+reset role;
 delete from photographers where id = '00000000-0000-0000-0000-0000000000a1';
 select t_eq('deleting the account removes it all', (select count(*) from order_events where photographer_id = '00000000-0000-0000-0000-0000000000a1') + (select count(*) from invoice_orders), 0::bigint);

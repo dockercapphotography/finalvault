@@ -20,6 +20,8 @@
  * on the item with `selected: true`) instead of the tile grid -- for
  * pick-one menus such as a status, where the tiles have no icons.
  *
+ * key: on an item when two items can have the same label.
+ *
  * width: of the menu on a computer. heading: shown above the items there.
  *
  * Usage (unchanged):
@@ -93,7 +95,7 @@ export default function PortalMenu({ trigger, items, triggerClassName, triggerSt
       if (!menuRef.current?.contains(e.target) && !triggerRef.current?.contains(e.target)) close()
     }
     const onKey = (e) => { if (e.key === 'Escape') close() }
-    const onScroll = () => close()
+    const onScroll = (e) => { if (!menuRef.current?.contains(e.target)) close() }
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
     window.addEventListener('scroll', onScroll, true)
@@ -281,7 +283,7 @@ export default function PortalMenu({ trigger, items, triggerClassName, triggerSt
               {heading && <div style={{ padding: '0 12px 8px' }}>{heading}</div>}
               {gridItems.map(item => (
                 <button
-                  key={item.label}
+                  key={item.key || item.label}
                   role="menuitemradio"
                   aria-checked={!!item.selected}
                   onClick={() => handleMobileItemClick(item)}
@@ -359,7 +361,8 @@ export default function PortalMenu({ trigger, items, triggerClassName, triggerSt
             border: '1px solid var(--border)',
             borderRadius: 12,
             boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
-            overflow: 'visible',
+            // A long list scrolls. A submenu opens beside the menu, so it can't.
+            ...(items.some(i => i.children) ? { overflow: 'visible' } : { overflowY: 'auto', maxHeight: `calc(100vh - ${PADDING * 2}px)` }),
           }}
           onClick={e => e.stopPropagation()}
         >
@@ -403,7 +406,7 @@ export default function PortalMenu({ trigger, items, triggerClassName, triggerSt
             const isLast = i === items.length - 1
 
             return (
-              <div key={item.label} className="relative">
+              <div key={item.key || item.label} className="relative">
                 <button
                   onClick={e => handleItemClick(e, item)}
                   data-testid={item.testId}
@@ -423,7 +426,7 @@ export default function PortalMenu({ trigger, items, triggerClassName, triggerSt
                       {item.icon}
                     </span>
                   )}
-                  <span className="flex-1">{item.label}</span>
+                  <span className="flex-1" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{item.label}</span>
                 </button>
 
                 {/* Submenu — opens right by default, left when near right edge */}
