@@ -104,7 +104,7 @@ test.describe('SubmitForm — branding', () => {
   })
 })
 
-// ── Cover image vs. illustrated pattern fallback ────────────────────────────
+// ── Cover image, or the order page's photo ──────────────────────────────────
 
 test.describe('SubmitForm — cover image', () => {
   test('a questionnaire with a cover image shows the real photo', async ({ page, sb }) => {
@@ -119,7 +119,7 @@ test.describe('SubmitForm — cover image', () => {
     try {
       await page.goto(`/submit/${session.submit_token}?q=${questionnaire.id}`)
       await expect(page.getByRole('heading', { name: session.name })).toBeVisible({ timeout: 10000 })
-      const coverImg = page.locator('[data-testid="booking-cover"] img')
+      const coverImg = page.getByTestId('page-photo')
       await expect(coverImg).toHaveAttribute('src', /submit-cover-marker/)
     } finally {
       await deleteTestSession(sb, session.id)
@@ -127,7 +127,7 @@ test.describe('SubmitForm — cover image', () => {
     }
   })
 
-  test('a questionnaire with no cover image shows the illustrated pattern instead', async ({ page, sb }) => {
+  test('a questionnaire with no cover image never shows the cover of another one', async ({ page, sb }) => {
     const questionnaire = await createTestQuestionnaireTemplate(sb, { cover_image_r2_key: null })
     const session = await createTestSession(sb)
     await sb.from('session_questionnaires').insert({ session_id: session.id, questionnaire_id: questionnaire.id })
@@ -135,9 +135,8 @@ test.describe('SubmitForm — cover image', () => {
     try {
       await page.goto(`/submit/${session.submit_token}?q=${questionnaire.id}`)
       await expect(page.getByRole('heading', { name: session.name })).toBeVisible({ timeout: 10000 })
-      const cover = page.locator('[data-testid="booking-cover"]')
-      await expect(cover.locator('svg')).toBeVisible()
-      await expect(cover.locator('img')).toHaveCount(0)
+      // The order page's photo when this account has one, otherwise none.
+      await expect(page.locator('[data-testid="page-photo"][src*="submit-cover"]')).toHaveCount(0)
     } finally {
       await deleteTestSession(sb, session.id)
       await deleteTestQuestionnaireTemplate(sb, questionnaire.id)
@@ -147,8 +146,8 @@ test.describe('SubmitForm — cover image', () => {
 
 // ── Session Type eyebrow ────────────────────────────────────────────────────
 
-test.describe('SubmitForm — session type eyebrow', () => {
-  test('a session with a type shows it as an eyebrow above the title', async ({ page, sb }) => {
+test.describe('SubmitForm — session type under the title', () => {
+  test('a session with a type shows it under the title', async ({ page, sb }) => {
     const questionnaire = await createTestQuestionnaireTemplate(sb)
     const session = await createTestSession(sb, { type: 'Convention' })
     await sb.from('session_questionnaires').insert({ session_id: session.id, questionnaire_id: questionnaire.id })
@@ -163,7 +162,7 @@ test.describe('SubmitForm — session type eyebrow', () => {
     }
   })
 
-  test('a session with an empty-string type shows no eyebrow at all', async ({ page, sb }) => {
+  test('a session with an empty-string type shows nothing there', async ({ page, sb }) => {
     const questionnaire = await createTestQuestionnaireTemplate(sb)
     // sessions.type is NOT NULL in the real schema -- an actually-null
     // type isn't a reachable state, so the closer real edge case is an
@@ -175,13 +174,7 @@ test.describe('SubmitForm — session type eyebrow', () => {
     try {
       await page.goto(`/submit/${session.submit_token}?q=${questionnaire.id}`)
       await expect(page.getByRole('heading', { name: session.name })).toBeVisible({ timeout: 10000 })
-      // Scoped to the title card specifically (identified by containing
-      // the session name heading) -- with both session.type and
-      // session.description unset in this fixture, the real component
-      // renders neither the eyebrow <p> nor the description <p> at all,
-      // so the card should have zero <p> children, not an empty one.
-      const titleCard = page.locator('.rounded-2xl').filter({ has: page.getByRole('heading', { name: session.name }) })
-      await expect(titleCard.locator('p')).toHaveCount(0)
+      await expect(page.locator('header p')).toHaveCount(0)
     } finally {
       await deleteTestSession(sb, session.id)
       await deleteTestQuestionnaireTemplate(sb, questionnaire.id)

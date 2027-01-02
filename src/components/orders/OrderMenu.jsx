@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import PhotoStack from './PhotoStack.jsx'
-import { ACCENT, EDGE, LINE, MUTED, TEXT, TINT, Top, chosen } from './publicStyle.jsx'
+import { ACCENT, EDGE, LINE, MUTED, TEXT, TINT, Top, chosen, footer } from './publicStyle.jsx'
 import { lineKey } from './cart.js'
 import { price } from '../../utils/orderApi.js'
-import { BOTTOM_INSET } from '../../utils/bottomInset.js'
 
 // The first screen of the order page: the photo at the top and the items.
 // Customers get it on their phone (OrderPage.jsx), and the photographer as a
@@ -98,7 +97,7 @@ export default function OrderMenu({ page, cart, onCart, marked, top, children })
       <main className="flex-1 px-5">
         <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>{page.items.map(item => <Item key={item.id} item={item} cart={cart} setQty={setQty} deal={dealFor(item)} marked={item.id === marked} />)}</ul>
       </main>
-      <div style={{ position: 'sticky', bottom: 0, zIndex: 2, background: '#fff', borderTop: `1px solid ${LINE}`, padding: `14px 20px calc(18px + ${BOTTOM_INSET})` }}>{children}</div>
+      <div style={footer}>{children}</div>
     </>
   )
 }

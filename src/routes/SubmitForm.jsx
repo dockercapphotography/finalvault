@@ -1,13 +1,12 @@
 import { useState, useEffect } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../supabaseClient.js'
-import { CheckCircle, AlertCircle, Loader } from 'lucide-react'
-import { useBookingBranding } from '../utils/bookingBranding.js'
+import { AlertCircle, Loader } from 'lucide-react'
+import { brandingLogoUrl, useBookingBranding } from '../utils/bookingBranding.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
-import BrandHeader from '../components/booking/BrandHeader.jsx'
-import BookingCover from '../components/booking/BookingCover.jsx'
 import { readPortalPrefill } from '../utils/portalQuestionnaires.js'
-import { renderMarkdown } from '../utils/formMarkdown.js'
+import { BAD, BigButton, MUTED, Screen, Top, brandVars, field, footer, label } from '../components/orders/publicStyle.jsx'
+import { Agree, ERRORS, FormText, Onward, Questions, Under18, firstMissing, showPart, sortQuestions, validEmail } from '../components/orders/formParts.jsx'
 
 // ── Data fetching ─────────────────────────────────────────────────────────────
 
@@ -60,456 +59,132 @@ export function ErrorScreen({ message, title = 'Form unavailable' }) {
         <div style={{ width: 56, height: 56, borderRadius: '50%', background: '#fee2e2', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
           <AlertCircle size={24} style={{ color: '#ef4444' }} />
         </div>
-        <h1 style={{ fontSize: 20, fontWeight: 700, color: '#111', margin: '0 0 8px', fontFamily: 'system-ui, sans-serif' }}>{title}</h1>
-        <p style={{ fontSize: 15, color: '#6b7280', margin: 0, fontFamily: 'system-ui, sans-serif', lineHeight: 1.6 }}>{message}</p>
+        <h1 style={{ fontSize: 20, fontWeight: 700, color: '#111', margin: '0 0 8px' }}>{title}</h1>
+        <p style={{ fontSize: 15, color: '#6b7280', margin: 0, lineHeight: 1.6 }}>{message}</p>
       </div>
     </div>
   )
 }
 
-// Real branding data IS available here (session loaded successfully) --
-// same useBookingBranding/--bk-* pattern as the main form below.
-function ConfirmScreen({ session, confirmationMessage }) {
-  const branding = session.branding || { has_microsite: false, studio_name: null, logo_r2_key: null }
-  const { bkVars } = useBookingBranding(branding)
-  const studioName = branding.studio_name || 'Your Photographer'
-  const tmpl = session.questionnaire_templates
-  const redirectUrl = tmpl?.redirect_url || null
-  const redirectLabel = tmpl?.redirect_label || 'Continue'
-  const redirectAuto = !!tmpl?.redirect_auto
-  const redirectDelaySeconds = tmpl?.redirect_delay_seconds || 5
+// ── The page ─────────────────────────────────────────────────────────────────
+// Looks like the booth's other customer pages (publicStyle.jsx). With a
+// FinalVault website it keeps that site's colors and fonts.
 
-  const [secondsLeft, setSecondsLeft] = useState(redirectDelaySeconds)
-  const [autoCancelled, setAutoCancelled] = useState(false)
+const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
+const firstName = name => name.trim().split(/\s+/)[0] || ''
 
-  useEffect(() => {
-    if (!redirectUrl || !redirectAuto || autoCancelled) return
-    if (secondsLeft <= 0) {
-      window.location.href = redirectUrl
-      return
-    }
-    const t = setTimeout(() => setSecondsLeft(s => s - 1), 1000)
-    return () => clearTimeout(t)
-  }, [secondsLeft, redirectUrl, redirectAuto, autoCancelled])
-
-  return (
-    <div style={{ ...bkVars, minHeight: '100vh', background: 'var(--bk-bg)', color: 'var(--bk-ink)', fontFamily: 'var(--bk-font-body)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-      <div style={{ maxWidth: 420, width: '100%', textAlign: 'center' }}>
-        <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#dcfce7', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px' }}>
-          <CheckCircle size={28} style={{ color: '#22c55e' }} />
-        </div>
-        <h1 style={{ fontSize: 24, fontFamily: 'var(--bk-font-display)', fontWeight: 700, color: 'var(--bk-ink)', margin: '0 0 10px' }}>
-          You're all set!
-        </h1>
-        <p style={{ fontSize: 15, color: 'var(--bk-ink)', margin: '0 0 6px', lineHeight: 1.6 }}>
-          Thanks for submitting your info for{' '}
-          <strong style={{ display: 'inline', whiteSpace: 'nowrap' }}>{session.name}</strong>.
-        </p>
-        <p style={{ fontSize: 14, color: 'var(--bk-muted)', margin: '0 0 24px', lineHeight: 1.6 }}>
-          {confirmationMessage || `${studioName} will be in touch when your photos are ready.`}
-        </p>
-
-        {redirectUrl && (
-          <div style={{ marginTop: 4 }}>
-            <a href={redirectUrl}
-              style={{
-                display: 'block', width: '100%', boxSizing: 'border-box', padding: '15px 20px', borderRadius: 12,
-                fontSize: 16, fontWeight: 700, textDecoration: 'none',
-                background: 'var(--bk-accent)', color: 'var(--bk-accent-button-text)',
-              }}>
-              {redirectLabel}
-            </a>
-            {redirectAuto && !autoCancelled && secondsLeft > 0 && (
-              <p style={{ fontSize: 13, color: 'var(--bk-muted)', margin: '12px 0 0' }}>
-                Redirecting in {secondsLeft}s &middot;{' '}
-                <button onClick={() => setAutoCancelled(true)}
-                  style={{ background: 'none', border: 'none', padding: 0, color: 'var(--bk-accent)', fontSize: 13, cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'underline' }}>
-                  Cancel
-                </button>
-              </p>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-// ── Question renderers ────────────────────────────────────────────────────────
-// Error/danger states (email validation) stay hardcoded red -- errors
-// shouldn't be re-colored to match the photographer's accent, or they
-// stop reading as errors. Everything else pulls from --bk-*.
-
-function QuestionField({ question, value, onChange }) {
-  const inputStyle = {
-    width: '100%',
-    padding: '11px 14px',
-    border: '1px solid var(--bk-border)',
-    borderRadius: 8,
-    fontSize: 15,
-    color: 'var(--bk-ink)',
-    outline: 'none',
-    boxSizing: 'border-box',
-    background: 'var(--bk-surface)',
-    fontFamily: 'inherit',
-  }
-
-  switch (question.type) {
-    case 'short_text':
-      return (
-        <input type="text" value={value || ''} onChange={e => onChange(e.target.value)}
-          style={inputStyle}
-          onFocus={e => e.target.style.borderColor = 'var(--bk-accent)'}
-          onBlur={e => e.target.style.borderColor = 'var(--bk-border)'} />
-      )
-    case 'long_text':
-      return (
-        <textarea value={value || ''} onChange={e => onChange(e.target.value)} rows={4}
-          style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.6 }}
-          onFocus={e => e.target.style.borderColor = 'var(--bk-accent)'}
-          onBlur={e => e.target.style.borderColor = 'var(--bk-border)'} />
-      )
-    case 'yes_no':
-      return (
-        <div style={{ display: 'flex', gap: 10 }}>
-          {['Yes', 'No'].map(opt => (
-            <button key={opt} type="button" onClick={() => onChange(opt)}
-              style={{
-                flex: 1, padding: '10px 0', borderRadius: 8, fontSize: 15, fontWeight: 500,
-                border: value === opt ? '2px solid var(--bk-accent)' : '2px solid var(--bk-border)',
-                background: value === opt ? 'rgba(var(--bk-accent-rgb), 0.08)' : 'var(--bk-surface)',
-                color: value === opt ? 'var(--bk-accent)' : 'var(--bk-ink)',
-                cursor: 'pointer', fontFamily: 'inherit',
-              }}>
-              {opt}
-            </button>
-          ))}
-        </div>
-      )
-    case 'single_choice':
-      return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {(question.options || []).map(opt => (
-            <label key={opt} style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
-              <input type="radio" name={question.id} value={opt} checked={value === opt}
-                onChange={() => onChange(opt)}
-                style={{ width: 16, height: 16, accentColor: 'var(--bk-accent)', flexShrink: 0, cursor: 'pointer' }} />
-              <span style={{ fontSize: 15, color: 'var(--bk-ink)', fontFamily: 'inherit' }}>{opt}</span>
-            </label>
-          ))}
-        </div>
-      )
-    case 'multi_choice':
-      return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {(question.options || []).map(opt => {
-            const selected = Array.isArray(value) ? value.includes(opt) : false
-            return (
-              <label key={opt} style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
-                <input type="checkbox" checked={selected}
-                  onChange={() => {
-                    const current = Array.isArray(value) ? value : []
-                    onChange(selected ? current.filter(v => v !== opt) : [...current, opt])
-                  }}
-                  style={{ width: 16, height: 16, accentColor: 'var(--bk-accent)', flexShrink: 0, cursor: 'pointer' }} />
-                <span style={{ fontSize: 15, color: 'var(--bk-ink)', fontFamily: 'inherit' }}>{opt}</span>
-              </label>
-            )
-          })}
-        </div>
-      )
-    case 'date':
-      return (
-        <input type="date" value={value || ''} onChange={e => onChange(e.target.value)}
-          style={inputStyle}
-          onFocus={e => e.target.style.borderColor = 'var(--bk-accent)'}
-          onBlur={e => e.target.style.borderColor = 'var(--bk-border)'} />
-      )
-    default:
-      return null
+// What goes at the top: the questionnaire's own cover, or the order page's photo.
+function topOf(session) {
+  const form = session.questionnaire_templates || {}, b = session.branding || {}
+  return {
+    studio: b.studio_name || 'Your photographer',
+    ...(b.has_microsite ? { logo_url: b.logo_r2_key ? brandingLogoUrl(b.logo_r2_key) : null } : { logo_key: b.logo_r2_key }),
+    ...(form.cover_image_r2_key ? { cover_url: `${WORKER_URL}/preview/${encodeURIComponent(form.cover_image_r2_key)}?questionnaire_cover=1`, cover_x: (form.cover_focus_x ?? 0.5) * 100, cover_y: (form.cover_focus_y ?? 0.5) * 100, cover_zoom: 1 } : session.photo),
   }
 }
-
-// ── Main ──────────────────────────────────────────────────────────────────────
-
-// Same scrim BookingHero.jsx uses under its own overlaid logo, so the
-// treatment matches exactly rather than approximating it.
-const TOP_SCRIM = 'linear-gradient(180deg, rgba(20,17,13,0.6) 0%, rgba(20,17,13,0) 100%)'
 
 export default function SubmitForm() {
   const { token } = useParams()
   const [searchParams] = useSearchParams()
   const questionnaireId = searchParams.get('q')
-  const [session, setSession] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [submitted, setSubmitted] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
-  const [submitError, setSubmitError] = useState(null)
-
-  // Form state
+  const [session, setSession] = useState(undefined) // null: no such form
   // Name and email start filled in when the client came from their portal
   // (see readPortalPrefill); they can still change either one.
-  const [email, setEmail] = useState(() => readPortalPrefill(token).email)
-  const [emailError, setEmailError] = useState('')
-  const [creditHandle, setCreditHandle] = useState(() => readPortalPrefill(token).name)
+  const [who, setWho] = useState(() => { const p = readPortalPrefill(token); return { name: p.name || '', email: p.email || '' } })
   const [answers, setAnswers] = useState({})
+  const [under, setUnder] = useState(null) // null until answered
   const [agreed, setAgreed] = useState(false)
-  const [under18, setUnder18] = useState(null) // null until answered
+  const [error, setError] = useState(null) // { field?, text }
+  const [sending, setSending] = useState(false)
+  const [done, setDone] = useState(false)
 
-  // Called unconditionally, every render (rules of hooks) with a safe
-  // unbranded default before session loads -- same pattern
-  // AllSessionsBooking.jsx uses for the exact same reason.
-  const branding = session?.branding || { has_microsite: false, studio_name: null, logo_r2_key: null }
-  const { bkVars } = useBookingBranding(branding)
-  useDocumentTitle(
-    session?.name && branding?.studio_name
-      ? `${session.name} · ${branding.studio_name}`
-      : session?.name,
-    { suffix: false }
-  )
+  const branding = session?.branding || { has_microsite: false }
+  const { bkVars, theme, hasMicrosite } = useBookingBranding(branding)
+  const brand = hasMicrosite ? brandVars(bkVars, theme) : undefined
+  useDocumentTitle(session?.name && branding.studio_name ? `${session.name} · ${branding.studio_name}` : session?.name, { suffix: false })
 
-  useEffect(() => {
-    getSessionByToken(token, questionnaireId).then(data => {
-      setSession(data)
-      setLoading(false)
-    })
-  }, [token])
+  useEffect(() => { getSessionByToken(token, questionnaireId).then(setSession) }, [token, questionnaireId])
+  useEffect(() => { if (done) document.querySelector('.fv-order')?.scrollTo(0, 0) }, [done])
 
-  function setAnswer(questionId, value) {
-    setAnswers(prev => ({ ...prev, [questionId]: value }))
-  }
-
-  // A parent or guardian always gives a name and email, and agrees.
-  const guardian = !!session?.questionnaire_templates?.ask_under_18 && under18 === true
-  const askEmail = guardian || !!session?.questionnaire_templates?.collect_email
-  const askName = guardian || !!session?.questionnaire_templates?.collect_name
-  const askAgreement = guardian || !!session?.questionnaire_templates?.require_agreement
-
-  function answerUnder18(yes) {
-    if (yes !== guardian) setAgreed(false) // they agree to something else now
-    setUnder18(yes)
-  }
-
-  function validate() {
-    const tmpl = session?.questionnaire_templates
-    if (tmpl?.ask_under_18 && under18 === null) return false
-    if (askEmail) {
-      if (!email.trim()) return false
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return false
-    }
-    if (askName && !creditHandle.trim()) return false
-    const questions = tmpl?.questionnaire_questions || []
-    for (const q of questions) {
-      if (!q.required) continue
-      const a = answers[q.id]
-      if (!a || (Array.isArray(a) && a.length === 0) || String(a).trim() === '') return false
-    }
-    if (askAgreement && !agreed) return false
-    return true
-  }
-
-  async function handleSubmit() {
-    if (!validate() || submitting) return
-    setSubmitting(true)
-    setSubmitError(null)
-    try {
-      const tmpl = session.questionnaire_templates
-      const questions = (tmpl?.questionnaire_questions || [])
-        .sort((a, b) => a.sort_order - b.sort_order)
-        .map(q => ({ id: q.id, type: q.type, label: q.label, options: q.options }))
-
-      await submitForm({
-        token,
-        email: email.trim(),
-        creditHandle: creditHandle.trim() || null,
-        questions,
-        answers,
-        agreedToTerms: !!tmpl?.require_agreement && agreed,
-        under18: tmpl?.ask_under_18 ? under18 : null,
-        questionnaireId: session._questionnaireId || null,
-      })
-      setSubmitted(true)
-    } catch (err) {
-      setSubmitError('Something went wrong. Please try again.')
-      console.error(err)
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  if (loading) return <LoadingScreen />
+  if (session === undefined) return <LoadingScreen />
   if (!session) return <ErrorScreen message="This form link is invalid or has expired." />
-  if (!session.questionnaire_templates) return <ErrorScreen message="No questionnaire found. Please use the link provided by your photographer." />
-  if (submitted) return <ConfirmScreen session={session} confirmationMessage={session.questionnaire_templates?.confirmation_message} />
+  const form = session.questionnaire_templates
+  if (!form) return <ErrorScreen message="No questionnaire found. Please use the link provided by your photographer." />
 
-  const tmpl = session.questionnaire_templates
-  const questions = (tmpl?.questionnaire_questions || []).sort((a, b) => a.sort_order - b.sort_order)
-  const canSubmit = validate()
+  const page = topOf(session)
+  const questions = sortQuestions(form)
+  // A parent or guardian always gives a name and email, and agrees.
+  const guardian = !!form.ask_under_18 && under === true
+  const askName = guardian || !!form.collect_name, askEmail = guardian || !!form.collect_email
+  const askAgree = guardian || !!form.require_agreement
+  const bad = name => error?.field === name
+  const fix = (name, text) => { setError({ field: name, text: text || ERRORS[name] }); showPart(name) }
+  const person = patch => { setError(null); setWho(w => ({ ...w, ...patch })) }
 
+  async function submit(e) {
+    e.preventDefault()
+    if (sending) return undefined
+    if (form.ask_under_18 && under === null) return fix('under_18')
+    if (askName && !who.name.trim()) return fix('name')
+    if (askEmail && !validEmail(who.email)) return fix('email')
+    const missing = firstMissing(questions, answers)
+    if (missing) return fix(missing.id, ERRORS.answers)
+    if (askAgree && !agreed) return fix('agree')
+    setError(null)
+    setSending(true)
+    try {
+      await submitForm({
+        token, email: who.email, creditHandle: who.name, answers,
+        questions: questions.map(q => ({ id: q.id, type: q.type, label: q.label, options: q.options })),
+        agreedToTerms: !!form.require_agreement && agreed, under18: form.ask_under_18 ? under : null, questionnaireId: session._questionnaireId,
+      })
+      setDone(true)
+    } catch (err) {
+      console.error(err)
+      setError({ text: 'That didn’t go through. Check your connection and try again.' })
+    }
+    setSending(false)
+    return undefined
+  }
+
+  if (done) {
+    const name = askName ? firstName(who.name) : ''
+    return (
+      <Screen brand={brand}>
+        <Top page={page} title={<>You&rsquo;re all set{name && `, ${name}`}</>} sub={session.name} testId="form-done" />
+        <main className="flex flex-col gap-6" style={{ padding: '24px 20px 28px' }}>
+          <p style={{ margin: 0, fontSize: 16, lineHeight: 1.55, whiteSpace: 'pre-line' }}>{form.confirmation_message || `${page.studio} will be in touch when your photos are ready.`}</p>
+          {form.redirect_url && <Onward form={form} auto />}
+        </main>
+      </Screen>
+    )
+  }
+
+  // A short description fits under the title; a longer one starts the page.
+  const about = (session.description || '').trim(), brief = about.length <= 110 && !about.includes('\n')
   return (
-    <div style={{ ...bkVars, minHeight: '100vh', background: 'var(--bk-bg)', color: 'var(--bk-ink)', fontFamily: 'var(--bk-font-body)' }}>
-      {/* Cover + overlaid logo, matching BookingHero.jsx's mobile pattern
-          (a single-column form page has no need for its separate desktop
-          rail variant -- this treatment applies at every width here). */}
-      <div style={{ position: 'relative' }}>
-        <BookingCover
-          imageKey={tmpl.cover_image_r2_key}
-          focusX={tmpl.cover_focus_x}
-          focusY={tmpl.cover_focus_y}
-          height={250}
-          coverMode="questionnaire_cover"
-        />
-        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 90, background: TOP_SCRIM }} />
-        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, padding: '16px 20px 0' }}>
-          <BrandHeader branding={branding} overlay />
+    <Screen width={620} brand={brand}>
+      <Top page={page} title={session.name} sub={(brief && about) || session.session_type} className="sm:px-8!" />
+      <form onSubmit={submit} noValidate className="flex-1 flex flex-col">
+        <div className="flex-1 flex flex-col gap-5 px-5 py-5 sm:px-8 sm:py-6">
+          {about && !brief && <p style={{ margin: 0, fontSize: 15, lineHeight: 1.55, whiteSpace: 'pre-line' }}>{about}</p>}
+          {form.header_text && <FormText text={form.header_text} high={150} />}
+          {form.ask_under_18 && <Under18 value={under} note="The photos go to their email." onChange={v => { if (guardian !== v) setAgreed(false); setError(null); setUnder(v) }} />}
+          {(askName || askEmail) && (
+            <div className={`grid gap-5 ${askName && askEmail ? 'sm:grid-cols-2 sm:gap-4' : ''}`}>
+              {askName && <label style={label} data-field="name">{guardian ? 'Parent or guardian’s name' : 'Name'}<input name="name" autoComplete="name" value={who.name} maxLength={100} aria-invalid={bad('name')} onChange={e => person({ name: e.target.value })} style={field(bad('name'))} /></label>}
+              {askEmail && <label style={label} data-field="email">{guardian ? 'Parent or guardian’s email' : 'Email'}<input name="email" type="email" inputMode="email" autoComplete="email" value={who.email} maxLength={200} aria-invalid={bad('email')} onChange={e => person({ email: e.target.value })} style={field(bad('email'))} />
+                <span style={{ display: 'block', marginTop: 5, fontSize: 14, fontWeight: 400, color: MUTED }}>Your photos go here</span></label>}
+            </div>
+          )}
+          <Questions questions={questions} answers={answers} bad={error?.field} onChange={(id, v) => { setError(null); setAnswers(a => ({ ...a, [id]: v })) }} />
+          {askAgree && <Agree form={form} guardian={guardian} checked={agreed} bad={bad('agree')} onChange={v => { setError(null); setAgreed(v) }} />}
         </div>
-      </div>
-
-      {/* Session title, in its own card overlapping the cover's bottom
-          edge -- same -44px overlap BookingHero.jsx's mobile card uses. */}
-      <div style={{ maxWidth: 720, margin: '-44px auto 0', padding: '0 16px', position: 'relative', zIndex: 2 }}>
-        <div className="rounded-2xl p-5" style={{ background: 'var(--bk-surface)', border: '1px solid var(--bk-border)', position: 'relative', overflow: 'hidden', paddingLeft: 22 }}>
-          <div style={{ position: 'absolute', top: 0, left: 0, bottom: 0, width: 4, background: 'var(--bk-accent)' }} />
-          {session.session_type && (
-            <p style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--bk-accent)', margin: 0 }}>
-              {session.session_type}
-            </p>
-          )}
-          <h1 style={{ fontSize: 20, fontFamily: 'var(--bk-font-display)', fontWeight: 700, color: 'var(--bk-ink)', margin: '4px 0 0', letterSpacing: '-0.01em' }}>
-            {session.name}
-          </h1>
-          {session.description && (
-            <p style={{ fontSize: 12, color: 'var(--bk-muted)', margin: '8px 0 0', lineHeight: 1.6 }}>
-              {session.description}
-            </p>
-          )}
+        <div className="sm:px-8!" style={footer}>
+          {error && <p role="alert" style={{ margin: '0 0 10px', fontSize: 15, lineHeight: 1.4, fontWeight: 600, color: BAD }}>{error.text}</p>}
+          <BigButton type="submit" disabled={sending} data-testid="form-send">{sending ? 'Sending…' : 'Send'}</BigButton>
         </div>
-      </div>
-
-      <div style={{ maxWidth: 720, margin: '0 auto', padding: '20px 16px 80px', position: 'relative' }}>
-
-        {/* Questionnaire header text (Markdown) */}
-        {tmpl?.header_text && (
-          <div style={{ background: 'var(--bk-surface)', border: '1px solid var(--bk-border)', borderRadius: 12, padding: '20px 24px', marginBottom: 24, fontSize: 15, lineHeight: 1.7 }}
-            dangerouslySetInnerHTML={{ __html: renderMarkdown(tmpl.header_text) }} />
-        )}
-
-        {/* Form card */}
-        <div style={{ background: 'var(--bk-surface)', border: '1px solid var(--bk-border)', borderRadius: 16, padding: '32px 36px', display: 'flex', flexDirection: 'column', gap: 28, boxShadow: '0 1px 4px rgba(0,0,0,0.05)' }}>
-
-          {/* Built-in: anyone under 18. First, because it decides who fills in the rest. */}
-          {tmpl?.ask_under_18 && (
-            <div role="group" aria-labelledby="under-18-label" data-testid="under-18">
-              <p id="under-18-label" style={{ fontSize: 15, fontWeight: 600, color: 'var(--bk-ink)', margin: '0 0 10px' }}>
-                Is anyone in these photos under 18? <span style={{ color: '#ef4444' }}>*</span>
-              </p>
-              <div style={{ display: 'flex', gap: 10 }}>
-                {[['No', false], ['Yes', true]].map(([label, yes]) => (
-                  <button key={label} type="button" aria-pressed={under18 === yes} onClick={() => answerUnder18(yes)}
-                    style={{
-                      flex: 1, padding: '12px 0', borderRadius: 8, fontSize: 15, fontWeight: 500,
-                      border: under18 === yes ? '2px solid var(--bk-accent)' : '2px solid var(--bk-border)',
-                      background: under18 === yes ? 'rgba(var(--bk-accent-rgb), 0.08)' : 'var(--bk-surface)',
-                      color: under18 === yes ? 'var(--bk-accent)' : 'var(--bk-ink)',
-                      cursor: 'pointer', fontFamily: 'inherit',
-                    }}>
-                    {label}
-                  </button>
-                ))}
-              </div>
-              {guardian && (
-                <p role="status" style={{ margin: '14px 0 0', padding: '12px 14px', borderRadius: 8, background: 'rgba(var(--bk-accent-rgb), 0.08)', fontSize: 15, lineHeight: 1.5, color: 'var(--bk-ink)' }}>
-                  <strong>A parent or guardian needs to fill this out.</strong> The photos go to their email.
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* Built-in: email */}
-          {askEmail && (
-            <div>
-              <label style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--bk-ink)', marginBottom: 6 }}>
-                {guardian ? <>Parent or guardian&rsquo;s email</> : 'Email address'} <span style={{ color: '#ef4444' }}>*</span>
-              </label>
-              <input type="email" value={email} onChange={e => { setEmail(e.target.value); setEmailError('') }}
-                onBlur={() => {
-                  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-                    setEmailError('Please enter a valid email address')
-                  }
-                }}
-                placeholder="your@email.com"
-                style={{ width: '100%', padding: '13px 16px', border: `1.5px solid ${emailError ? '#ef4444' : 'var(--bk-border)'}`, borderRadius: 10, fontSize: 16, color: 'var(--bk-ink)', outline: 'none', boxSizing: 'border-box', background: 'var(--bk-bg-subtle)', fontFamily: 'inherit' }}
-                onFocus={e => e.target.style.borderColor = 'var(--bk-accent)'}
-              />
-              {emailError && <p style={{ fontSize: 12, color: '#ef4444', margin: '4px 0 0' }}>{emailError}</p>}
-              <p style={{ fontSize: 12, color: 'var(--bk-muted)', margin: '5px 0 0' }}>Your photos will be delivered to this address.</p>
-            </div>
-          )}
-
-          {/* Built-in: name / handle */}
-          {askName && (
-            <div>
-              <label style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--bk-ink)', marginBottom: 6 }}>
-                {guardian ? <>Parent or guardian&rsquo;s name</> : 'Name'} <span style={{ color: '#ef4444' }}>*</span>
-              </label>
-              <input type="text" value={creditHandle} onChange={e => setCreditHandle(e.target.value)}
-                placeholder="Please enter your name"
-                style={{ width: '100%', padding: '13px 16px', border: '1.5px solid var(--bk-border)', borderRadius: 10, fontSize: 16, color: 'var(--bk-ink)', outline: 'none', boxSizing: 'border-box', background: 'var(--bk-bg-subtle)', fontFamily: 'inherit' }}
-                onFocus={e => e.target.style.borderColor = 'var(--bk-accent)'}
-                onBlur={e => e.target.style.borderColor = 'var(--bk-border)'} />
-            </div>
-          )}
-
-          {/* Questionnaire questions */}
-          {questions.map(q => (
-            <div key={q.id}>
-              <label style={{ display: 'block', fontSize: 15, fontWeight: 600, color: 'var(--bk-ink)', marginBottom: 10 }}>
-                {q.label}
-                {q.required && <span style={{ color: '#ef4444', marginLeft: 3 }}>*</span>}
-              </label>
-              <QuestionField question={q} value={answers[q.id]} onChange={val => setAnswer(q.id, val)} />
-            </div>
-          ))}
-
-          {/* Agreement checkbox */}
-          {askAgreement && (
-            <div style={{ borderTop: '1px solid var(--bk-border)', paddingTop: 20 }}>
-              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 12, cursor: 'pointer' }}>
-                <input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)}
-                  style={{ width: 18, height: 18, accentColor: 'var(--bk-accent)', flexShrink: 0, marginTop: 2, cursor: 'pointer' }} />
-                <span style={{ fontSize: 14, color: 'var(--bk-ink)', lineHeight: 1.6 }}>
-                  {guardian && (tmpl.require_agreement ? 'I am the parent or guardian. ' : 'I am the parent or guardian, and I\u2019m OK with these photos.')}
-                  {tmpl.require_agreement && (tmpl.agreement_label || 'I have read and agree to the terms above.')}
-                </span>
-              </label>
-            </div>
-          )}
-
-          {/* Error */}
-          {submitError && (
-            <div style={{ background: '#fee2e2', border: '1px solid #fca5a5', borderRadius: 8, padding: '10px 14px' }}>
-              <p style={{ fontSize: 13, color: '#dc2626', margin: 0 }}>{submitError}</p>
-            </div>
-          )}
-
-          {/* Submit */}
-          <button onClick={handleSubmit} disabled={!canSubmit || submitting}
-            style={{
-              width: '100%', padding: '16px 20px', borderRadius: 12, fontSize: 17, fontWeight: 700,
-              border: 'none', cursor: canSubmit && !submitting ? 'pointer' : 'not-allowed',
-              background: canSubmit && !submitting ? 'var(--bk-accent)' : 'var(--bk-border)',
-              color: canSubmit && !submitting ? 'var(--bk-accent-button-text)' : 'var(--bk-muted)',
-              transition: 'background 0.15s', fontFamily: 'inherit',
-            }}>
-            {submitting ? 'Submitting...' : 'Submit'}
-          </button>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 20 }}>
-          <img src="/finalvault_logo.svg" alt="FinalVault" width="22" height="22" style={{ opacity: 0.7 }} />
-          <span style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: '13px', letterSpacing: '0.1em', textTransform: 'uppercase', color: '#9ca3af' }}>FinalVault</span>
-        </div>
-      </div>
-    </div>
+      </form>
+    </Screen>
   )
 }

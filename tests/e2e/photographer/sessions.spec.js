@@ -624,8 +624,8 @@ test.describe('Walk-up submission form — post-submission redirect', () => {
 
     await page.goto(`/submit/${session.submit_token}?q=${questionnaire.id}`)
     await expect(page.getByText(session.name).first()).toBeVisible({ timeout: 8000 })
-    await page.getByRole('button', { name: 'Submit' }).click()
-    await expect(page.getByText("You're all set!")).toBeVisible({ timeout: 8000 })
+    await page.getByTestId('form-send').click()
+    await expect(page.getByTestId('form-done')).toBeVisible({ timeout: 8000 })
 
     const link = page.getByRole('link', { name: 'Follow us on Instagram' })
     await expect(link).toBeVisible({ timeout: 5000 })
@@ -639,12 +639,12 @@ test.describe('Walk-up submission form — post-submission redirect', () => {
 
     await page.goto(`/submit/${session.submit_token}?q=${questionnaire.id}`)
     await expect(page.getByText(session.name).first()).toBeVisible({ timeout: 8000 })
-    await page.getByRole('button', { name: 'Submit' }).click()
-    await expect(page.getByText("You're all set!")).toBeVisible({ timeout: 8000 })
+    await page.getByTestId('form-send').click()
+    await expect(page.getByTestId('form-done')).toBeVisible({ timeout: 8000 })
     await expect(page.locator('a')).toHaveCount(0)
   })
 
-  test('auto-redirect shows a live countdown, and Cancel genuinely stops it', async ({ page }) => {
+  test('auto-redirect shows a live countdown, and Stay here genuinely stops it', async ({ page }) => {
     questionnaire = await createTestQuestionnaireTemplate({
       redirect_url: 'https://instagram.com/pwtestaccount',
       redirect_label: 'Follow us on Instagram',
@@ -656,15 +656,15 @@ test.describe('Walk-up submission form — post-submission redirect', () => {
 
     await page.goto(`/submit/${session.submit_token}?q=${questionnaire.id}`)
     await expect(page.getByText(session.name).first()).toBeVisible({ timeout: 8000 })
-    await page.getByRole('button', { name: 'Submit' }).click()
-    await expect(page.getByText("You're all set!")).toBeVisible({ timeout: 8000 })
+    await page.getByTestId('form-send').click()
+    await expect(page.getByTestId('form-done')).toBeVisible({ timeout: 8000 })
 
-    await expect(page.getByText(/Redirecting in \d+s/)).toBeVisible({ timeout: 5000 })
-    await page.getByRole('button', { name: 'Cancel' }).click()
-    await expect(page.getByText(/Redirecting in \d+s/)).not.toBeVisible({ timeout: 3000 })
+    await expect(page.getByText(/Opens in \d+ seconds/)).toBeVisible({ timeout: 5000 })
+    await page.getByRole('button', { name: 'Stay here' }).click()
+    await expect(page.getByText(/Opens in \d+ seconds/)).not.toBeVisible({ timeout: 3000 })
 
     // Wait past where the original 10s delay would have fired -- confirms
-    // Cancel genuinely stopped the timer rather than just hiding the
+    // Stay here genuinely stopped the timer rather than just hiding the
     // countdown text while navigation still happened underneath.
     await page.waitForTimeout(3000)
     await expect(page).toHaveURL(new RegExp(`/submit/${session.submit_token}`))

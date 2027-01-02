@@ -3,11 +3,10 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { getOrderPage, methodLabel, placeOrder, price } from '../utils/orderApi.js'
 import { payLink } from '../utils/payLinks.js'
-import { BOTTOM_INSET } from '../utils/bottomInset.js'
 import OrderMenu from '../components/orders/OrderMenu.jsx'
 import { lineKey } from '../components/orders/cart.js'
 import { codesOpen, findPicks } from '../utils/boothApi.js'
-import { ACCENT, BAD, BigButton, EDGE, LINE, MUTED, Methods, Notice, Screen, Top, Total, choice, field, label, textButton } from '../components/orders/publicStyle.jsx'
+import { ACCENT, BAD, BigButton, EDGE, LINE, MUTED, Methods, Notice, Screen, Top, Total, choice, field, footer, label, textButton } from '../components/orders/publicStyle.jsx'
 
 // What a customer sees after scanning the code: pick items, then name, email
 // and how to pay. No sign-in. The cart lives in this tab only.
@@ -192,7 +191,6 @@ export default function OrderPage() {
   if (page === null) return <Notice title="This page can’t be found">Check with your photographer.</Notice>
   if (!page.open || !(page.items.length || page.tips)) return <Notice title={`${page.studio || 'This studio'} isn’t taking orders right now`}>Ask your photographer if you’d like to order something.{codes && <div style={{ margin: '24px -20px 0' }}><CodeBox slug={slug} /></div>}</Notice>
 
-  const footer = { position: 'sticky', bottom: 0, background: '#fff', borderTop: `1px solid ${LINE}`, padding: `14px 20px calc(18px + ${BOTTOM_INSET})` }
   const alert = error && <p role="alert" style={{ margin: '0 0 10px', fontSize: 15, lineHeight: 1.4, fontWeight: 600, color: BAD }}>{error.text}</p>
 
   if (tipOnly || (step === 'pay' && lines.length)) {

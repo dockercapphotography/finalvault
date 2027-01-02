@@ -363,8 +363,8 @@ test.describe('Client portal — questionnaire form autofill', () => {
       await waitForPortalReady(page)
       await page.getByRole('link', { name: 'Start' }).click()
       await expect(page).toHaveURL(new RegExp(`/submit/${session.submit_token}`))
-      const email = page.getByPlaceholder('your@email.com')
-      const name = page.getByPlaceholder('Please enter your name')
+      const email = page.locator('input[name=email]')
+      const name = page.locator('input[name=name]')
       await expect(email).toHaveValue('ada.autofill@example.com')
       await expect(name).toHaveValue('Ada Lovelace')
       // Still theirs to change.
@@ -383,8 +383,8 @@ test.describe('Client portal — questionnaire form autofill', () => {
 
     try {
       await page.goto(`/submit/${session.submit_token}?q=${questionnaire.id}`)
-      await expect(page.getByPlaceholder('your@email.com')).toHaveValue('')
-      await expect(page.getByPlaceholder('Please enter your name')).toHaveValue('')
+      await expect(page.locator('input[name=email]')).toHaveValue('')
+      await expect(page.locator('input[name=name]')).toHaveValue('')
     } finally {
       await cleanup({ clientId: client.id, sessionId: session.id, questionnaireId: questionnaire.id })
     }

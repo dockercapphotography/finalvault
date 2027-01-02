@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { Check, ExternalLink } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { bestPrice, finishPicks, getPicks } from '../utils/boothApi.js'
 import { methodLabel, price } from '../utils/orderApi.js'
 import { payLink } from '../utils/payLinks.js'
-import { renderMarkdown } from '../utils/formMarkdown.js'
-import { BOTTOM_INSET } from '../utils/bottomInset.js'
 import { Item } from '../components/orders/OrderMenu.jsx'
 import { lineKey } from '../components/orders/cart.js'
-import { ACCENT, BAD, BigButton, LINE, MUTED, Methods, Notice, Screen, TEXT, TINT, Top, Total, choice, field, label, textButton } from '../components/orders/publicStyle.jsx'
+import { Agree, ERRORS as FORM_ERRORS, FormText, Onward, Questions, Under18, firstMissing, showPart, sortQuestions, validEmail } from '../components/orders/formParts.jsx'
+import { ACCENT, BAD, BigButton, LINE, MUTED, Methods, Notice, Screen, TEXT, Top, Total, choice, field, footer, label } from '../components/orders/publicStyle.jsx'
 import OrderPlaced from './OrderPlaced.jsx'
 
 // What a customer sees after scanning the code at the booth (/picks/:token):
@@ -21,13 +20,11 @@ const store = (t, data) => { try { sessionStorage.setItem(`fv-picks-${t}`, JSON.
 const photos = n => `${n} photo${n === 1 ? '' : 's'}`
 const cents = n => Math.round(Number(n) * 100)
 const ERRORS = {
-  name: 'Enter your name.', email: 'Check your email address.', under_18: 'Answer the question about anyone under 18.',
-  agree: 'Agree to the terms to go on.', answers: 'A question still needs an answer.',
+  ...FORM_ERRORS,
   busy: 'Too many orders at once. Wait a minute and try again.', method: 'That way to pay isn’t available any more. Choose another.',
   closed: 'Orders were just closed. Ask your photographer.',
 }
 const OFFLINE = 'That didn’t go through. Check your connection and try again. You won’t be charged twice.'
-
 
 function Photo({ photo, off, onClick, size }) {
   const Box = onClick ? 'button' : 'div'
@@ -41,43 +38,6 @@ function Photo({ photo, off, onClick, size }) {
 }
 
 const Strip = ({ list }) => <div className="flex gap-2" style={{ overflowX: 'auto', scrollbarWidth: 'none' }}>{list.map(p => <div key={p.id} className="shrink-0"><Photo photo={p} size={54} /></div>)}</div>
-
-function Question({ q, value, onChange }) {
-  const id = `q-${q.id}`
-  if (q.type === 'long_text') return <textarea id={id} value={value || ''} rows={3} onChange={e => onChange(e.target.value)} style={{ ...field(), height: 'auto', padding: '12px 14px', lineHeight: 1.4, resize: 'vertical' }} />
-  if (q.type === 'yes_no') return <div role="group" aria-labelledby={`${id}-l`} className="flex gap-2.5" style={{ marginTop: 8 }}>{['Yes', 'No'].map(o => <button key={o} type="button" aria-pressed={value === o} onClick={() => onChange(o)} style={choice(value === o)}>{o}</button>)}</div>
-  if (q.type === 'single_choice' || q.type === 'multi_choice') {
-    const many = q.type === 'multi_choice', list = Array.isArray(value) ? value : []
-    return (
-      <div role="group" aria-labelledby={`${id}-l`} style={{ marginTop: 4 }}>
-        {(q.options || []).map(o => {
-          const on = many ? list.includes(o) : value === o
-          return <label key={o} className="flex items-center gap-3" style={{ minHeight: 46, fontSize: 16, cursor: 'pointer' }}><input type={many ? 'checkbox' : 'radio'} name={id} checked={on} onChange={() => onChange(many ? (on ? list.filter(x => x !== o) : [...list, o]) : o)} style={{ width: 22, height: 22, margin: 0, flex: 'none', accentColor: ACCENT }} />{o}</label>
-        })}
-      </div>
-    )
-  }
-  return <input id={id} type={q.type === 'date' ? 'date' : 'text'} value={value || ''} maxLength={q.type === 'date' ? undefined : 500} onChange={e => onChange(e.target.value)} style={field()} />
-}
-
-// The button to the photographer's own page, from the form's settings.
-function Onward({ form, auto, plain }) {
-  const [left, setLeft] = useState(form.redirect_delay_seconds || 5)
-  const [stay, setStay] = useState(false)
-  const go = auto && form.redirect_auto && !stay
-  useEffect(() => {
-    if (!go) return undefined
-    if (left <= 0) { window.location.href = form.redirect_url; return undefined }
-    const t = setTimeout(() => setLeft(n => n - 1), 1000)
-    return () => clearTimeout(t)
-  }, [go, left, form.redirect_url])
-  return (
-    <div>
-      <BigButton href={form.redirect_url} plain={plain}>{form.redirect_label || 'Continue'}<ExternalLink size={18} style={{ marginLeft: 10 }} /></BigButton>
-      {go && <p style={{ margin: '12px 0 0', fontSize: 15, textAlign: 'center', color: MUTED }}>Opens in {left} seconds. <button type="button" onClick={() => setStay(true)} style={textButton}>Stay here</button></p>}
-    </div>
-  )
-}
 
 function Done({ data, kept, email, name, orderToken }) {
   const form = data.form
@@ -105,7 +65,6 @@ export default function PickedPhotos() {
   const [agreed, setAgreed] = useState(false)
   const [tip, setTip] = useState('')
   const [method, setMethod] = useState(null)
-  const [terms, setTerms] = useState(false)
   const [error, setError] = useState(null) // { field?, text }
   const [sending, setSending] = useState(false)
   const [done, setDone] = useState(null)
@@ -144,18 +103,18 @@ export default function PickedPhotos() {
   if (done || data.done) return <Done data={data} kept={done?.kept || data.kept || []} email={done && who.email.trim()} name={done ? who.name : ''} orderToken={done ? done.order_token : data.order_token} />
 
   const form = data.form
-  const questions = [...(form?.questionnaire_questions || [])].sort((a, b) => a.sort_order - b.sort_order)
+  const questions = sortQuestions(form)
   const guardian = !!form?.ask_under_18 && under === true
   const askAgree = guardian || !!form?.require_agreement
-  const fix = (name, text) => { setError({ field: name, text: text || ERRORS[name] }); setTimeout(() => document.querySelector(`[data-field="${name}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 0) }
+  const fix = (name, text) => { setError({ field: name, text: text || ERRORS[name] }); showPart(name) }
 
   async function submit(e) {
     e.preventDefault()
     if (sending) return
     if (form?.ask_under_18 && under === null) return fix('under_18')
     if (!who.name.trim()) return fix('name')
-    if (!/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(who.email.trim())) return fix('email')
-    const missing = questions.find(q => q.required && !(Array.isArray(answers[q.id]) ? answers[q.id].length : String(answers[q.id] || '').trim()))
+    if (!validEmail(who.email)) return fix('email')
+    const missing = firstMissing(questions, answers)
     if (missing) return fix(missing.id, ERRORS.answers)
     if (askAgree && !agreed) return fix('agree')
     if (tip.trim() && page?.tips && (!tipAmount || tipAmount > 1000)) return fix('tip', 'Enter a tip up to $1,000.')
@@ -180,7 +139,6 @@ export default function PickedPhotos() {
     return undefined
   }
 
-  const footer = { position: 'sticky', bottom: 0, zIndex: 2, background: '#fff', borderTop: `1px solid ${LINE}`, padding: `14px 20px calc(18px + ${BOTTOM_INSET})` }
   const alert = error && <p role="alert" style={{ margin: '0 0 10px', fontSize: 15, lineHeight: 1.4, fontWeight: 600, color: BAD }}>{error.text}</p>
   const free = Math.min(data.free, kept.length)
   const says = !kept.length ? 'Choose at least one photo.'
@@ -216,34 +174,12 @@ export default function PickedPhotos() {
       <form onSubmit={submit} noValidate className="flex-1 flex flex-col">
         <div className="flex-1 flex flex-col gap-6 p-5">
           <Strip list={kept} />
-          {form?.ask_under_18 && (
-            <div data-field="under_18">
-              <span id="u18" style={label}>Is anyone in these photos under 18?</span>
-              <div role="group" aria-labelledby="u18" className="flex gap-2.5" style={{ marginTop: 8 }}>{[['No', false], ['Yes', true]].map(([t, v]) => <button key={t} type="button" aria-pressed={under === v} onClick={() => { if ((under === true) !== v) setAgreed(false); setError(null); setUnder(v) }} style={choice(under === v)}>{t}</button>)}</div>
-              {guardian && <p role="status" style={{ margin: '12px 0 0', padding: '12px 14px', borderRadius: 12, background: TINT, fontSize: 15, lineHeight: 1.4 }}><b>A parent or guardian needs to fill this out.</b> The photos go to their email. Nobody else sees them in the gallery.</p>}
-            </div>
-          )}
+          {form?.ask_under_18 && <Under18 value={under} note="The photos go to their email. Nobody else sees them in the gallery." onChange={v => { if ((under === true) !== v) setAgreed(false); setError(null); setUnder(v) }} />}
           <label style={label} data-field="name">{guardian ? 'Parent or guardian’s name' : 'Name'}<input name="name" autoComplete="name" value={who.name} maxLength={100} aria-invalid={bad('name')} onChange={e => { setError(null); setWho(w => ({ ...w, name: e.target.value })) }} style={field(bad('name'))} /></label>
           <label style={label} data-field="email">{guardian ? 'Parent or guardian’s email' : 'Email'}<input name="email" type="email" inputMode="email" autoComplete="email" value={who.email} maxLength={200} aria-invalid={bad('email')} onChange={e => { setError(null); setWho(w => ({ ...w, email: e.target.value })) }} style={field(bad('email'))} /><span style={{ display: 'block', marginTop: 5, fontSize: 14, fontWeight: 400, color: MUTED }}>Your photos go here</span></label>
-          {questions.map(q => (
-            <div key={q.id} data-field={q.id}>
-              <label id={`q-${q.id}-l`} htmlFor={`q-${q.id}`} style={label}>{q.label}{!q.required && <span style={{ fontWeight: 400, color: MUTED }}> (optional)</span>}</label>
-              <Question q={q} value={answers[q.id]} onChange={v => { setError(null); setAnswers(a => ({ ...a, [q.id]: v })) }} />
-              {bad(q.id) && <span role="alert" style={{ display: 'block', marginTop: 5, fontSize: 14, color: BAD }}>{ERRORS.answers}</span>}
-            </div>
-          ))}
-          {form?.header_text && (
-            <section aria-label="Terms" style={{ padding: '14px 16px', border: `1px solid ${LINE}`, borderRadius: 12 }}>
-              <div style={{ '--bk-ink': TEXT, '--bk-muted': MUTED, maxHeight: terms ? 'none' : 110, overflow: 'hidden', fontSize: 15, lineHeight: 1.45 }} dangerouslySetInnerHTML={{ __html: renderMarkdown(form.header_text) }} />
-              <button type="button" aria-expanded={terms} onClick={() => setTerms(!terms)} style={textButton}>{terms ? 'Show less' : 'Read all of it'}</button>
-            </section>
-          )}
-          {askAgree && (
-            <label className="flex gap-3.5" data-field="agree" style={{ fontSize: 15, lineHeight: 1.45, cursor: 'pointer', color: bad('agree') ? BAD : TEXT }}>
-              <input type="checkbox" checked={agreed} onChange={e => { setError(null); setAgreed(e.target.checked) }} style={{ width: 24, height: 24, margin: 0, flex: 'none', accentColor: ACCENT }} data-testid="picks-agree" />
-              <span>{guardian && (form.require_agreement ? 'I am the parent or guardian. ' : 'I am the parent or guardian, and I’m OK with these photos.')}{form.require_agreement && (form.agreement_label || 'I have read and agree to the terms above.')}</span>
-            </label>
-          )}
+          <Questions questions={questions} answers={answers} bad={error?.field} onChange={(id, v) => { setError(null); setAnswers(a => ({ ...a, [id]: v })) }} />
+          {form?.header_text && <FormText text={form.header_text} />}
+          {askAgree && <Agree form={form} guardian={guardian} checked={agreed} bad={bad('agree')} onChange={v => { setError(null); setAgreed(v) }} />}
           {lines.length > 0 && page.tips && <label style={label} data-field="tip">Add a tip? <span style={{ fontWeight: 400, color: MUTED }}>(optional)</span>
             <span className="grid grid-cols-3 gap-2" style={{ marginTop: 8 }}>{page.tips.amounts.map((a, i) => <button key={i} type="button" aria-pressed={tip === String(a)} onClick={() => { key.current = null; setTip(t => (t === String(a) ? '' : String(a))) }} style={choice(tip === String(a))}>{price(a)}</button>)}</span>
             <input value={tip} inputMode="decimal" maxLength={8} placeholder="Or your own amount" aria-label="Tip amount" onChange={e => { key.current = null; setError(null); setTip(e.target.value) }} style={field(bad('tip'))} /></label>}
