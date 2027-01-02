@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { AtSign, Check, ChevronRight, Copy, FolderPlus, Image, Images, Link2, Mail, MapPin, MessageCircle, MoreHorizontal, Pencil, Phone, Plus, Trash2, UserCheck, X } from 'lucide-react'
+import { Check, ChevronRight, Copy, FolderPlus, Image, Images, Link2, Mail, MapPin, MessageCircle, MoreHorizontal, Pencil, Phone, Plus, Trash2, UserCheck, X } from 'lucide-react'
 import Button from '../ui/Button.jsx'
 import PageBreadcrumb from '../ui/PageBreadcrumb.jsx'
 import PortalMenu from '../ui/PortalMenu.jsx'
@@ -8,7 +8,6 @@ import SidePanel from '../ui/SidePanel.jsx'
 import { IconButton } from '../tools/controls.jsx'
 import { GeneralMessages, useGeneralConversation } from '../messages/ClientMessagesCard.jsx'
 import { PickDetails } from '../sessions/BoothPicks.jsx'
-import { contact } from '../sessions/formText.js'
 import { useMediaQuery } from '../../hooks/useMediaQuery.js'
 import { getClientEvents, getClientInvoices, isBoothBuyer, longDay, monthOf, moveToClients } from '../../utils/clientPageApi.js'
 import { financialStatus } from '../../utils/financialsApi.js'
@@ -103,12 +102,13 @@ function InvoiceRow({ invoice: i }) {
   return <Row to={`/invoices/${i.id}`} title={i.title} sub={sub.charAt(0).toUpperCase() + sub.slice(1)}><Tag tone={MONEY_TONES[s.key]}>{s.label}</Tag><b className="font-semibold order-first md:order-none text-right" style={{ minWidth: 56 }}>{price(i.total)}</b></Row>
 }
 
+// An email or phone number stays on one line: the copy button has all of it.
 function Detail({ icon: Icon, value, href, copy }) {
   const [done, setDone] = useState(false)
   return (
     <div className="flex items-center gap-3 text-sm" style={{ minHeight: 40 }}>
       <Icon size={16} className="shrink-0" style={{ color: 'var(--text-muted)' }} />
-      {href ? <a href={href} className="flex-1 min-w-0 py-2.5" style={{ color: 'var(--text)', textDecoration: 'none', overflowWrap: 'anywhere' }}>{value}</a> : <span className="flex-1 min-w-0" style={{ overflowWrap: 'anywhere' }}>{value}</span>}
+      {href ? <a href={href} title={value} className="flex-1 min-w-0 py-2.5 truncate" style={{ color: 'var(--text)', textDecoration: 'none' }}>{value}</a> : <span className="flex-1 min-w-0" style={{ overflowWrap: 'anywhere' }}>{value}</span>}
       <IconButton icon={done ? Check : Copy} iconSize={15} label={`Copy ${copy}`} style={{ color: done ? 'var(--success)' : 'var(--text-muted)' }} onClick={() => copyText(value).then(() => { setDone(true); setTimeout(() => setDone(false), 2000) })} />
     </div>
   )
@@ -151,7 +151,6 @@ export default function ClientPage({ client, galleries, sessions, contracts, rev
     ...sessions.map(s => ({ key: s.id, at: s.session_date || s.created_at, s })),
     ...events.filter(e => !own.has(e.session_id)).map(e => ({ key: e.id, at: e.sessions?.session_date || e.submitted_at, e })),
   ].sort((a, b) => String(b.at).localeCompare(String(a.at)))
-  const handle = events.map(e => contact(e).name).find(n => n && n.toLowerCase() !== name.toLowerCase())
   const address = [client.address, [client.city, [client.state, client.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ')].filter(Boolean).join(', ')
 
   // On a phone the conversation has its own screen, made for typing there.
@@ -259,8 +258,7 @@ export default function ClientPage({ client, galleries, sessions, contracts, rev
               {client.email && <Detail icon={Mail} value={client.email} href={`mailto:${client.email}`} copy="email" />}
               {client.phone && <Detail icon={Phone} value={formatPhone(client.phone)} href={`tel:${client.phone}`} copy="phone" />}
               {address && <Detail icon={MapPin} value={address} copy="address" />}
-              {handle && <Detail icon={AtSign} value={handle} copy="credit name" />}
-              {!client.email && !client.phone && !address && !handle && <p className="text-sm pb-2" style={{ ...muted, margin: 0 }}>No email, phone number or address yet.</p>}
+              {!client.email && !client.phone && !address && <p className="text-sm pb-2" style={{ ...muted, margin: 0 }}>No email, phone number or address yet.</p>}
             </div>
             {client.notes && <div className="px-4 md:px-5 py-3.5 text-sm" style={{ borderTop: line, lineHeight: 1.5 }}><p className="text-[13px] font-medium" style={{ ...muted, margin: '0 0 3px' }}>Notes, only you see these</p><p style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{client.notes}</p></div>}
           </Card>
