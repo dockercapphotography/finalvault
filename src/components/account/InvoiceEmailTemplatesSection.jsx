@@ -3,6 +3,8 @@ import { Copy, Pencil, Plus, Star, Trash2 } from 'lucide-react'
 import SettingsSection from '../ui/SettingsSection.jsx'
 import TemplateEditorModal from '../TemplateEditorModal.jsx'
 import { useTemplateCollection } from '../../hooks/useTemplateCollection.js'
+import TemplateGroup from './TemplateGroup.jsx'
+import { useNewAccount } from './newAccount.js'
 import {
   INVOICE_EMAIL_KINDS, INVOICE_EMAIL_VARIABLES, BUILT_IN_INVOICE_EMAILS,
   getInvoiceEmailTemplates, createInvoiceEmailTemplate, updateInvoiceEmailTemplate,
@@ -39,6 +41,7 @@ const COPY = {
 }
 
 export default function InvoiceEmailTemplatesSection({ kind, onSaveState }) {
+  const fresh = useNewAccount()
   const meta = INVOICE_EMAIL_KINDS[kind]
   const copy = COPY[kind]
   const builtIn = BUILT_IN_INVOICE_EMAILS[kind]
@@ -90,6 +93,10 @@ export default function InvoiceEmailTemplatesSection({ kind, onSaveState }) {
 
   return (
     <>
+      {fresh ? (
+        <TemplateGroup kind={kind === 'invoice' ? 'invoice-email' : 'reminder'} title={kind === 'invoice' ? 'New invoice' : 'Payment reminder'} empty="Uses the built-in message. You can change it each time you send." testId={`invoice-email-${kind}`} loaded={loaded} templates={templates} line={t => t.subject}
+          onNew={openNew} onEdit={openEdit} onDuplicate={handleDuplicate} onDelete={handleDelete} defaultId={defaultId} onDefault={toggleDefault} />
+      ) : (
       <SettingsSection
         title={meta.label}
         description={copy.description}
@@ -148,6 +155,7 @@ export default function InvoiceEmailTemplatesSection({ kind, onSaveState }) {
           </div>
         )}
       </SettingsSection>
+      )}
 
       {editing !== null && (
         <TemplateEditorModal

@@ -3,6 +3,8 @@ import { Copy, Pencil, Plus, Trash2, X } from 'lucide-react'
 import SettingsSection from '../ui/SettingsSection.jsx'
 import Input from '../ui/Input.jsx'
 import TemplateEditorModal from '../TemplateEditorModal.jsx'
+import TemplateGroup from './TemplateGroup.jsx'
+import { useNewAccount } from './newAccount.js'
 import LineItemsEditor, { newLineKey } from '../invoices/LineItemsEditor.jsx'
 import { inputStyle, focusBorder, blurBorder } from '../invoices/invoiceUi.jsx'
 import {
@@ -108,6 +110,7 @@ function SchedulePatternEditor({ rows, onChange }) {
 // catalogVersion: bumped by the Invoicing tab whenever the catalog changes,
 // so prices and "follows the catalog" are never shown from stale data.
 export default function InvoiceTemplatesSection({ onSaveState, catalogVersion = 0 }) {
+  const fresh = useNewAccount()
   const [templates, setTemplates] = useState(null)
   const [catalog, setCatalog] = useState([])
   const [editing, setEditing] = useState(null)   // null closed, { id? } open
@@ -211,6 +214,11 @@ export default function InvoiceTemplatesSection({ onSaveState, catalogVersion = 
 
   return (
     <>
+      {fresh ? (
+        <TemplateGroup kind="invoice" title="Invoices" empty="No invoice templates yet. Save a package you sell often, like “Full Wedding”, to add it in one step." testId="invoice-template" loaded={templates !== null} templates={templates || []}
+          extra={t => formatCents(templateTotal(t))} line={t => [`${t.items.length} ${t.items.length === 1 ? 'item' : 'items'}${t.items.length ? `: ${t.items.map(it => it.title).join(', ')}` : ''}`, t.schedule.length > 0 && describeSchedulePattern(t.schedule)].filter(Boolean).join('. ')}
+          onNew={openNew} onEdit={openEdit} onDuplicate={openCopy} onDelete={handleDelete} deleteNote="Invoices made from it aren’t affected." />
+      ) : (
       <SettingsSection
         title="Invoice Templates"
         description="Reusable invoices, like a package with its deposit schedule. Apply one when creating a session or on any invoice."
@@ -271,6 +279,7 @@ export default function InvoiceTemplatesSection({ onSaveState, catalogVersion = 
           </div>
         )}
       </SettingsSection>
+      )}
 
       {editing !== null && (
         <TemplateEditorModal

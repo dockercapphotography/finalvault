@@ -77,6 +77,10 @@ import { GripVertical } from 'lucide-react'
 import SetDownloadsToggle from '../components/galleries/SetDownloadsToggle.jsx'
 import { NO_WATERMARK } from '../utils/rewatermark.js'
 import SocialIcon from '../components/ui/SocialIcon.jsx'
+import AccountPage from '../components/account/AccountPage.jsx'
+import TemplateGroup from '../components/account/TemplateGroup.jsx'
+import { useNewAccount } from '../components/account/newAccount.js'
+import { useNewUi } from '../hooks/useNewUi.js'
 import { PLATFORMS, platformsOf } from '../utils/socials.js'
 
 async function getCroppedImg(imageSrc, croppedAreaPixels) {
@@ -411,6 +415,7 @@ const RETIRED_CONTRACT_VARIABLES = [
 ]
 
 function ContractTemplatesTab({ onSaveState }) {
+  const fresh = useNewAccount()
   const [fields, setFields] = useState({ name: '', body: '' })
   const {
     templates, loaded, editing, confirmDeleteId, saving,
@@ -439,6 +444,11 @@ function ContractTemplatesTab({ onSaveState }) {
 
   return (
     <>
+      {fresh ? (
+        <TemplateGroup kind="contract" title="Contracts" empty="No contracts yet. Make one to send it for a digital signature, with names, dates and prices filled in." loaded={loaded} templates={templates} onNew={startNew} onEdit={startEdit} onDuplicate={handleDuplicate} onDelete={handleDelete}
+          line={t => `Updated ${new Date(t.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`}
+          warn={t => RETIRED_CONTRACT_VARIABLES.filter(v => t.body.includes(v.tag)).map(v => `${v.tag} no longer fills in. Use ${v.use} instead.`)} />
+      ) : (
       <SettingsSection
         title="Contract Templates"
         description="Reusable contract templates with auto-filled variables. Sent to clients for digital signature."
@@ -501,6 +511,7 @@ function ContractTemplatesTab({ onSaveState }) {
           </div>
         )}
       </SettingsSection>
+      )}
 
       {editing !== null && (
         <TemplateEditorModal
@@ -550,7 +561,7 @@ function SaveIndicator({ state }) {
   }
   const { text, color, bg, border, icon } = config[state]
   return (
-    <div className="fixed bottom-6 right-6 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg z-50"
+    <div role="status" className="fixed bottom-24 md:bottom-6 right-6 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg z-50"
       style={{ background: bg, color, border: `1px solid ${border}40` }}>
       {icon && <CheckCircle size={14} />}{text}
     </div>
@@ -569,7 +580,8 @@ function DeleteConfirmRow({ label, onConfirm, onCancel }) {
 
 // ── Profile Tab ───────────────────────────────────────────────────────────────
 
-function ProfileTab({ user, onSaveState }) {
+// part: for the New UI, one of 'profile', 'business', 'logos', 'storage' or 'signin'.
+function ProfileTab({ user, onSaveState, part }) {
   const [displayName, setDisplayName] = useState('')
   const [businessName, setBusinessName] = useState('')
   const [businessAddress, setBusinessAddress] = useState('')
@@ -881,10 +893,8 @@ function ProfileTab({ user, onSaveState }) {
   if (!loaded) return null
   const initials = (displayName || user?.email || '?')[0].toUpperCase()
 
-  return (
-    <div className="space-y-4">
-      <SettingsSection title="Personal Information" description="Your name, photo, and business details.">
-        <div className="px-5 py-4 space-y-4" style={{ background: 'var(--surface)' }}>
+  const avatarField = (
+    <>
           <div className="flex items-center gap-4">
             <button onClick={() => avatarInputRef.current?.click()} style={{ cursor: 'pointer', background: 'none', border: 'none', padding: 0, position: 'relative' }} title="Change profile photo">
               <div className="w-16 h-16 rounded-full overflow-hidden flex items-center justify-center text-lg font-medium" style={{ background: 'var(--surface-raised)', color: 'var(--text)', flexShrink: 0 }}>
@@ -905,9 +915,20 @@ function ProfileTab({ user, onSaveState }) {
             <input ref={avatarInputRef} type="file" accept="image/jpeg,image/png,image/webp" style={{ display: 'none' }} onChange={handleFileSelect} />
           </div>
           {cropSrc && <AvatarCropModal imageSrc={cropSrc} onSave={handleCropSave} onCancel={() => setCropSrc(null)} saving={uploadingAvatar} />}
+    </>
+  )
+  const nameField = (
+    <>
           <Input label="Display name" value={displayName} onChange={setDisplayName} onBlur={save} placeholder="Your name" />
+    </>
+  )
+  const businessNameField = (
+    <>
           <Input label="Business / Studio name" value={businessName} onChange={setBusinessName} onBlur={save} placeholder="e.g. Docker Cap Photography" hint="Used in gallery emails and client-facing communications" />
-
+    </>
+  )
+  const logoFields = (
+    <>
           {/* Logo upload */}
           <div>
             <label className="text-sm font-medium block mb-1.5" style={{ color: 'var(--text)' }}>Studio logo</label>
@@ -973,7 +994,10 @@ function ProfileTab({ user, onSaveState }) {
             </div>
             <input ref={darkLogoInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" style={{ display: 'none' }} onChange={handleDarkLogoSelect} />
           </div>
-
+    </>
+  )
+  const contactFields = (
+    <>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input label="Business email" value={businessEmail} onChange={setBusinessEmail} onBlur={save} placeholder="contact@yourstudio.com" type="email" />
             <Input label="Business phone" value={businessPhone} onChange={setBusinessPhone} onBlur={save} placeholder="(555) 000-0000" />
@@ -995,17 +1019,18 @@ function ProfileTab({ user, onSaveState }) {
             <Input label="ZIP" value={businessZip} onChange={setBusinessZip} onBlur={save} placeholder="43215" />
           </div>
           <Input label="Governing state (for contracts)" value={governingState} onChange={setGoverningState} onBlur={save} placeholder="e.g. Ohio" hint="The state whose laws govern your contracts." />
+    </>
+  )
+  const accountEmail = (
+    <>
           <div>
             <label className="text-sm font-medium block mb-1" style={{ color: 'var(--text)' }}>Account Email</label>
             <p className="text-sm" style={{ color: 'var(--text-muted)' }}>{user?.email}</p>
           </div>
-        </div>
-      </SettingsSection>
-
-      <CustomDomainSection photographerId={user?.id} />
-
-      <MicrositeSection />
-
+    </>
+  )
+  const storageSection = (
+    <>
       {storageInfo && (
         <SettingsSection title="Storage" description="Your current storage usage and plan.">
           <div className="px-5 py-4 space-y-2">
@@ -1024,7 +1049,10 @@ function ProfileTab({ user, onSaveState }) {
           </div>
         </SettingsSection>
       )}
-
+    </>
+  )
+  const securitySection = (
+    <>
       <SettingsSection title="Security" description="Update your email address and password.">
         <div className="px-5 py-4 space-y-4" style={{ background: 'var(--surface)' }}>
           <div className="space-y-2">
@@ -1040,6 +1068,35 @@ function ProfileTab({ user, onSaveState }) {
           {securityMsg && <p className="text-sm" style={{ color: securityMsg.ok ? 'var(--success)' : 'var(--danger)' }}>{securityMsg.text}</p>}
         </div>
       </SettingsSection>
+    </>
+  )
+
+  if (part) {
+    const card = fields => <section className="rounded-2xl p-5 space-y-5" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>{fields}</section>
+    return { profile: card(<>{avatarField}{nameField}{accountEmail}</>), business: card(<>{businessNameField}{contactFields}</>), logos: card(logoFields), storage: storageSection, signin: <>{securitySection}<PosePinSection /></> }[part]
+  }
+
+  return (
+    <div className="space-y-4">
+      <SettingsSection title="Personal Information" description="Your name, photo, and business details.">
+        <div className="px-5 py-4 space-y-4" style={{ background: 'var(--surface)' }}>
+          {avatarField}
+          {nameField}
+          {businessNameField}
+
+          {logoFields}
+          {contactFields}
+          {accountEmail}
+        </div>
+      </SettingsSection>
+
+      <CustomDomainSection photographerId={user?.id} />
+
+      <MicrositeSection />
+
+      {storageSection}
+
+      {securitySection}
 
       <PosePinSection />
     </div>
@@ -1137,6 +1194,7 @@ function WatermarksTab({ onSaveState }) {
 // ── Gallery Templates Tab ─────────────────────────────────────────────────────
 
 function GalleryTemplatesTab({ onSaveState }) {
+  const fresh = useNewAccount()
   const [editName, setEditName] = useState('')
   const [editTheme, setEditTheme] = useState('light')
   const [editGridSize, setEditGridSize] = useState('medium')
@@ -1223,6 +1281,11 @@ function GalleryTemplatesTab({ onSaveState }) {
 
   return (
     <>
+      {fresh ? (
+        <TemplateGroup kind="gallery" title="Gallery settings" empty="No templates yet. Save the look, sets and access you use often, to start a gallery with them." loaded={loaded} templates={templates} onNew={startNew} onEdit={startEdit} onDuplicate={handleDuplicate} onDelete={handleDelete}
+          line={t => [getTheme(t.theme_color).label, ...t.sets].join(', ')}
+          before={t => <span className="shrink-0 flex gap-1" aria-hidden="true">{['bg', 'surface', 'accent'].map(c => <span key={c} className="w-3.5 h-3.5 rounded-full" style={{ background: getTheme(t.theme_color)[c], border: '1px solid var(--border)' }} />)}</span>} />
+      ) : (
       <SettingsSection
         title="Gallery Templates"
         description="Pre-fill display settings and sets when creating a new gallery."
@@ -1278,6 +1341,7 @@ function GalleryTemplatesTab({ onSaveState }) {
           </div>
         )}
       </SettingsSection>
+      )}
 
       {editing !== null && (
         <TemplateEditorModal
@@ -1436,6 +1500,7 @@ function fillPreview(text) {
 // ── Email Templates Tab ───────────────────────────────────────────────────────
 
 function EmailTemplatesTab({ onSaveState }) {
+  const fresh = useNewAccount()
   const [fields, setFields] = useState({ name: '', subject: '', body: '' })
   const {
     templates, loaded, editing, confirmDeleteId, saving,
@@ -1468,6 +1533,9 @@ function EmailTemplatesTab({ onSaveState }) {
 
   return (
     <>
+      {fresh ? (
+        <TemplateGroup kind="gallery-email" title="Sharing a gallery" empty="No templates yet. Save one to reuse it when you share a gallery." loaded={loaded} templates={templates} onNew={startNew} onEdit={startEdit} onDuplicate={handleDuplicate} onDelete={handleDelete} line={t => t.subject} />
+      ) : (
       <SettingsSection
         title="Email Templates"
         description="Save message templates to reuse when sharing galleries."
@@ -1512,6 +1580,7 @@ function EmailTemplatesTab({ onSaveState }) {
           </div>
         )}
       </SettingsSection>
+      )}
 
       {editing !== null && (
         <TemplateEditorModal
@@ -1576,6 +1645,7 @@ const PAYMENT_PLATFORMS = [
 // onLinksChange (optional): told the current links after loading and after
 // each save -- the Invoicing tab's default-platform picker uses it.
 function LinksTab({ platforms, dbColumn, onSaveState, onLinksChange }) {
+  const fresh = useNewAccount()
   const [links, setLinks] = useState({})
   const [loaded, setLoaded] = useState(false)
   const [userId, setUserId] = useState(null)
@@ -1608,6 +1678,19 @@ function LinksTab({ platforms, dbColumn, onSaveState, onLinksChange }) {
   }
 
   if (!loaded) return null
+
+  if (fresh) return (
+    <section className="rounded-2xl overflow-hidden" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
+      {platforms.map((platform, i) => (
+        <label key={platform.id} className="flex items-center gap-3.5 px-4 sm:px-5 py-2.5" style={{ borderTop: i ? '1px solid var(--border)' : undefined }}>
+          <span className="shrink-0 rounded-lg overflow-hidden" style={{ width: 36, height: 36 }}>{BRAND_ICONS[platform.id]}</span>
+          <span className="hidden sm:block shrink-0 text-sm font-medium" style={{ width: 84, color: 'var(--text)' }}>{platform.label}</span>
+          <input type={platform.inputType || 'url'} aria-label={platform.label} defaultValue={links[platform.id] || ''} placeholder={platform.placeholder.replace(/^https:\/\//, '')} onBlur={e => { if (e.target.value.trim() !== (links[platform.id] || '')) handleSave(platform.id, e.target.value.trim()) }}
+            className="flex-1 min-w-0 rounded-lg px-3 text-base sm:text-sm" style={{ height: 42, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)' }} />
+        </label>
+      ))}
+    </section>
+  )
 
   return (
     <div className="space-y-3">
@@ -1969,8 +2052,10 @@ function QuestionnaireCoverThumb({ r2Key }) {
 //   api          { get, create, update, remove, duplicate }
 //   setDefault   (templateId | null) => Promise
 //   title, description, emptyText, editorTitle, formFields, variables
+//   kind, shortTitle   for the New UI (components/account/TemplateGroup.jsx)
 
-function DefaultTemplatesSection({ onSaveState, api, setDefault, title, description, emptyText, editorTitle, formFields, variables, testId }) {
+function DefaultTemplatesSection({ onSaveState, api, setDefault, kind, shortTitle, title, description, emptyText, editorTitle, formFields, variables, testId }) {
+  const fresh = useNewAccount()
   const [fields, setFields] = useState({ name: '', subject: '', body: '' })
   // undefined = trust each row's is_default; set once the star is used,
   // since useTemplateCollection owns the list and has no setter for it.
@@ -2010,6 +2095,10 @@ function DefaultTemplatesSection({ onSaveState, api, setDefault, title, descript
 
   return (
     <>
+      {fresh ? (
+        <TemplateGroup kind={kind} title={shortTitle} empty="Uses the built-in message. You can change it each time you send." testId={testId} loaded={loaded} templates={templates} line={t => t.subject}
+          onNew={openNew} onEdit={openEdit} onDuplicate={handleDuplicate} onDelete={handleDelete} defaultId={defaultId} onDefault={toggleDefault} />
+      ) : (
       <SettingsSection
         title={title}
         description={description}
@@ -2066,6 +2155,7 @@ function DefaultTemplatesSection({ onSaveState, api, setDefault, title, descript
           </div>
         )}
       </SettingsSection>
+      )}
 
       {editing !== null && (
         <TemplateEditorModal
@@ -2102,6 +2192,7 @@ function ReviewRequestTemplatesTab({ onSaveState }) {
         duplicate: duplicateReviewRequestTemplate,
       }}
       setDefault={setDefaultReviewRequestTemplate}
+      kind="review" shortTitle="Asking for a review"
       title="Review Request Templates"
       description="Messages to send when asking a client for a review. A Write a review button is always added below the message."
       emptyText="Without one, review requests use a short built-in message you can edit before sending"
@@ -2132,6 +2223,7 @@ function ShotListEmailTemplatesTab({ onSaveState }) {
         duplicate: duplicateShotListEmailTemplate,
       }}
       setDefault={setDefaultShotListEmailTemplate}
+      kind="shot-list" shortTitle="Shot list"
       title="Shot List Email Templates"
       description="Messages to send with a session's shot list. An Open the shot list button, and the access code if the list has one, are always added below the message."
       emptyText="Without one, shot list emails use a short built-in message you can edit before sending"
@@ -2142,6 +2234,7 @@ function ShotListEmailTemplatesTab({ onSaveState }) {
 }
 
 function QuestionnairesTab({ onSaveState }) {
+  const fresh = useNewAccount()
   const [templates, setTemplates] = useState([])
   const [loaded, setLoaded] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -2398,6 +2491,10 @@ function QuestionnairesTab({ onSaveState }) {
 
   return (
     <>
+      {fresh ? (
+        <TemplateGroup kind="questionnaire" title="Questionnaires" empty="No questionnaires yet. Make one and add it to a session to collect answers." loaded={loaded} templates={templates} onNew={startNew} onEdit={startEdit} onDuplicate={handleDuplicate} onDelete={handleDelete}
+          line={t => `${t.require_agreement ? 'Has to be agreed to. ' : ''}Updated ${new Date(t.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`} />
+      ) : (
       <SettingsSection
         title="Questionnaire Templates"
         description="Build forms for client sessions and walk-up submissions. Attach a template to a session to collect responses."
@@ -2455,6 +2552,7 @@ function QuestionnairesTab({ onSaveState }) {
           </div>
         )}
       </SettingsSection>
+      )}
 
       {editing !== null && (
         <TemplateEditorModal
@@ -2693,7 +2791,30 @@ function QuestionnairesTab({ onSaveState }) {
 
 // ── Main Account ──────────────────────────────────────────────────────────────
 
+// The sections as the New UI's Account page uses them.
+const PARTS = {
+  Person: ProfileTab, Watermarks: WatermarksTab, Tags: TagsTab, Admin, Catalog: InvoiceCatalogSection,
+  Emails: EmailTemplatesTab, Reviews: ReviewRequestTemplatesTab, ShotLists: ShotListEmailTemplatesTab, InvoiceEmails: InvoiceEmailTemplatesSection,
+  Questionnaires: QuestionnairesTab, Contracts: ContractTemplatesTab, Galleries: GalleryTemplatesTab, Invoices: InvoiceTemplatesSection,
+  Social: ({ onSaveState }) => <LinksTab platforms={SOCIAL_PLATFORMS} dbColumn="social_links" onSaveState={onSaveState} />,
+  Payments: PaymentsPage,
+  Website: ({ user }) => <><CustomDomainSection photographerId={user.id} /><MicrositeSection /></>,
+  Maintenance: ({ user }) => <><WebImageBackfillSection user={user} /><StorageCheckSection /><ZipJobMonitorSection /></>,
+}
+
+function PaymentsPage({ onSaveState }) {
+  const [links, setLinks] = useState({})
+  return (
+    <>
+      <LinksTab platforms={PAYMENT_PLATFORMS} dbColumn="payment_links" onSaveState={onSaveState} onLinksChange={setLinks} />
+      <DefaultInvoicePlatformSection links={links} platforms={PAYMENT_PLATFORMS} onSaveState={onSaveState} />
+      <InvoiceLogoSection onSaveState={onSaveState} />
+    </>
+  )
+}
+
 export default function Account() {
+  const newUi = useNewUi()
   const [user, setUser] = useState(null)
   const [searchParams] = useSearchParams()
   const [activeTab, setActiveTab] = useState(searchParams.get('tab') || 'profile')
@@ -2721,6 +2842,7 @@ export default function Account() {
   }, [saveState])
 
   if (!user) return null
+  if (newUi) return <><AccountPage user={user} isAdmin={isAdmin} onSaveState={setSaveState} parts={PARTS} /><SaveIndicator state={saveState} /></>
 
   const ACCOUNT_TABS = isAdmin ? [...BASE_ACCOUNT_TABS, { id: 'maintenance', label: 'Maintenance' }, { id: 'admin', label: 'Admin' }] : BASE_ACCOUNT_TABS
 
