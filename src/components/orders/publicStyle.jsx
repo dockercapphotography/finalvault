@@ -1,31 +1,30 @@
-import { useEffect } from 'react'
+import { ArrowLeft } from 'lucide-react'
+import { framingStyle } from './framing.js'
 import { orderImage } from '../../utils/orderApi.js'
 
-// Look of the two pages customers see. Always light, whatever the app does.
+// Look of the pages customers see at the booth: the order page, their picks and
+// their order. FinalVault's own font and buttons. Always light, whatever the app does.
 
-export const FONT_LINK = 'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap'
-export const BLUE = '#0a2fd6'
-export const LINE = '#d9dfe6'
-export const MUTED = '#4b5563'
-export const HEAVY = { fontWeight: 900, fontStretch: '118%', letterSpacing: '-0.03em' }
+export const ACCENT = '#6366f1'
+export const TEXT = '#111827'
+export const LINE = '#e5e7eb'
+export const EDGE = '#d1d5db' // around fields and choices
+export const MUTED = '#6b7280'
+export const TINT = '#eef2ff'
+export const BAD = '#b91c1c'
 
-export function useOrderFont() {
-  useEffect(() => {
-    if (document.querySelector(`link[href="${FONT_LINK}"]`)) return
-    const link = document.createElement('link')
-    link.rel = 'stylesheet'
-    link.href = FONT_LINK
-    document.head.appendChild(link)
-  }, [])
-}
+export const label = { display: 'block', fontSize: 15, lineHeight: 1.35, fontWeight: 600 }
+export const field = bad => ({ display: 'block', width: '100%', boxSizing: 'border-box', height: 48, marginTop: 6, padding: '0 14px', border: `1px solid ${bad ? BAD : EDGE}`, borderRadius: 10, background: '#fff', color: TEXT, fontFamily: 'inherit', fontSize: 16, fontWeight: 400 })
+// inset: the line gets thicker without moving what is next to it
+export const chosen = on => ({ border: `1px solid ${on ? ACCENT : EDGE}`, boxShadow: on ? `inset 0 0 0 1px ${ACCENT}` : 'none', background: on ? TINT : '#fff' })
+export const choice = on => ({ flex: 1, minHeight: 48, padding: '0 6px', borderRadius: 10, fontFamily: 'inherit', fontSize: 16, fontWeight: on ? 600 : 500, cursor: 'pointer', color: TEXT, ...chosen(on) })
+export const textButton = { minHeight: 44, padding: 0, background: 'none', border: 'none', color: ACCENT, fontFamily: 'inherit', fontSize: 15, fontWeight: 500, cursor: 'pointer' }
 
 export function Screen({ children }) {
-  useOrderFont()
   // Scrolls by itself: the app's root hides sideways overflow, which would stop
   // the bar with the total from staying in view.
   return (
-    <div className="fv-order" style={{ height: '100dvh', overflowY: 'auto', background: '#fff', color: '#000', colorScheme: 'light', fontFamily: 'Archivo, Arial, sans-serif' }}>
-      <style>{'.fv-order, .fv-order * { font-family: Archivo, Arial, sans-serif }'}</style>
+    <div className="fv-order" style={{ height: '100dvh', overflowY: 'auto', background: '#fff', color: TEXT, colorScheme: 'light' }}>
       <div className="mx-auto flex flex-col" style={{ maxWidth: 520, minHeight: '100dvh' }}>{children}</div>
     </div>
   )
@@ -33,24 +32,67 @@ export function Screen({ children }) {
 
 export function StudioLogo({ page, height = 28 }) {
   if (page.logo_key) return <img src={orderImage(page.logo_key)} alt={page.studio} style={{ height, maxWidth: 200, objectFit: 'contain', objectPosition: 'left', display: 'block' }} />
-  return <span style={{ fontSize: 18, fontWeight: 700 }}>{page.studio}</span>
+  return <span style={{ fontSize: 17, fontWeight: 600 }}>{page.studio}</span>
+}
+
+// The same top on every step: the order page's photo, the logo and a title.
+//   page   : studio, logo_key and, when there is a photo, cover_*
+//   badge  : something at the right of the title
+//   onBack : shows a back button, which reads out as backLabel
+export function Top({ page, title, sub, badge, onBack, backLabel = 'Back', size = 28, testId }) {
+  return (
+    <header className="relative flex flex-col justify-between shrink-0 overflow-hidden" style={{ minHeight: page.cover_key ? 170 : 0, gap: 22, padding: '18px 20px 16px', background: '#111', color: '#fff' }}>
+      {page.cover_key && <>
+        <img src={orderImage(page.cover_key)} alt="" className="absolute inset-0 w-full h-full" style={framingStyle({ x: page.cover_x, y: page.cover_y, zoom: page.cover_zoom })} />
+        <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0.45), rgba(0,0,0,0.1) 45%, rgba(0,0,0,0.78))' }} />
+      </>}
+      <div className="relative flex items-center gap-1" style={{ minHeight: 28 }}>
+        {onBack && <button type="button" aria-label={backLabel} onClick={onBack} className="flex items-center justify-center" style={{ width: 44, height: 44, margin: '-8px 0 -8px -12px', background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}><ArrowLeft size={22} /></button>}
+        <StudioLogo page={page} />
+      </div>
+      <div className="relative flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 data-testid={testId} style={{ margin: 0, fontSize: size, lineHeight: 1.14, fontWeight: 700, letterSpacing: '-0.02em', overflowWrap: 'anywhere' }}>{title}</h1>
+          {sub && <p style={{ margin: '3px 0 0', fontSize: 15, lineHeight: 1.4 }}>{sub}</p>}
+        </div>
+        {badge}
+      </div>
+    </header>
+  )
 }
 
 export function BigButton({ children, plain, href, ...rest }) {
   const style = {
-    display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', minHeight: 54, padding: '8px 14px', boxSizing: 'border-box', borderRadius: 8,
-    fontFamily: 'inherit', fontSize: 18, fontWeight: 700, textDecoration: 'none', cursor: 'pointer', opacity: rest.disabled ? 0.45 : 1,
-    background: plain ? '#fff' : '#000', color: plain ? '#000' : '#fff', border: '2px solid #000',
+    display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', minHeight: 52, padding: '8px 14px', boxSizing: 'border-box', borderRadius: 12,
+    fontFamily: 'inherit', fontSize: 16, fontWeight: 600, textDecoration: 'none', cursor: rest.disabled ? 'default' : 'pointer', opacity: rest.disabled ? 0.45 : 1,
+    background: plain ? '#fff' : ACCENT, color: plain ? TEXT : '#fff', border: `1px solid ${plain ? EDGE : ACCENT}`,
   }
   return href ? <a href={href} target="_blank" rel="noopener noreferrer" style={style} {...rest}>{children}</a> : <button type="button" style={style} {...rest}>{children}</button>
+}
+
+export const Total = ({ amount, testId }) => <div className="flex items-baseline justify-between" style={{ marginBottom: 10 }}><span style={{ fontSize: 16 }}>Total</span><b data-testid={testId} style={{ fontSize: 26, lineHeight: 1.2, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{amount}</b></div>
+
+// Ways to pay, one under the other. about: what it says below each one.
+export function Methods({ methods, value, onChange, name, about }) {
+  return (
+    <fieldset style={{ margin: 0, padding: 0, border: 'none' }}>
+      <legend style={{ ...label, padding: 0, marginBottom: 10 }}>How do you want to pay?</legend>
+      <div className="flex flex-col gap-2.5">{methods.map(m => (
+        <label key={m.id} className="flex items-center gap-3.5" style={{ minHeight: 60, padding: '8px 16px', boxSizing: 'border-box', borderRadius: 12, cursor: 'pointer', ...chosen(value === m.id) }}>
+          <input type="radio" name="method" checked={value === m.id} onChange={() => onChange(m.id)} style={{ width: 20, height: 20, margin: 0, accentColor: ACCENT }} />
+          <span><b style={{ display: 'block', fontSize: 16, fontWeight: 600 }}>{name(m.id)}</b><span style={{ fontSize: 14, color: MUTED }}>{about(m)}</span></span>
+        </label>
+      ))}</div>
+    </fieldset>
+  )
 }
 
 export function Notice({ title, children }) {
   return (
     <Screen>
       <div className="flex-1 flex flex-col justify-center px-6 pb-20">
-        <h1 style={{ margin: '0 0 10px', fontSize: 34, lineHeight: 1.05, ...HEAVY }}>{title}</h1>
-        <div style={{ fontSize: 18, lineHeight: 1.45 }}>{children}</div>
+        <h1 style={{ margin: '0 0 10px', fontSize: 28, lineHeight: 1.15, fontWeight: 700, letterSpacing: '-0.02em' }}>{title}</h1>
+        <div style={{ fontSize: 16, lineHeight: 1.5 }}>{children}</div>
       </div>
     </Screen>
   )

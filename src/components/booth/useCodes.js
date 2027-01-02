@@ -8,7 +8,7 @@ import { codeImage, packPicks } from './codes.js'
 //   { id, want, sent, full, code, token, free, done }
 //   want/sent: when the picks were saved, and which of those is online
 //   full: also when and with which camera the photos were taken
-//   done: { at, kept, number }
+//   done: { at, kept, number, name }
 
 const RETRY = 8000, LOOK = 5000
 
@@ -56,7 +56,7 @@ export function useCodes({ live, now, update, ask, setup, on }) {
       if (gone) return
       for (const row of rows) {
         const person = open.find(p => p.code.id === row.id)
-        patch(person.id, () => ({ done: { at: Date.parse(row.done_at) / 1000, kept: row.kept, number: row.order_number } }))
+        patch(person.id, () => ({ done: { at: Date.parse(row.done_at) / 1000, kept: row.kept, number: row.order_number, name: row.submission?.credit_handle || '' } }))
         // What they kept on their phone is what gets edited.
         const dropped = person.picks.ids.filter(x => !row.kept.includes(x))
         update(x => ({ ...x, people: x.people.map(p => (p.id === person.id ? { ...p, picks: { ...p.picks, ids: row.kept } } : p)) }))

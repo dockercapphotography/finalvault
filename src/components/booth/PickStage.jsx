@@ -10,6 +10,7 @@ import './booth.css'
 // off leaves its place empty, and every view keeps its parts where they are.
 
 const W = 1440, TALL_W = 810, ZOOM = 2.6
+const LOW = 430 // height of the part with the code on a tall monitor
 
 function Number({ n, size, family, wide }) {
   return <b style={{ position: 'absolute', left: 0, bottom: 0, minWidth: size, height: size, boxSizing: 'border-box', padding: `0 ${size / 6}px`, background: '#fff', color: '#000', fontFamily: family, fontStretch: wide ? '112%' : undefined, fontSize: size * 0.66, lineHeight: `${size}px`, textAlign: 'center', fontWeight: 900 }}>{n}</b>
@@ -78,26 +79,39 @@ const yours = n => (n === 1 ? 'Your photo' : `Your ${n} photos`)
 const ASK = 'Which ones do you like?'
 
 // Their picks with the code to scan, and a thank you once the form is done.
-function CodeWords({ pick, face, size }) {
+function CodeWords({ pick, face, size, tall }) {
   const { big, k } = face
   const head = (text, by = 1) => <div style={{ fontSize: size * by * k, lineHeight: 1.02, ...big }}>{text}</div>
-  if (pick.done) return <div>{head(pick.done.number ? `You’re order ${pick.done.number}` : 'You’re all set')}<div style={{ fontSize: size * 0.56, lineHeight: 1.35, fontWeight: 500, marginTop: size * 0.4 }}>Thanks! We&rsquo;ll email you when your {pick.photos.length === 1 ? 'photo is' : 'photos are'} ready.</div></div>
+  if (pick.done) {
+    const { number, name } = pick.done, say = { fontSize: size * 0.72, lineHeight: 1.2, fontWeight: 600, overflowWrap: 'anywhere' }
+    return (
+      <div data-testid="stage-done">
+        {number ? <div style={tall && { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 30, marginBottom: size * 0.5 }}>
+          <div style={{ minWidth: 0 }}><div style={say}>Thanks{name && `, ${name}`}!</div><div style={{ ...say, marginTop: size * 0.4 }}>You&rsquo;re order</div></div>
+          <div style={tall ? { flex: 'none' } : { margin: `${size * 0.5}px 0 ${size * 0.8}px -4px` }}><Big n={number} size={size * 5 * k} face={face} /></div>
+        </div>
+          : <>{head('You’re all set')}<div style={{ ...say, margin: `${size * 0.4}px 0` }}>Thanks{name && `, ${name}`}!</div></>}
+        <div style={{ fontSize: size * 0.58, lineHeight: 1.35, fontWeight: 500 }}>We&rsquo;ll email you when your {pick.photos.length === 1 ? 'photo is' : 'photos are'} ready.</div>
+      </div>
+    )
+  }
   if (!pick.qr) return <div>{head('One moment')}<div style={{ fontSize: size * 0.56, lineHeight: 1.35, fontWeight: 500, marginTop: size * 0.4 }}>Your code is on its way.</div></div>
   return null
 }
 
 function Code({ pick, face, height: H, tall }) {
   const { big, k, f } = face
-  const words = <CodeWords pick={pick} face={face} size={tall ? 62 : 44} />
+  const words = <CodeWords pick={pick} face={face} size={tall ? 50 : 44} tall={tall} />
   const show = !pick.done && pick.qr
   const typed = show && pick.typed && pick.code
-  const letters = typed && <div style={{ fontSize: (tall ? 112 : 84) * (f.family === 'Barlow Condensed' ? 1.15 : 1), lineHeight: 1, fontWeight: 900, letterSpacing: '0.06em' }} data-testid="stage-code">{pick.code}</div>
+  const letters = typed && <div style={{ fontSize: 84 * (f.family === 'Barlow Condensed' ? 1.15 : 1), lineHeight: 1, fontWeight: 900, letterSpacing: '0.06em' }} data-testid="stage-code">{pick.code}</div>
   const image = size => <div role="img" aria-label="Code to scan" className="fv-booth-code" style={{ width: size, height: size, flex: 'none' }} dangerouslySetInnerHTML={{ __html: pick.qr }} />
   const box = { position: 'absolute', boxSizing: 'border-box', background: '#fff', color: '#000', overflow: 'hidden', display: 'flex', flexDirection: 'column', justifyContent: 'center' }
   if (tall) {
+    // Low and wide, so that the photos above get most of the screen.
     return (
-      <div style={{ ...box, left: 0, top: H - 860, width: TALL_W, height: 860, padding: '40px 40px' }}>
-        {words}{show && <><div style={{ fontSize: 66 * k, lineHeight: 1, ...big }}>Scan to finish</div><div style={{ margin: '36px 0' }}>{image(typed ? 430 : 560)}</div>{typed && <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}><div style={{ flex: 1, fontSize: 27, lineHeight: 1.3, fontWeight: 500 }}>Or enter this code on the order page</div>{letters}</div>}</>}
+      <div style={{ ...box, left: 0, top: H - LOW, width: TALL_W, height: LOW, padding: '0 40px' }}>
+        {words}{show && <div style={{ display: 'flex', alignItems: 'center', gap: 40 }}>{image(350)}<div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 58 * k, lineHeight: 1, ...big }}>Scan to finish</div>{typed && <><div style={{ fontSize: 25, lineHeight: 1.3, fontWeight: 500, margin: '34px 0 10px' }}>Or enter this code on the order page</div>{letters}</>}</div></div>}
       </div>
     )
   }
@@ -116,8 +130,8 @@ function Wide({ pick, info, face, height: H, src, onZoom }) {
   if (pick.view === 'code') {
     return (
       <>
-        <div style={{ position: 'absolute', left: 0, top: 0, width: W - 430, height: 158, boxSizing: 'border-box', padding: '40px 40px 0', background: s.block, color: s.block_ink, display: 'flex', justifyContent: 'space-between', overflow: 'hidden' }}><div style={{ fontSize: 70 * k, lineHeight: 1, whiteSpace: 'nowrap', ...big }}>{yours(inn.length)}</div><Logo info={info} height={48} /></div>
-        <Group photos={inn} area={{ x: 40, y: 178, w: W - 510, h: H - 218 }} size={inn.length > 12 ? 40 : 54} src={src} big={inn.length <= 2} />
+        <div style={{ position: 'absolute', left: 0, top: 0, width: W - 430, height: 104, boxSizing: 'border-box', padding: '0 30px', background: s.block, color: s.block_ink, display: 'flex', alignItems: 'center', justifyContent: 'space-between', overflow: 'hidden' }}><div style={{ fontSize: 60 * k, lineHeight: 1, whiteSpace: 'nowrap', ...big }}>{yours(inn.length)}</div><Logo info={info} height={44} /></div>
+        <Group photos={inn} area={{ x: 16, y: 120, w: W - 462, h: H - 136 }} size={inn.length > 12 ? 40 : 54} src={src} big={inn.length <= 2} />
         <Code pick={pick} face={face} height={H} />
       </>
     )
@@ -163,8 +177,8 @@ function Tall({ pick, info, face, height: H, src, onZoom }) {
   if (pick.view === 'code') {
     return (
       <>
-        {band(0, 130, <><div style={{ flex: 1, fontSize: 64 * k, lineHeight: 1, whiteSpace: 'nowrap', ...big }}>{yours(inn.length)}</div><Logo info={info} height={40} /></>)}
-        <Group photos={inn} area={{ x: 20, y: 150, w: w - 40, h: H - 1030 }} size={inn.length > 12 ? 36 : 48} src={src} big={inn.length <= 2} />
+        {band(0, 116, <><div style={{ flex: 1, fontSize: 64 * k, lineHeight: 1, whiteSpace: 'nowrap', ...big }}>{yours(inn.length)}</div><Logo info={info} height={40} /></>)}
+        <Group photos={inn} area={{ x: 16, y: 130, w: w - 32, h: H - LOW - 146 }} size={inn.length > 12 ? 36 : 48} src={src} big={inn.length <= 2} />
         <Code pick={pick} face={face} height={H} tall />
       </>
     )

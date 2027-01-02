@@ -31,9 +31,9 @@ function Viewer({ keys, name, choices, onClose }) {
   }
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={`${name} photos`} onKeyDown={onKeyDown} className="fixed inset-0 flex flex-col" data-testid="photo-viewer"
-      style={{ zIndex: 60, background: '#000', color: '#fff', fontFamily: 'Archivo, Arial, sans-serif' }}>
+      style={{ zIndex: 60, background: '#000', color: '#fff' }}>
       <div className="flex items-center gap-3 shrink-0" style={{ padding: 'calc(8px + env(safe-area-inset-top)) 8px 8px 20px' }}>
-        <b className="flex-1 min-w-0 truncate" style={{ fontSize: 18 }}>{shows ? `${name}, ${shows}` : name}</b>
+        <b className="flex-1 min-w-0 truncate" style={{ fontSize: 16, fontWeight: 600 }}>{shows ? `${name}, ${shows}` : name}</b>
         <button ref={close} type="button" aria-label="Close" onClick={onClose} className="flex items-center justify-center" style={{ width: 48, height: 48, background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}><X size={24} /></button>
       </div>
       <div ref={strip} onScroll={e => setAt(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))} className="flex-1 min-h-0 flex" style={{ overflowX: 'auto', overflowY: 'hidden', scrollSnapType: 'x mandatory', scrollbarWidth: 'none' }}>

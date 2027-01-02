@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { ArrowLeft, Check, ExternalLink } from 'lucide-react'
+import { Check, ExternalLink } from 'lucide-react'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { bestPrice, finishPicks, getPicks } from '../utils/boothApi.js'
 import { methodLabel, price } from '../utils/orderApi.js'
@@ -9,7 +9,7 @@ import { renderMarkdown } from '../utils/formMarkdown.js'
 import { BOTTOM_INSET } from '../utils/bottomInset.js'
 import { Item } from '../components/orders/OrderMenu.jsx'
 import { lineKey } from '../components/orders/cart.js'
-import { BigButton, BLUE, HEAVY, LINE, MUTED, Notice, Screen, StudioLogo } from '../components/orders/publicStyle.jsx'
+import { ACCENT, BAD, BigButton, LINE, MUTED, Methods, Notice, Screen, TEXT, TINT, Top, Total, choice, field, label, textButton } from '../components/orders/publicStyle.jsx'
 import OrderPlaced from './OrderPlaced.jsx'
 
 // What a customer sees after scanning the code at the booth (/picks/:token):
@@ -28,17 +28,14 @@ const ERRORS = {
 }
 const OFFLINE = 'That didn’t go through. Check your connection and try again. You won’t be charged twice.'
 
-const field = bad => ({ display: 'block', width: '100%', boxSizing: 'border-box', height: 50, marginTop: 6, padding: '0 14px', border: `1px solid ${bad ? '#b91c1c' : '#8b95a1'}`, borderRadius: 8, background: '#fff', color: '#000', fontFamily: 'inherit', fontSize: 17, fontWeight: 400 })
-const choice = on => ({ flex: 1, minHeight: 50, borderRadius: 8, fontFamily: 'inherit', fontSize: 17, fontWeight: on ? 700 : 500, cursor: 'pointer', background: '#fff', color: '#000', border: on ? '3px solid #000' : '1px solid #8b95a1' })
-const label = { display: 'block', fontSize: 16, lineHeight: 1.3, fontWeight: 700 }
 
 function Photo({ photo, off, onClick, size }) {
   const Box = onClick ? 'button' : 'div'
   return (
-    <Box {...(onClick && { type: 'button', onClick, 'aria-pressed': !off, 'aria-label': `Photo ${photo.n}` })} data-testid="picked-photo" className="relative block overflow-hidden" style={{ width: size || '100%', aspectRatio: '3 / 4', padding: 0, border: 'none', borderRadius: 6, background: '#2a2f37', cursor: onClick ? 'pointer' : 'default' }}>
-      {photo.jpeg && <img src={`data:image/jpeg;base64,${photo.jpeg}`} alt={`Photo ${photo.n}`} className="w-full h-full object-cover block" style={{ objectPosition: '50% 20%', opacity: off ? 0.28 : 1, filter: off ? 'grayscale(1)' : 'none' }} />}
-      {!size && <b className="absolute left-0 bottom-0" style={{ minWidth: 30, height: 30, padding: '0 5px', background: '#fff', color: '#000', fontSize: 18, lineHeight: '30px', fontWeight: 900, textAlign: 'center' }}>{photo.n}</b>}
-      {onClick && <span aria-hidden="true" className="absolute flex items-center justify-center rounded-full" style={{ right: 7, top: 7, width: 30, height: 30, background: off ? 'rgba(0,0,0,0.45)' : '#fff', color: '#000', border: off ? '2px solid #fff' : 'none' }}>{!off && <Check size={19} strokeWidth={3} />}</span>}
+    <Box {...(onClick && { type: 'button', onClick, 'aria-pressed': !off, 'aria-label': `Photo ${photo.n}` })} data-testid="picked-photo" className="relative block overflow-hidden" style={{ width: size || '100%', aspectRatio: '3 / 4', padding: 0, border: 'none', borderRadius: 10, background: LINE, cursor: onClick ? 'pointer' : 'default' }}>
+      {photo.jpeg && <img src={`data:image/jpeg;base64,${photo.jpeg}`} alt={`Photo ${photo.n}`} className="w-full h-full object-cover block" style={{ objectPosition: '50% 20%', opacity: off ? 0.35 : 1, filter: off ? 'grayscale(1)' : 'none' }} />}
+      {!size && <b className="absolute" style={{ left: 7, bottom: 7, minWidth: 26, height: 26, padding: '0 5px', boxSizing: 'border-box', borderRadius: 6, background: '#fff', color: TEXT, fontSize: 15, lineHeight: '26px', fontWeight: 700, textAlign: 'center' }}>{photo.n}</b>}
+      {onClick && <span aria-hidden="true" className="absolute flex items-center justify-center rounded-full" style={{ right: 7, top: 7, width: 28, height: 28, background: off ? 'rgba(0,0,0,0.35)' : ACCENT, color: '#fff', border: off ? '2px solid #fff' : 'none' }}>{!off && <Check size={17} strokeWidth={2.5} />}</span>}
     </Box>
   )
 }
@@ -55,7 +52,7 @@ function Question({ q, value, onChange }) {
       <div role="group" aria-labelledby={`${id}-l`} style={{ marginTop: 4 }}>
         {(q.options || []).map(o => {
           const on = many ? list.includes(o) : value === o
-          return <label key={o} className="flex items-center gap-3" style={{ minHeight: 46, fontSize: 17, cursor: 'pointer' }}><input type={many ? 'checkbox' : 'radio'} name={id} checked={on} onChange={() => onChange(many ? (on ? list.filter(x => x !== o) : [...list, o]) : o)} style={{ width: 22, height: 22, margin: 0, flex: 'none', accentColor: '#000' }} />{o}</label>
+          return <label key={o} className="flex items-center gap-3" style={{ minHeight: 46, fontSize: 16, cursor: 'pointer' }}><input type={many ? 'checkbox' : 'radio'} name={id} checked={on} onChange={() => onChange(many ? (on ? list.filter(x => x !== o) : [...list, o]) : o)} style={{ width: 22, height: 22, margin: 0, flex: 'none', accentColor: ACCENT }} />{o}</label>
         })}
       </div>
     )
@@ -77,7 +74,7 @@ function Onward({ form, auto, plain }) {
   return (
     <div>
       <BigButton href={form.redirect_url} plain={plain}>{form.redirect_label || 'Continue'}<ExternalLink size={18} style={{ marginLeft: 10 }} /></BigButton>
-      {go && <p style={{ margin: '12px 0 0', fontSize: 15, textAlign: 'center', color: MUTED }}>Opens in {left} seconds. <button type="button" onClick={() => setStay(true)} style={{ minHeight: 44, padding: 0, background: 'none', border: 'none', color: '#000', fontFamily: 'inherit', fontSize: 15, textDecoration: 'underline', cursor: 'pointer' }}>Stay here</button></p>}
+      {go && <p style={{ margin: '12px 0 0', fontSize: 15, textAlign: 'center', color: MUTED }}>Opens in {left} seconds. <button type="button" onClick={() => setStay(true)} style={textButton}>Stay here</button></p>}
     </div>
   )
 }
@@ -86,15 +83,12 @@ function Done({ data, kept, email, name, orderToken }) {
   const form = data.form
   const list = data.photos.filter(p => kept.includes(p.id))
   const note = form?.confirmation_message || <>We&rsquo;ll edit {list.length === 1 ? 'your photo' : `these ${list.length} photos`} and email {list.length === 1 ? 'it' : 'them'} to {email ? <b style={{ overflowWrap: 'anywhere' }}>{email}</b> : 'you'}.</>
-  const top = <div className="flex flex-col gap-4">{list.some(p => p.jpeg) && <Strip list={list} />}<p style={{ margin: 0, fontSize: 18, lineHeight: 1.45 }}>{note}</p></div>
-  if (orderToken) return <OrderPlaced token={orderToken} top={top} extra={form?.redirect_url && <Onward form={form} plain />} />
+  const top = <div className="flex flex-col gap-4">{list.some(p => p.jpeg) && <Strip list={list} />}<p style={{ margin: 0, fontSize: 16, lineHeight: 1.5 }}>{note}</p></div>
+  if (orderToken) return <OrderPlaced token={orderToken} cover={data.page} top={top} extra={form?.redirect_url && <Onward form={form} plain />} />
   return (
     <Screen>
-      <header style={{ padding: '26px 24px 30px', background: BLUE, color: '#fff' }}>
-        <StudioLogo page={data} />
-        <h1 style={{ margin: '34px 0 0', fontSize: 44, lineHeight: 1, overflowWrap: 'anywhere', ...HEAVY }} data-testid="picks-done">You&rsquo;re all set{name ? `, ${name.trim().split(/\s+/)[0]}` : ''}</h1>
-      </header>
-      <main className="flex-1 flex flex-col" style={{ padding: '24px 24px 28px' }}>{top}{form?.redirect_url && <div className="mt-auto pt-8"><Onward form={form} auto /></div>}</main>
+      <Top page={data.page || data} testId="picks-done" title={<>You&rsquo;re all set{name ? `, ${name.trim().split(/\s+/)[0]}` : ''}</>} />
+      <main className="flex-1 flex flex-col" style={{ padding: '20px 20px 28px' }}>{top}{form?.redirect_url && <div className="mt-auto pt-8"><Onward form={form} auto /></div>}</main>
     </Screen>
   )
 }
@@ -187,7 +181,7 @@ export default function PickedPhotos() {
   }
 
   const footer = { position: 'sticky', bottom: 0, zIndex: 2, background: '#fff', borderTop: `1px solid ${LINE}`, padding: `14px 20px calc(18px + ${BOTTOM_INSET})` }
-  const alert = error && <p role="alert" style={{ margin: '0 0 10px', fontSize: 15, lineHeight: 1.4, fontWeight: 600, color: '#b91c1c' }}>{error.text}</p>
+  const alert = error && <p role="alert" style={{ margin: '0 0 10px', fontSize: 15, lineHeight: 1.4, fontWeight: 600, color: BAD }}>{error.text}</p>
   const free = Math.min(data.free, kept.length)
   const says = !kept.length ? 'Choose at least one photo.'
     : !data.extra_item_id || !extras ? (data.extra_item_id && data.free > 0 ? `${kept.length === 1 ? 'This photo comes' : `These ${kept.length} photos come`} with your shoot.` : `We’ll edit ${kept.length === 1 ? 'this photo' : `these ${kept.length} photos`} for you.`)
@@ -197,22 +191,18 @@ export default function PickedPhotos() {
   if (step === 1) {
     return (
       <Screen key="photos">
-        <div style={{ padding: '18px 20px 20px', background: '#000', color: '#fff' }}>
-          <StudioLogo page={data} />
-          <h1 style={{ margin: '20px 0 4px', fontSize: 34, lineHeight: 1.03, ...HEAVY }}>Your {data.photos.length === 1 ? 'photo' : `${data.photos.length} photos`}</h1>
-          {data.photos.length > 1 && <p style={{ margin: '0 0 14px', fontSize: 16 }}>Tap the ones you don&rsquo;t want.</p>}
-          <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${Math.min(3, Math.max(2, data.photos.length))}, minmax(0, 1fr))` }}>
-            {data.photos.map(p => <Photo key={p.id} photo={p} off={off.includes(p.id)} onClick={data.photos.length > 1 ? () => { key.current = null; setError(null); setOff(o => (o.includes(p.id) ? o.filter(x => x !== p.id) : [...o, p.id])) } : undefined} />)}
-          </div>
+        <Top page={page || data} title={`Your ${data.photos.length === 1 ? 'photo' : `${data.photos.length} photos`}`} sub={data.photos.length > 1 && <>Tap the ones you don&rsquo;t want.</>} />
+        <div className="grid gap-2" style={{ padding: '16px 20px 0', gridTemplateColumns: `repeat(${Math.min(3, Math.max(2, data.photos.length))}, minmax(0, 1fr))` }}>
+          {data.photos.map(p => <Photo key={p.id} photo={p} off={off.includes(p.id)} onClick={data.photos.length > 1 ? () => { key.current = null; setError(null); setOff(o => (o.includes(p.id) ? o.filter(x => x !== p.id) : [...o, p.id])) } : undefined} />)}
         </div>
         <main className="flex-1 px-5">
-          <p role="status" data-testid="picks-says" style={{ margin: '18px 0 6px', fontSize: 18, lineHeight: 1.4 }}>{says}</p>
-          {others.length > 0 && <><h2 style={{ margin: '22px 0 0', paddingBottom: 8, borderBottom: `1px solid ${LINE}`, fontSize: 20, fontWeight: 800 }}>Anything else?</h2>
+          <p role="status" data-testid="picks-says" style={{ margin: '16px 0 6px', fontSize: 16, lineHeight: 1.5 }}>{says}</p>
+          {others.length > 0 && <><h2 style={{ margin: '22px 0 0', paddingBottom: 8, borderBottom: `1px solid ${LINE}`, fontSize: 17, fontWeight: 600 }}>Anything else?</h2>
             <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>{others.map(i => <Item key={i.id} item={i} cart={cart} setQty={(k, n) => { key.current = null; setCart(c => { const next = { ...c, [k]: n }; if (n <= 0) delete next[k]; return next }) }} />)}</ul></>}
         </main>
         <div style={footer}>
           {alert}
-          {total > 0 && <div className="flex items-baseline justify-between" style={{ marginBottom: 10 }}><span style={{ fontSize: 18, fontWeight: 600 }}>Total</span><b data-testid="picks-total" style={{ fontSize: 36, lineHeight: 1.1, ...HEAVY }}>{price(total)}</b></div>}
+          {total > 0 && <Total amount={price(total)} testId="picks-total" />}
           <BigButton disabled={!kept.length || blocked} onClick={() => { setError(null); setStep(2) }} data-testid="picks-next">Next</BigButton>
         </div>
       </Screen>
@@ -222,10 +212,7 @@ export default function PickedPhotos() {
   const bad = name => error?.field === name
   return (
     <Screen key="form">
-      <header className="flex items-center gap-1.5 px-2.5 shrink-0" style={{ height: 58, borderBottom: `1px solid ${LINE}` }}>
-        <button type="button" aria-label="Back to your photos" onClick={() => { setError(null); setStep(1) }} className="flex items-center justify-center" style={{ width: 44, height: 44, background: 'none', border: 'none', color: '#000', cursor: 'pointer' }}><ArrowLeft size={22} /></button>
-        <h1 style={{ margin: 0, fontSize: 19, fontWeight: 700 }}>Your details</h1>
-      </header>
+      <Top page={page || data} title="Your details" backLabel="Back to your photos" onBack={() => { setError(null); setStep(1) }} />
       <form onSubmit={submit} noValidate className="flex-1 flex flex-col">
         <div className="flex-1 flex flex-col gap-6 p-5">
           <Strip list={kept} />
@@ -233,7 +220,7 @@ export default function PickedPhotos() {
             <div data-field="under_18">
               <span id="u18" style={label}>Is anyone in these photos under 18?</span>
               <div role="group" aria-labelledby="u18" className="flex gap-2.5" style={{ marginTop: 8 }}>{[['No', false], ['Yes', true]].map(([t, v]) => <button key={t} type="button" aria-pressed={under === v} onClick={() => { if ((under === true) !== v) setAgreed(false); setError(null); setUnder(v) }} style={choice(under === v)}>{t}</button>)}</div>
-              {guardian && <p role="status" style={{ margin: '12px 0 0', padding: '12px 14px', borderRadius: 8, background: '#e3ecff', fontSize: 16, lineHeight: 1.4 }}><b>A parent or guardian needs to fill this out.</b> The photos go to their email. Nobody else sees them in the gallery.</p>}
+              {guardian && <p role="status" style={{ margin: '12px 0 0', padding: '12px 14px', borderRadius: 12, background: TINT, fontSize: 15, lineHeight: 1.4 }}><b>A parent or guardian needs to fill this out.</b> The photos go to their email. Nobody else sees them in the gallery.</p>}
             </div>
           )}
           <label style={label} data-field="name">{guardian ? 'Parent or guardian’s name' : 'Name'}<input name="name" autoComplete="name" value={who.name} maxLength={100} aria-invalid={bad('name')} onChange={e => { setError(null); setWho(w => ({ ...w, name: e.target.value })) }} style={field(bad('name'))} /></label>
@@ -242,18 +229,18 @@ export default function PickedPhotos() {
             <div key={q.id} data-field={q.id}>
               <label id={`q-${q.id}-l`} htmlFor={`q-${q.id}`} style={label}>{q.label}{!q.required && <span style={{ fontWeight: 400, color: MUTED }}> (optional)</span>}</label>
               <Question q={q} value={answers[q.id]} onChange={v => { setError(null); setAnswers(a => ({ ...a, [q.id]: v })) }} />
-              {bad(q.id) && <span role="alert" style={{ display: 'block', marginTop: 5, fontSize: 14, color: '#b91c1c' }}>{ERRORS.answers}</span>}
+              {bad(q.id) && <span role="alert" style={{ display: 'block', marginTop: 5, fontSize: 14, color: BAD }}>{ERRORS.answers}</span>}
             </div>
           ))}
           {form?.header_text && (
-            <section aria-label="Terms" style={{ padding: '14px 16px', border: '1px solid #b9c2cd', borderRadius: 8 }}>
-              <div style={{ '--bk-ink': '#000', '--bk-muted': MUTED, maxHeight: terms ? 'none' : 110, overflow: 'hidden', fontSize: 15, lineHeight: 1.45 }} dangerouslySetInnerHTML={{ __html: renderMarkdown(form.header_text) }} />
-              <button type="button" aria-expanded={terms} onClick={() => setTerms(!terms)} style={{ minHeight: 44, padding: 0, background: 'none', border: 'none', color: BLUE, fontFamily: 'inherit', fontSize: 16, fontWeight: 700, cursor: 'pointer' }}>{terms ? 'Show less' : 'Read all of it'}</button>
+            <section aria-label="Terms" style={{ padding: '14px 16px', border: `1px solid ${LINE}`, borderRadius: 12 }}>
+              <div style={{ '--bk-ink': TEXT, '--bk-muted': MUTED, maxHeight: terms ? 'none' : 110, overflow: 'hidden', fontSize: 15, lineHeight: 1.45 }} dangerouslySetInnerHTML={{ __html: renderMarkdown(form.header_text) }} />
+              <button type="button" aria-expanded={terms} onClick={() => setTerms(!terms)} style={textButton}>{terms ? 'Show less' : 'Read all of it'}</button>
             </section>
           )}
           {askAgree && (
-            <label className="flex gap-3.5" data-field="agree" style={{ fontSize: 16, lineHeight: 1.4, cursor: 'pointer', color: bad('agree') ? '#b91c1c' : '#000' }}>
-              <input type="checkbox" checked={agreed} onChange={e => { setError(null); setAgreed(e.target.checked) }} style={{ width: 24, height: 24, margin: 0, flex: 'none', accentColor: '#000' }} data-testid="picks-agree" />
+            <label className="flex gap-3.5" data-field="agree" style={{ fontSize: 15, lineHeight: 1.45, cursor: 'pointer', color: bad('agree') ? BAD : TEXT }}>
+              <input type="checkbox" checked={agreed} onChange={e => { setError(null); setAgreed(e.target.checked) }} style={{ width: 24, height: 24, margin: 0, flex: 'none', accentColor: ACCENT }} data-testid="picks-agree" />
               <span>{guardian && (form.require_agreement ? 'I am the parent or guardian. ' : 'I am the parent or guardian, and I’m OK with these photos.')}{form.require_agreement && (form.agreement_label || 'I have read and agree to the terms above.')}</span>
             </label>
           )}
@@ -261,17 +248,10 @@ export default function PickedPhotos() {
             <span className="grid grid-cols-3 gap-2" style={{ marginTop: 8 }}>{page.tips.amounts.map((a, i) => <button key={i} type="button" aria-pressed={tip === String(a)} onClick={() => { key.current = null; setTip(t => (t === String(a) ? '' : String(a))) }} style={choice(tip === String(a))}>{price(a)}</button>)}</span>
             <input value={tip} inputMode="decimal" maxLength={8} placeholder="Or your own amount" aria-label="Tip amount" onChange={e => { key.current = null; setError(null); setTip(e.target.value) }} style={field(bad('tip'))} /></label>}
           {lines.length > 0 && (
-            <fieldset style={{ margin: 0, padding: 0, border: 'none' }}>
-              <legend style={{ ...label, padding: 0, marginBottom: 10 }}>How do you want to pay?</legend>
-              <div className="flex flex-col gap-2.5">{page.methods.map(m => (
-                <label key={m.id} className="flex items-center gap-3.5" style={{ minHeight: 60, padding: '8px 16px', boxSizing: 'border-box', borderRadius: 8, border: method === m.id ? '2px solid #000' : '1px solid #b9c2cd', cursor: 'pointer' }}>
-                  <input type="radio" name="method" checked={method === m.id} onChange={() => setMethod(m.id)} style={{ width: 20, height: 20, margin: 0, accentColor: '#000' }} />
-                  <span><b style={{ display: 'block', fontSize: 17 }}>{methodLabel(m.id)}</b><span style={{ fontSize: 14, color: MUTED }}>{m.id === 'cash' ? 'Pay your photographer' : payLink(m.id, m.value, total || 1).filled ? 'Opens with the total filled in' : `You enter ${price(total)} yourself`}</span></span>
-                </label>
-              ))}</div>
-            </fieldset>
+            <Methods methods={page.methods} value={method} onChange={setMethod} name={methodLabel}
+              about={m => (m.id === 'cash' ? 'Pay your photographer' : payLink(m.id, m.value, total || 1).filled ? 'Opens with the total filled in' : `You enter ${price(total)} yourself`)} />
           )}
-          {lines.length > 0 && <div style={{ borderTop: `1px solid ${LINE}`, paddingTop: 12, fontSize: 16, lineHeight: '26px' }}>
+          {lines.length > 0 && <div style={{ borderTop: `1px solid ${LINE}`, paddingTop: 12, fontSize: 15, lineHeight: '26px' }}>
             {data.extra_item_id && free > 0 && <div className="flex justify-between gap-4"><span>{photos(free)} with your shoot</span><span>Free</span></div>}
             {lines.map(l => <div key={l.id + (l.choice || '')} className="flex justify-between gap-4"><span>{l.qty > 1 && `${l.qty} × `}{l.name}{l.choice && `, ${l.choice}`}</span><span>{price(l.price * l.qty)}</span></div>)}
             {tipAmount > 0 && <div className="flex justify-between gap-4"><span>Tip</span><span>{price(tipAmount)}</span></div>}

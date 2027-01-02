@@ -271,7 +271,7 @@ export function usePicking(userId, screen, setup) {
       const list = people.photosOf(state, photos, showing.id).map((p, i) => ({ id: p.id, n: i + 1, ver: p.ver, w: p.w, h: p.h })).filter(p => p.ver && showing.picks?.ids.includes(p.id))
       const { code, done, sent, want } = showing.code || {}
       const ready = sent === want
-      return { view: 'code', photos: list, off: [], laid: list.map(p => p.id), code: ready ? code : null, qr: ready ? qr : null, typed: !!setup?.typed, done: done ? { number: done.number } : null }
+      return { view: 'code', photos: list, off: [], laid: list.map(p => p.id), code: ready ? code : null, qr: ready ? qr : null, typed: !!setup?.typed, done: done ? { number: done.number, name: (done.name || '').trim().split(/\s+/)[0] } : null }
     }
     if (!draft) return null
     return {
