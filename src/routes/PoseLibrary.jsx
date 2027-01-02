@@ -66,7 +66,7 @@ function TabButton({ active, label, count, onClick, testId }) {
     <button type="button" role="tab" aria-selected={active} onClick={onClick} data-testid={testId}
       className="flex items-center gap-1.5 px-3 sm:px-4 py-2.5 text-sm font-medium -mb-px whitespace-nowrap"
       style={{
-        color: active ? '#6366f1' : 'var(--text-muted)',
+        color: active ? 'var(--ink-accent, #6366f1)' : 'var(--text-muted)',
         borderTop: 'none', borderLeft: 'none', borderRight: 'none',
         borderBottom: active ? '2px solid #6366f1' : '2px solid transparent',
         background: 'none', cursor: 'pointer',
@@ -74,7 +74,7 @@ function TabButton({ active, label, count, onClick, testId }) {
       {label}
       {count > 0 && (
         <span className="hidden sm:inline text-xs px-1.5 py-0.5 rounded-full"
-          style={{ background: active ? 'rgba(99,102,241,0.1)' : 'var(--surface-raised)', color: active ? '#6366f1' : 'var(--text-muted)' }}>
+          style={{ background: active ? 'rgba(var(--tint, 99,102,241),0.1)' : 'var(--surface-raised)', color: active ? 'var(--ink-accent, #6366f1)' : 'var(--text-muted)' }}>
           {count}
         </span>
       )}
@@ -879,8 +879,8 @@ export default function PoseLibrary() {
     <div className="space-y-5" data-testid="pose-library" {...dropProps}>
       {dragDepth > 0 && !uploadOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none" data-testid="pose-drop-overlay"
-          style={{ background: 'rgba(99,102,241,0.12)', border: '3px dashed #6366f1' }}>
-          <div className="rounded-xl px-5 py-3 text-sm font-medium" style={{ background: 'var(--bg-card, #fff)', color: '#3730a3', boxShadow: '0 4px 20px rgba(0,0,0,0.15)' }}>
+          style={{ background: 'rgba(var(--tint, 99,102,241),0.12)', border: '3px dashed #6366f1' }}>
+          <div className="rounded-xl px-5 py-3 text-sm font-medium" style={{ background: 'var(--surface)', color: 'var(--ink-indigo, #3730a3)', boxShadow: '0 4px 20px rgba(0,0,0,0.15)' }}>
             Drop photos to upload{currentFolder ? ` to ${currentFolder.name}` : ''}
           </div>
         </div>

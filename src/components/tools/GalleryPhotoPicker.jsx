@@ -161,17 +161,17 @@ export default function GalleryPhotoPicker({ existing = new Set(), accept, many 
           return (
             <button key={g.id} type="button" onClick={() => openGallery(g)} aria-pressed={on}
               className={`flex items-center gap-3 p-2 rounded-lg text-left shrink-0 ${on ? '' : 'fv-ghost'}`}
-              style={{ border: 'none', background: on ? 'rgba(99,102,241,0.1)' : 'transparent', color: 'var(--text)' }}>
+              style={{ border: 'none', background: on ? 'rgba(var(--tint, 99,102,241),0.1)' : 'transparent', color: 'var(--text)' }}>
               <span className="w-11 h-11 rounded-md overflow-hidden shrink-0 flex items-center justify-center" style={{ background: 'var(--surface-raised)' }}>
                 {g.locked_stub ? <Lock size={16} style={{ color: 'var(--text-muted)' }} /> : <Thumb r2Key={g.cover_r2_key || g.gallery_images?.preview_r2_key} token={token} />}
               </span>
               <span className="flex-1 min-w-0">
                 <span className={`block text-sm truncate ${on ? 'font-semibold' : 'font-medium'}`}>{g.title}</span>
-                <span className="block text-xs" style={{ color: g.locked_stub ? 'var(--accent)' : 'var(--text-secondary)' }}>
+                <span className="block text-xs" style={{ color: g.locked_stub ? 'var(--accent-ink, var(--accent))' : 'var(--text-secondary)' }}>
                   {g.locked_stub ? 'Unlock with your PIN' : `${count} photo${count === 1 ? '' : 's'}`}
                 </span>
               </span>
-              {inIt > 0 && <span className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>{inIt}</span>}
+              {inIt > 0 && <span className="text-xs font-semibold" style={{ color: 'var(--accent-ink, var(--accent))' }}>{inIt}</span>}
             </button>
           )
         })}
@@ -189,7 +189,7 @@ export default function GalleryPhotoPicker({ existing = new Set(), accept, many 
             className="inline-flex items-center gap-1.5 rounded-full text-sm font-medium whitespace-nowrap shrink-0"
             style={{
               height: phone ? 40 : 32, padding: '0 14px', border: `1px solid ${filter === id ? 'var(--accent)' : 'var(--border-strong)'}`,
-              background: filter === id ? 'rgba(99,102,241,0.1)' : 'var(--surface)', color: filter === id ? 'var(--accent)' : 'var(--text)',
+              background: filter === id ? 'rgba(var(--tint, 99,102,241),0.1)' : 'var(--surface)', color: filter === id ? 'var(--accent-ink, var(--accent))' : 'var(--text)',
             }}>
             {id === 'favorites' && <Heart size={13} />}{label}
           </button>

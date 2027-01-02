@@ -96,7 +96,7 @@ function CurrentBookmarked() {
           <button key={t.id} onClick={() => handleTabChange(t.id)}
             className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium -mb-px"
             style={{
-              color: tab === t.id ? '#6366f1' : 'var(--text-muted)',
+              color: tab === t.id ? 'var(--ink-accent, #6366f1)' : 'var(--text-muted)',
               borderTop: 'none', borderLeft: 'none', borderRight: 'none',
               borderBottom: tab === t.id ? '2px solid #6366f1' : '2px solid transparent',
               background: 'none', cursor: 'pointer',
@@ -104,7 +104,7 @@ function CurrentBookmarked() {
             {t.label}
             {t.count > 0 && (
               <span className="text-xs px-1.5 py-0.5 rounded-full"
-                style={{ background: tab === t.id ? 'rgba(99,102,241,0.1)' : 'var(--surface-raised)', color: tab === t.id ? '#6366f1' : 'var(--text-muted)' }}>
+                style={{ background: tab === t.id ? 'rgba(var(--tint, 99,102,241),0.1)' : 'var(--surface-raised)', color: tab === t.id ? 'var(--ink-accent, #6366f1)' : 'var(--text-muted)' }}>
                 {t.count}
               </span>
             )}

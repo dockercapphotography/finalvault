@@ -203,17 +203,17 @@ export async function getSubmissions(sessionId) {
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 export const SESSION_STATUSES = [
-  { value: 'inquiry',   label: 'Inquiry',   color: '#6b7280' },
-  { value: 'booked',    label: 'Booked',    color: '#6366f1' },
-  { value: 'completed', label: 'Completed', color: '#10b981' },
-  { value: 'delivered', label: 'Delivered', color: '#0ea5e9' },
-  { value: 'archived',  label: 'Archived',  color: '#94a3b8' },
+  { value: 'inquiry',   label: 'Inquiry',   color: 'var(--ink-gray, #6b7280)' },
+  { value: 'booked',    label: 'Booked',    color: 'var(--ink-accent, #6366f1)' },
+  { value: 'completed', label: 'Completed', color: 'var(--ink-green, #10b981)' },
+  { value: 'delivered', label: 'Delivered', color: 'var(--ink-blue, #0ea5e9)' },
+  { value: 'archived',  label: 'Archived',  color: 'var(--ink-faint, #94a3b8)' },
 ]
 
 export const PAYMENT_STATUSES = [
-  { value: 'unpaid',  label: 'Unpaid',  color: '#ef4444' },
-  { value: 'partial', label: 'Partial', color: '#f97316' },
-  { value: 'paid',    label: 'Paid',    color: '#10b981' },
+  { value: 'unpaid',  label: 'Unpaid',  color: 'var(--ink-red, #ef4444)' },
+  { value: 'partial', label: 'Partial', color: 'var(--ink-orange, #f97316)' },
+  { value: 'paid',    label: 'Paid',    color: 'var(--ink-green, #10b981)' },
 ]
 
 export function getStatusConfig(value) {

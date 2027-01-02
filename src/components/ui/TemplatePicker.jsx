@@ -127,7 +127,7 @@ export default function TemplatePicker({ templates = [], value = null, onChange,
               onClick={() => handleSelect(template)}
               style={{
                 width: '100%', padding: '8px 12px', textAlign: 'left',
-                background: isSelected ? 'rgba(99,102,241,0.08)' : 'transparent',
+                background: isSelected ? 'rgba(var(--tint, 99,102,241),0.08)' : 'transparent',
                 border: 'none', cursor: 'pointer',
                 display: 'flex', alignItems: 'center', gap: 8,
               }}
@@ -149,7 +149,7 @@ export default function TemplatePicker({ templates = [], value = null, onChange,
                 </span>
                 <span style={{ fontSize: 11, color: 'var(--text-muted)', display: 'block' }}>{lineCount} lines</span>
               </span>
-              {isSelected && <span style={{ color: '#6366f1', fontSize: 14, flexShrink: 0, fontWeight: 600 }}>✓</span>}
+              {isSelected && <span style={{ color: 'var(--ink-accent, #6366f1)', fontSize: 14, flexShrink: 0, fontWeight: 600 }}>✓</span>}
             </button>
           )
         })}

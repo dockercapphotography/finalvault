@@ -160,7 +160,7 @@ export default function ClientList({ clients, details, detailsFailed, loading, e
               ) : (
                 <div className="py-12 text-center text-sm" style={muted}>
                   <p style={{ margin: '0 0 8px' }}>{list.length ? 'No one matches your search.' : booth ? 'No booth buyers.' : 'Everyone here is a booth buyer so far.'}</p>
-                  {list.length > 0 && <button type="button" onClick={clear} className="font-medium" style={{ color: 'var(--accent)', background: 'none', border: 'none' }}>Clear filters</button>}
+                  {list.length > 0 && <button type="button" onClick={clear} className="font-medium" style={{ color: 'var(--accent-ink, var(--accent))', background: 'none', border: 'none' }}>Clear filters</button>}
                 </div>
               )}
               {booth && shown.length > 0 && <p className="text-sm" style={{ ...muted, margin: 0 }}>People move to Clients automatically once you book a session with them, share a gallery or send an invoice. You can also move them from their page.</p>}

@@ -92,13 +92,13 @@ export default function AdNew() {
           <div className="grid gap-3.5" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${phone ? 150 : 200}px, 1fr))`, maxWidth: 1100 }}>
             {GOALS.map(g => (
               <button key={g.id} type="button" aria-pressed={goal === g} onClick={() => choose(g)} data-testid={`ad-goal-${g.id}`} className="flex flex-col items-center gap-3 rounded-2xl text-left p-3"
-                style={{ background: goal === g ? 'rgba(99,102,241,0.08)' : 'var(--surface)', border: `2px solid ${goal === g ? 'var(--accent)' : 'var(--border)'}`, color: 'var(--text)', cursor: 'pointer' }}>
+                style={{ background: goal === g ? 'rgba(var(--tint, 99,102,241),0.08)' : 'var(--surface)', border: `2px solid ${goal === g ? 'var(--accent)' : 'var(--border)'}`, color: 'var(--text)', cursor: 'pointer' }}>
                 <Picture goal={g} width={phone ? 122 : 164} />
                 <span className="w-full"><span className="block text-sm font-semibold">{g.title}</span><span className="block text-xs" style={{ color: 'var(--text-secondary)' }}>{g.text}</span></span>
               </button>
             ))}
             <button type="button" aria-pressed={goal === BLANK} onClick={() => choose(BLANK)} data-testid="ad-goal-blank" className="flex flex-col items-center justify-center gap-2 rounded-2xl text-sm font-semibold"
-              style={{ minHeight: 200, border: `2px ${goal === BLANK ? 'solid var(--accent)' : 'dashed var(--border-strong)'}`, background: goal === BLANK ? 'rgba(99,102,241,0.08)' : 'var(--surface)', color: 'var(--text)', cursor: 'pointer' }}>
+              style={{ minHeight: 200, border: `2px ${goal === BLANK ? 'solid var(--accent)' : 'dashed var(--border-strong)'}`, background: goal === BLANK ? 'rgba(var(--tint, 99,102,241),0.08)' : 'var(--surface)', color: 'var(--text)', cursor: 'pointer' }}>
               <Plus size={24} />Blank<span className="text-xs font-normal" style={{ color: 'var(--text-secondary)' }}>Start from nothing</span>
             </button>
           </div>
@@ -115,7 +115,7 @@ export default function AdNew() {
                 <legend className="text-sm font-semibold mb-2" style={{ padding: 0, color: 'var(--text)' }}>Fill it in from</legend>
                 {!sources && <p className="text-sm" style={{ margin: 0, color: 'var(--text-secondary)' }}>Loading…</p>}
                 {sources && [...sources, { id: '', name: 'Nothing', text: 'Type it yourself' }].map(s => (
-                  <label key={s.id} className="flex items-center gap-3 rounded-xl px-3.5 py-2.5" style={{ border: `1px solid ${chosen === s.id ? 'var(--accent)' : 'var(--border)'}`, background: chosen === s.id ? 'rgba(99,102,241,0.08)' : 'transparent', color: 'var(--text)', cursor: 'pointer' }}>
+                  <label key={s.id} className="flex items-center gap-3 rounded-xl px-3.5 py-2.5" style={{ border: `1px solid ${chosen === s.id ? 'var(--accent)' : 'var(--border)'}`, background: chosen === s.id ? 'rgba(var(--tint, 99,102,241),0.08)' : 'transparent', color: 'var(--text)', cursor: 'pointer' }}>
                     <input type="radio" name="source" checked={chosen === s.id} onChange={() => setSource(s.id)} style={{ width: 16, height: 16, accentColor: 'var(--accent)' }} />
                     <span className="min-w-0"><span className="block text-sm font-medium truncate">{s.name}</span><span className="block text-xs" style={{ color: 'var(--text-secondary)' }}>{s.text}</span></span>
                   </label>

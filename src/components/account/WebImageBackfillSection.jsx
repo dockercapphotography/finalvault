@@ -164,7 +164,7 @@ export default function WebImageBackfillSection({ user }) {
 
             {done && failures.length > 0 && (
               <div className="mt-3 flex items-start gap-2">
-                <AlertTriangle size={16} style={{ color: '#f59e0b', flexShrink: 0, marginTop: 1 }} />
+                <AlertTriangle size={16} style={{ color: 'var(--ink-amber, #f59e0b)', flexShrink: 0, marginTop: 1 }} />
                 <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
                   {failures.length} image{failures.length === 1 ? '' : 's'} failed and can be retried by running this again
                   (check the browser console for details).

@@ -89,7 +89,7 @@ function LogoCard({ user, onSaveState, onLogo }) {
         <div className="grid sm:grid-cols-2 gap-5 px-5 pb-5">
           {SIDES.map(s => (
             <div key={s.id} className="min-w-0">
-              <div className="flex items-center justify-center rounded-xl p-5" style={{ height: 150, background: s.bg, border: s.id === 'light' ? '1px solid #e5e7eb' : 'none' }}>
+              <div className="flex items-center justify-center rounded-xl p-5" style={{ height: 150, background: s.bg, border: s.id === 'light' ? '1px solid var(--line-gray, #e5e7eb)' : 'none' }}>
                 {me[s.column] ? <img src={logoAddress(me[s.column])} alt={`Your logo ${s.title.toLowerCase()}`} data-testid={`logo-on-${s.id}`} className="max-w-full max-h-full object-contain" style={{ width: svgTwin(me[s.column]) ? '100%' : undefined, height: svgTwin(me[s.column]) ? '100%' : undefined, maxWidth: 260, maxHeight: 84 }} /> : <span className="text-sm" style={{ color: '#6b7280' }}>None yet</span>}
               </div>
               <div className="flex items-center gap-3 mt-3 text-sm">
@@ -168,7 +168,7 @@ export default function LogosPage({ user, onSaveState }) {
         <input ref={input} type="file" accept={ACCEPT} className="hidden" data-testid="watermark-file" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) create(() => readArt(f, f.name), f.name.replace(/\.[^.]+$/, '').slice(0, 60)) }} />
         <div className="flex items-center gap-3 pl-5 pr-3 py-3">
           <span className="flex-1 min-w-0 text-sm"><b className="block font-semibold" style={{ fontSize: 15, color: 'var(--text)' }}>Watermarks</b><span style={gray}>New uploads get the one in use, on the copies your clients see.</span></span>
-          <PortalMenu trigger={<><Plus size={16} />New</>} triggerLabel="New watermark" triggerClassName="flex items-center gap-1.5 h-10 px-3 rounded-lg text-sm font-medium shrink-0" triggerStyle={{ background: 'none', color: 'var(--accent)', cursor: 'pointer' }} items={fresh} />
+          <PortalMenu trigger={<><Plus size={16} />New</>} triggerLabel="New watermark" triggerClassName="flex items-center gap-1.5 h-10 px-3 rounded-lg text-sm font-medium shrink-0" triggerStyle={{ background: 'none', color: 'var(--accent-ink, var(--accent))', cursor: 'pointer' }} items={fresh} />
         </div>
         {busy && <p role="status" className="text-sm px-5 pb-4" style={{ ...gray, margin: 0 }}>Making your watermark…</p>}
         {error && <p role="alert" className="text-sm px-5 pb-4" style={{ margin: 0, color: 'var(--danger)' }}>{error}</p>}
@@ -182,7 +182,7 @@ export default function LogosPage({ user, onSaveState }) {
                 </button>
                 <div className="flex items-center mt-2 text-sm">
                   <b className="flex-1 min-w-0 truncate font-semibold" style={{ color: 'var(--text)' }}>{w.label}</b>
-                  {w.id === active && <span className="shrink-0 text-[13px] font-medium px-2 py-0.5 rounded-md" style={{ background: 'rgba(99,102,241,0.1)', color: '#4f46e5' }}>In use</span>}
+                  {w.id === active && <span className="shrink-0 text-[13px] font-medium px-2 py-0.5 rounded-md" style={{ background: 'rgba(var(--tint, 99,102,241),0.1)', color: 'var(--ink-indigo, #4f46e5)' }}>In use</span>}
                   <PortalMenu trigger={<MoreHorizontal size={17} />} triggerLabel={`Options for ${w.label}`} triggerClassName="w-10 h-10 rounded-lg flex items-center justify-center shrink-0" triggerStyle={{ background: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }} items={[
                     { label: 'Edit', icon: <Pencil size={13} />, onClick: () => open(w.id) },
                     w.id === active ? { label: 'Stop using it', icon: <Star size={13} />, onClick: () => activate(null) } : { label: 'Use it', icon: <Star size={13} />, onClick: () => activate(w.id) },

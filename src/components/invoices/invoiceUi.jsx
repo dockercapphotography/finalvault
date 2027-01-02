@@ -1,6 +1,6 @@
 // Shared pieces for the invoice screens (v1.6.0). Styling follows the app's
 // existing conventions: SectionCard's rounded-2xl card with a 14px header,
-// and PaymentBadge's `color + '18'` pill fill.
+// and PaymentBadge's pale pill fill.
 
 import { INVOICE_STATUS_STYLES, PAYMENT_STATUS_STYLES } from '../../utils/invoiceApi.js'
 
@@ -32,7 +32,7 @@ export function Card({ title, action, icon, children, testId }) {
 export function Pill({ label, color, testId }) {
   return (
     <span className="text-xs px-2 py-0.5 rounded-full font-medium whitespace-nowrap"
-      style={{ background: color + '18', color }} data-testid={testId}>{label}</span>
+      style={{ background: `color-mix(in srgb, ${color} 9.4%, transparent)`, color }} data-testid={testId}>{label}</span>
   )
 }
 

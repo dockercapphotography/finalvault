@@ -73,7 +73,7 @@ export default function ImageGrid({
               transform: isDropTarget ? 'scale(1.04)' : 'scale(1)',
               outline: isDropTarget ? '3px solid #6366f1' : 'none',
               outlineOffset: 2,
-              boxShadow: isDropTarget ? '0 0 0 6px rgba(99,102,241,0.15)' : 'none',
+              boxShadow: isDropTarget ? '0 0 0 6px rgba(var(--tint, 99,102,241),0.15)' : 'none',
               transition: 'transform 0.12s ease, outline 0.1s, box-shadow 0.1s, opacity 0.15s',
               cursor: isDragging ? 'grabbing' : 'grab',
               zIndex: isDropTarget ? 10 : 'auto',

@@ -11,7 +11,7 @@ import { sendLabel } from './words.js'
 // The way of a day's photos on the session page: picked at the booth, edited into
 // a gallery, emailed to the people in them. The next step has the main button.
 
-const link = { color: 'var(--accent)', textDecoration: 'none' }
+const link = { color: 'var(--accent-ink, var(--accent))', textDecoration: 'none' }
 
 function Step({ icon: Icon, title, big, text, children, testId }) {
   return (

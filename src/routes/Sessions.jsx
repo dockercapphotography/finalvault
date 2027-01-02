@@ -153,14 +153,14 @@ function TimeSelect({ label, value, onChange }) {
   const dropdown = open && createPortal(
     <div ref={dropdownRef} style={{ ...dropdownStyle, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, boxShadow: '0 8px 24px rgba(0,0,0,0.12)', overflowY: 'auto', maxHeight: 220 }}>
       <div data-selected={!value ? 'true' : 'false'} onClick={() => { onChange(''); setOpen(false) }}
-        style={{ padding: '8px 12px', fontSize: 13, cursor: 'pointer', color: !value ? '#6366f1' : 'var(--text-muted)', background: !value ? 'rgba(99,102,241,0.06)' : 'transparent' }}
+        style={{ padding: '8px 12px', fontSize: 13, cursor: 'pointer', color: !value ? 'var(--ink-accent, #6366f1)' : 'var(--text-muted)', background: !value ? 'rgba(var(--tint, 99,102,241),0.06)' : 'transparent' }}
         onMouseEnter={e => e.currentTarget.style.background = 'var(--surface-raised)'}
-        onMouseLeave={e => e.currentTarget.style.background = !value ? 'rgba(99,102,241,0.06)' : 'transparent'}>—</div>
+        onMouseLeave={e => e.currentTarget.style.background = !value ? 'rgba(var(--tint, 99,102,241),0.06)' : 'transparent'}>—</div>
       {TIME_OPTIONS.map(o => (
         <div key={o.value} data-selected={o.value === value ? 'true' : 'false'} onClick={() => { onChange(o.value); setOpen(false) }}
-          style={{ padding: '8px 12px', fontSize: 13, cursor: 'pointer', color: o.value === value ? '#6366f1' : 'var(--text)', background: o.value === value ? 'rgba(99,102,241,0.06)' : 'transparent', fontWeight: o.value === value ? '500' : '400' }}
+          style={{ padding: '8px 12px', fontSize: 13, cursor: 'pointer', color: o.value === value ? 'var(--ink-accent, #6366f1)' : 'var(--text)', background: o.value === value ? 'rgba(var(--tint, 99,102,241),0.06)' : 'transparent', fontWeight: o.value === value ? '500' : '400' }}
           onMouseEnter={e => { if (o.value !== value) e.currentTarget.style.background = 'var(--surface-raised)' }}
-          onMouseLeave={e => { e.currentTarget.style.background = o.value === value ? 'rgba(99,102,241,0.06)' : 'transparent' }}>
+          onMouseLeave={e => { e.currentTarget.style.background = o.value === value ? 'rgba(var(--tint, 99,102,241),0.06)' : 'transparent' }}>
           {o.label}
         </div>
       ))}
@@ -184,18 +184,18 @@ function TimeSelect({ label, value, onChange }) {
 function StatusBadge({ status }) {
   const cfg = getStatusConfig(status)
   return (
-    <span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ background: cfg.color + '18', color: cfg.color }}>{cfg.label}</span>
+    <span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ background: `color-mix(in srgb, ${cfg.color} 9.4%, transparent)`, color: cfg.color }}>{cfg.label}</span>
   )
 }
 
 function PaymentBadge({ status, overdue }) {
   if (overdue) {
-    return <span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ background: '#ef444418', color: '#ef4444' }}>Overdue</span>
+    return <span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ background: '#ef444418', color: 'var(--ink-red, #ef4444)' }}>Overdue</span>
   }
   if (!status || status === 'unpaid') return null
   const cfg = getPaymentConfig(status)
   return (
-    <span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ background: cfg.color + '18', color: cfg.color }}>{cfg.label}</span>
+    <span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ background: `color-mix(in srgb, ${cfg.color} 9.4%, transparent)`, color: cfg.color }}>{cfg.label}</span>
   )
 }
 
@@ -359,8 +359,8 @@ function NewSessionModal({ forClient = '', onClose, onCreated }) {
               <div className="flex gap-2">
                 {[{ value: 'private', label: 'Private', desc: 'One client, booked session' }, { value: 'walkup', label: 'Walk-up', desc: 'Open QR form for events' }].map(opt => (
                   <button key={opt.value} onClick={() => setMode(opt.value)} className="flex-1 px-3 py-2.5 rounded-xl text-left"
-                    style={{ border: mode === opt.value ? '2px solid #6366f1' : '2px solid var(--border)', background: mode === opt.value ? 'rgba(99,102,241,0.05)' : 'var(--surface)', cursor: 'pointer' }}>
-                    <p className="text-sm font-medium" style={{ color: mode === opt.value ? '#6366f1' : 'var(--text)' }}>{opt.label}</p>
+                    style={{ border: mode === opt.value ? '2px solid #6366f1' : '2px solid var(--border)', background: mode === opt.value ? 'rgba(var(--tint, 99,102,241),0.05)' : 'var(--surface)', cursor: 'pointer' }}>
+                    <p className="text-sm font-medium" style={{ color: mode === opt.value ? 'var(--ink-accent, #6366f1)' : 'var(--text)' }}>{opt.label}</p>
                     <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>{opt.desc}</p>
                   </button>
                 ))}
@@ -438,7 +438,7 @@ function StaleTag({ session }) {
   return (
     <span className="text-xs px-1.5 py-0.5 rounded-full font-medium shrink-0" data-testid="session-stale-tag"
       title={`The session was ${days} days ago and isn't delivered or archived yet`}
-      style={{ background: 'rgba(245,158,11,0.16)', color: '#92400e' }}>
+      style={{ background: 'rgba(245,158,11,0.16)', color: 'var(--ink-amber, #92400e)' }}>
       {days} days ago
     </span>
   )
@@ -477,7 +477,7 @@ function SessionRow({ session, first, onClick, onArchive, navigate }) {
         className="flex-1 min-w-0 flex items-center gap-3 px-4 py-3.5 text-left"
         style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}>
         <div className="shrink-0 w-10 h-10 rounded-xl flex items-center justify-center"
-          style={{ background: cfg.color + '18' }}>
+          style={{ background: `color-mix(in srgb, ${cfg.color} 9.4%, transparent)` }}>
           <SessionTypeIcon type={session.type} size={18} color={cfg.color} />
         </div>
         <div className="flex-1 min-w-0">
@@ -556,9 +556,9 @@ function PastSessions({ sessions, newestFirst, openAll, navigate }) {
 function SessionCard({ session, onClick, onArchive, navigate }) {
   // v1.6.0: payment_status comes from the session's invoices (getSessions).
   const paymentCfg = session.payment_overdue
-    ? { label: 'Overdue', color: '#ef4444' }
+    ? { label: 'Overdue', color: 'var(--ink-red, #ef4444)' }
     : session.payment_status && session.payment_status !== 'unpaid'
-      ? { label: session.payment_status === 'paid' ? 'Paid' : 'Partial', color: session.payment_status === 'paid' ? '#10b981' : '#f97316' }
+      ? { label: session.payment_status === 'paid' ? 'Paid' : 'Partial', color: session.payment_status === 'paid' ? 'var(--ink-green, #10b981)' : 'var(--ink-orange, #f97316)' }
       : null
 
   const statusCfg = getStatusConfig(session.status)
@@ -570,7 +570,7 @@ function SessionCard({ session, onClick, onArchive, navigate }) {
       onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border)'}>
       <div className="flex items-center gap-2">
         <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-          style={{ background: statusCfg.color + '18' }}>
+          style={{ background: `color-mix(in srgb, ${statusCfg.color} 9.4%, transparent)` }}>
           <SessionTypeIcon type={session.type} size={14} color={statusCfg.color} />
         </div>
         <p className="text-sm font-medium leading-snug flex-1 min-w-0" style={{ color: 'var(--text)' }}>{session.name}</p>
@@ -586,13 +586,13 @@ function SessionCard({ session, onClick, onArchive, navigate }) {
           {session.start_time && session.end_time ? ` · ${formatPlainTimeRange(session.start_time, session.end_time)}` : ''}
         </span>
         {paymentCfg && (
-          <span className="text-xs px-1.5 py-0.5 rounded-full font-medium shrink-0" style={{ background: paymentCfg.color + '18', color: paymentCfg.color }}>{paymentCfg.label}</span>
+          <span className="text-xs px-1.5 py-0.5 rounded-full font-medium shrink-0" style={{ background: `color-mix(in srgb, ${paymentCfg.color} 9.4%, transparent)`, color: paymentCfg.color }}>{paymentCfg.label}</span>
         )}
       </div>
       {(session.mode === 'walkup' || stale) && (
         <div className="flex items-center gap-1.5 flex-wrap">
           {session.mode === 'walkup' && (
-            <span className="text-xs px-1.5 py-0.5 rounded-full font-medium" style={{ background: 'rgba(16,185,129,0.1)', color: '#10b981' }}>Walk-up</span>
+            <span className="text-xs px-1.5 py-0.5 rounded-full font-medium" style={{ background: 'rgba(var(--tint-green, 16,185,129),0.1)', color: 'var(--ink-green, #10b981)' }}>Walk-up</span>
           )}
           {stale && <StaleTag session={session} />}
         </div>
@@ -615,8 +615,8 @@ function SignupPageCard({ page, onOpen, onHide, onUnhide, onDelete }) {
       onMouseLeave={e => e.currentTarget.style.background = 'var(--surface)'}>
       <div className="flex items-start gap-3 mb-3.5">
         <div className="flex items-center justify-center rounded-lg flex-shrink-0"
-          style={{ width: 40, height: 40, background: active ? 'rgba(99,102,241,0.1)' : 'var(--surface-raised)' }}>
-          <TicketIcon size={19} style={{ color: active ? '#6366f1' : 'var(--text-muted)' }} />
+          style={{ width: 40, height: 40, background: active ? 'rgba(var(--tint, 99,102,241),0.1)' : 'var(--surface-raised)' }}>
+          <TicketIcon size={19} style={{ color: active ? 'var(--ink-accent, #6366f1)' : 'var(--text-muted)' }} />
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold truncate" style={{ color: 'var(--text)' }}>{page.title}</p>
@@ -679,7 +679,7 @@ function SignupPageCard({ page, onOpen, onHide, onUnhide, onDelete }) {
         <>
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{page.slot_claimed} of {page.slot_total} slots claimed</span>
-            <span className="text-xs font-medium" style={{ color: active ? '#6366f1' : 'var(--text-muted)' }}>{pct}%</span>
+            <span className="text-xs font-medium" style={{ color: active ? 'var(--ink-accent, #6366f1)' : 'var(--text-muted)' }}>{pct}%</span>
           </div>
           <div className="rounded-full overflow-hidden" style={{ height: 6, background: 'var(--surface-raised)' }}>
             <div className="h-full rounded-full" style={{ width: `${pct}%`, background: active ? '#6366f1' : 'var(--text-muted)' }} />
@@ -724,8 +724,8 @@ function NewSignupPageModal({ onClose, onCreated }) {
               { value: 'inquiry', label: 'Inquiry', desc: 'Clients pick a date and request a time within a window you set' },
             ].map(opt => (
               <button key={opt.value} onClick={() => setMode(opt.value)} className="flex-1 px-3 py-2.5 rounded-xl text-left"
-                style={{ border: mode === opt.value ? '2px solid #6366f1' : '2px solid var(--border)', background: mode === opt.value ? 'rgba(99,102,241,0.05)' : 'var(--surface)', cursor: 'pointer' }}>
-                <p className="text-sm font-medium" style={{ color: mode === opt.value ? '#6366f1' : 'var(--text)' }}>{opt.label}</p>
+                style={{ border: mode === opt.value ? '2px solid #6366f1' : '2px solid var(--border)', background: mode === opt.value ? 'rgba(var(--tint, 99,102,241),0.05)' : 'var(--surface)', cursor: 'pointer' }}>
+                <p className="text-sm font-medium" style={{ color: mode === opt.value ? 'var(--ink-accent, #6366f1)' : 'var(--text)' }}>{opt.label}</p>
                 <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>{opt.desc}</p>
               </button>
             ))}
@@ -1072,7 +1072,7 @@ function ManualAddSlotForm({ page, shootTypes, onAdded }) {
 
   if (!open) {
     return (
-      <button onClick={() => setOpen(true)} className="text-xs font-medium" style={{ color: '#6366f1', background: 'none', border: 'none', cursor: 'pointer' }}>
+      <button onClick={() => setOpen(true)} className="text-xs font-medium" style={{ color: 'var(--ink-accent, #6366f1)', background: 'none', border: 'none', cursor: 'pointer' }}>
         + Add a single slot manually
       </button>
     )
@@ -1323,7 +1323,7 @@ function InquiryWindowsEditor({ pageId }) {
       <div className="flex items-center justify-between mb-1.5">
         <label className="text-sm font-medium" style={{ color: 'var(--text)' }}>Availability windows</label>
         {!addingNew && (
-          <button onClick={() => setAddingNew(true)} className="text-xs font-medium" style={{ color: '#6366f1', background: 'none', border: 'none', cursor: 'pointer' }}>
+          <button onClick={() => setAddingNew(true)} className="text-xs font-medium" style={{ color: 'var(--ink-accent, #6366f1)', background: 'none', border: 'none', cursor: 'pointer' }}>
             + Add window
           </button>
         )}
@@ -1748,7 +1748,7 @@ function SignupPageDetailModal({ pageId, onClose, onChanged }) {
             </div>
           ) : (
             <button onClick={() => setShowGenerator(true)} className="text-xs font-medium"
-              style={{ color: '#6366f1', background: 'none', border: 'none', cursor: 'pointer' }}>
+              style={{ color: 'var(--ink-accent, #6366f1)', background: 'none', border: 'none', cursor: 'pointer' }}>
               + Generate or add time slots
             </button>
           )}
@@ -1929,7 +1929,7 @@ function SignupPageDetailModal({ pageId, onClose, onChanged }) {
                       boxShadow: isActive ? '0 0 0 2px var(--surface), 0 0 0 4px #6366f1' : '0 0 0 1px var(--border)',
                     }}>
                       <svg width="100%" height="100%" viewBox="0 0 390 210" preserveAspectRatio="xMidYMid slice" style={{ background: 'var(--bg-subtle)' }}>
-                        <CoverPatternShapes pattern={opt.id} accent="#6366f1" ink="#1f2937" />
+                        <CoverPatternShapes pattern={opt.id} accent="#6366f1" ink="var(--ink-strong, #1f2937)" />
                       </svg>
                     </div>
                     <span className="text-xs" style={{ color: isActive ? 'var(--text)' : 'var(--text-muted)' }}>{opt.label}</span>
@@ -1944,7 +1944,7 @@ function SignupPageDetailModal({ pageId, onClose, onChanged }) {
             <div className="flex items-center justify-between mb-1.5">
               <label className="text-sm font-medium" style={{ color: 'var(--text)' }}>Shoot types</label>
               {!addingType && (
-                <button onClick={() => setAddingType(true)} className="text-xs font-medium" style={{ color: '#6366f1', background: 'none', border: 'none', cursor: 'pointer' }}>
+                <button onClick={() => setAddingType(true)} className="text-xs font-medium" style={{ color: 'var(--ink-accent, #6366f1)', background: 'none', border: 'none', cursor: 'pointer' }}>
                   + Add shoot type
                 </button>
               )}
@@ -2026,7 +2026,7 @@ function SignupPageDetailModal({ pageId, onClose, onChanged }) {
                 Delete signup page
               </button>
             ) : (
-              <div className="flex items-center gap-3 px-4 py-3 rounded-xl" style={{ background: 'var(--danger-subtle)', border: '1px solid var(--danger)' }}>
+              <div className="flex items-center gap-3 px-4 py-3 rounded-xl" style={{ background: 'var(--danger-subtle)', border: '1px solid var(--line-red, var(--danger))' }}>
                 <p className="text-sm flex-1 font-medium" style={{ color: 'var(--danger)' }}>
                   {deleteImpact === null ? 'Checking...' : deleteImpact.mode === 'inquiry'
                     ? (deleteImpact.count > 0
@@ -2318,7 +2318,7 @@ export default function Sessions() {
     <button type="button" data-testid="sessions-attention-chip" aria-pressed={reviewing}
       onClick={() => { if (reviewing) setOnlyOld(false); else { setTab('current'); setOnlyOld(true) } }}
       className="inline-flex items-center gap-1 ml-2 px-2 py-0.5 rounded-full text-xs font-medium align-middle"
-      style={{ background: reviewing ? '#b45309' : 'rgba(245,158,11,0.16)', color: reviewing ? '#fff' : '#92400e', border: 'none', cursor: 'pointer' }}>
+      style={{ background: reviewing ? '#b45309' : 'rgba(245,158,11,0.16)', color: reviewing ? '#fff' : 'var(--ink-amber, #92400e)', border: 'none', cursor: 'pointer' }}>
       <AlertCircle size={12} />
       {reviewing ? 'Show all sessions' : `${oldUndelivered.length} ${oldUndelivered.length === 1 ? 'needs' : 'need'} attention`}
     </button>
@@ -2385,9 +2385,9 @@ export default function Sessions() {
                       {...(key === 'past' ? { 'data-drop-target': 'archived' } : {})}
                       className="flex-1 md:flex-none flex items-center justify-center gap-1 py-1.5 px-0 md:px-3 rounded-full text-xs font-medium whitespace-nowrap"
                       style={{
-                        background: key === 'past' && drag.over === 'archived' ? 'rgba(99,102,241,0.16)' : tab === key ? 'var(--surface)' : 'transparent',
-                        color: key === 'past' && drag.dragging ? '#4338ca' : tab === key ? 'var(--text)' : 'var(--text-muted)',
-                        boxShadow: key === 'past' && drag.dragging ? `0 0 0 2px ${drag.over === 'archived' ? '#6366f1' : 'rgba(99,102,241,0.45)'}` : undefined,
+                        background: key === 'past' && drag.over === 'archived' ? 'rgba(var(--tint, 99,102,241),0.16)' : tab === key ? 'var(--surface)' : 'transparent',
+                        color: key === 'past' && drag.dragging ? 'var(--ink-indigo, #4338ca)' : tab === key ? 'var(--text)' : 'var(--text-muted)',
+                        boxShadow: key === 'past' && drag.dragging ? `0 0 0 2px ${drag.over === 'archived' ? '#6366f1' : 'rgba(var(--tint, 99,102,241),0.45)'}` : undefined,
                         border: 'none', cursor: 'pointer', transition: 'box-shadow 0.15s, background 0.15s',
                       }}>
                       {key === 'past' && <Archive size={12} />}{label}{n > 0 ? ` ${n}` : ''}
@@ -2438,7 +2438,7 @@ export default function Sessions() {
             <p className="max-w-4xl text-sm" data-testid="sessions-review" style={{ color: 'var(--text-muted)', margin: 0 }}>
               Showing sessions more than {PAST_AFTER_DAYS} days old that aren't delivered. Deliver or archive each one and it moves out of Current.{' '}
               <button type="button" onClick={() => setOnlyOld(false)}
-                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: '#6366f1', fontWeight: 600, fontSize: 'inherit' }}>
+                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--ink-accent, #6366f1)', fontWeight: 600, fontSize: 'inherit' }}>
                 Show all
               </button>
             </p>
@@ -2519,9 +2519,9 @@ export default function Sessions() {
         <div className="max-w-4xl">
           {allSessionsToken && (
             <div className="rounded-xl p-3 mb-4 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3"
-              style={{ background: 'rgba(99,102,241,0.06)', border: '1px solid rgba(99,102,241,0.25)' }}>
+              style={{ background: 'rgba(var(--tint, 99,102,241),0.06)', border: '1px solid rgba(var(--tint, 99,102,241),0.25)' }}>
               <div className="flex items-center gap-2 min-w-0 flex-1">
-                <Link2 size={14} style={{ color: '#6366f1', flexShrink: 0 }} />
+                <Link2 size={14} style={{ color: 'var(--ink-accent, #6366f1)', flexShrink: 0 }} />
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-medium" style={{ color: 'var(--text)' }}>All active sessions</p>
                   <p className="text-xs truncate" style={{ color: 'var(--text-muted)' }}>{allSessionsUrl}</p>

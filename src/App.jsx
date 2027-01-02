@@ -1,5 +1,5 @@
-import { useEffect, useState, useRef } from 'react'
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { supabase } from './supabaseClient.js'
 
 import Dashboard from './routes/Dashboard.jsx'
@@ -53,6 +53,7 @@ import PageWrapper from './components/layout/PageWrapper.jsx'
 import SignupLiveStatus from './routes/SignupLiveStatus.jsx'
 import CustomDomainRoot from './routes/CustomDomainRoot.jsx'
 import { isAppHost } from './utils/isAppHost.js'
+import { applyTheme, subscribeTheme } from './utils/theme.js'
 import { useCustomDomainFavicon } from './hooks/useCustomDomainFavicon.js'
 import { useCustomDomainAccessGate } from './hooks/useCustomDomainAccessGate.js'
 import MicrositeEditor from './routes/MicrositeEditor.jsx'
@@ -135,10 +136,10 @@ export default function App() {
     return () => subscription.unsubscribe()
   }, [])
 
-  useEffect(() => {
-    const saved = localStorage.getItem('fv-theme') || 'light'
-    document.documentElement.setAttribute('data-theme', saved)
-  }, [])
+  // Light or dark, on the photographer's own pages only.
+  const { pathname } = useLocation()
+  useLayoutEffect(() => { applyTheme(pathname, isAppHost()) }, [pathname])
+  useEffect(() => subscribeTheme(() => applyTheme(window.location.pathname, isAppHost())), [])
 
   // The booth monitor shows only what is kept in this browser. It has to open
   // right away at a booth without internet, so it doesn't wait for the sign-in.

@@ -91,10 +91,10 @@ function SchedulePatternEditor({ rows, onChange }) {
           })}
           <div className="flex items-center justify-between">
             <button type="button" onClick={() => onChange([...rows, { key: newLineKey(), percent: String(Math.max(0, 100 - sum)), due_rule: 'on_session', due_days: '0' }])}
-              className="flex items-center gap-1.5 text-sm font-medium" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: '#6366f1' }}>
+              className="flex items-center gap-1.5 text-sm font-medium" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--ink-accent, #6366f1)' }}>
               <Plus size={14} />Add installment
             </button>
-            <span className="text-sm" style={{ color: Math.abs(sum - 100) < 0.0005 ? '#10b981' : 'var(--danger)' }} data-testid="template-schedule-sum">
+            <span className="text-sm" style={{ color: Math.abs(sum - 100) < 0.0005 ? 'var(--ink-green, #10b981)' : 'var(--danger)' }} data-testid="template-schedule-sum">
               {Math.abs(sum - 100) < 0.0005 ? 'Adds up to 100%' : `Adds up to ${Math.round(sum * 1000) / 1000}%, needs 100%`}
             </span>
           </div>
@@ -267,9 +267,9 @@ export default function InvoiceTemplatesSection({ onSaveState, catalogVersion = 
                 </div>
                 {confirmDeleteId === t.id && (
                   <div className="px-5 py-4" style={{ borderTop: '1px solid var(--border)' }}>
-                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: 'var(--danger-subtle)', border: '1px solid var(--danger)' }}>
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: 'var(--danger-subtle)', border: '1px solid var(--line-red, var(--danger))' }}>
                       <p className="text-xs flex-1 font-medium" style={{ margin: 0, color: 'var(--danger)' }}>Delete "{t.name}"? Invoices made from it aren't affected.</p>
-                      <button onClick={() => handleDelete(t.id)} className="text-xs px-2.5 py-1 rounded-lg font-medium" style={{ background: 'var(--danger)', color: '#fff', cursor: 'pointer', border: 'none' }}>Delete</button>
+                      <button onClick={() => handleDelete(t.id)} className="text-xs px-2.5 py-1 rounded-lg font-medium" style={{ background: 'var(--fill-danger, var(--danger))', color: '#fff', cursor: 'pointer', border: 'none' }}>Delete</button>
                       <button onClick={() => setConfirmDeleteId(null)} className="text-xs px-2.5 py-1 rounded-lg font-medium" style={{ background: 'var(--surface-raised)', color: 'var(--text)', cursor: 'pointer', border: 'none' }}>Cancel</button>
                     </div>
                   </div>

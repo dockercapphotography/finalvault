@@ -42,24 +42,83 @@ summary {
   --warning-subtle: #fffbeb;
 }
 
+/* Dark mode of the photographer's own pages (utils/theme.js decides where it
+   applies; whatever clients see never gets it). Neutral grays, so the
+   background doesn't change how a photo next to it looks.
+   The --ink, --fill and --line names only exist here: everywhere they are
+   used as var(--ink-red, #ef4444), so without dark mode the color stays what
+   it says there. */
 [data-theme="dark"] {
-  --bg:           #020617;
-  --bg-subtle:    #0f172a;
-  --surface:      #0f172a;
-  --surface-raised: #1e293b;
-  --border:       #1e293b;
-  --border-strong: #334155;
-  --text:         #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted:   #475569;
+  color-scheme: dark;
+  --bg:           #16181c;
+  --bg-subtle:    #1a1c21;
+  --surface:      #1e2025;
+  --surface-raised: #282b31;
+  --border:       #2f3239;
+  --border-strong: #434750;
+  --text:         #f1f2f4;
+  --text-secondary: #adb1ba;
+  --text-muted:   #8e939d;
   --accent:       #6366f1;
   --accent-fg:    #ffffff;
-  --danger:       #f87171;
-  --danger-subtle: rgba(239,68,68,0.1);
-  --success:      #4ade80;
-  --success-subtle: rgba(34,197,94,0.1);
-  --warning:      #fbbf24;
-  --warning-subtle: rgba(245,158,11,0.1);
+  --accent-ink:   #a3a9ff;
+  --danger:       #f98b85;
+  --danger-subtle: #402020;
+  --success:      #5fd39a;
+  --success-subtle: #17352a;
+  --warning:      #fec84b;
+  --warning-subtle: #382b12;
+  --tint:         139,147,251;
+  --tint-green:   74,210,150;
+
+  --ink-accent: #a3a9ff;
+  --ink-indigo: #b9bfff;
+  --ink-red: #fb9a93;
+  --ink-green: #5fd39a;
+  --ink-amber: #fec84b;
+  --ink-orange: #ffa05c;
+  --ink-blue: #7cb8ff;
+  --ink-violet: #c0a9ff;
+  --ink-rose: #ff8fa3;
+  --ink-gray: #adb1ba;
+  --ink-faint: #8e939d;
+  --ink-strong: #f1f2f4;
+
+  --fill-indigo: #2c2e4d;
+  --fill-red: #402020;
+  --fill-green: #17352a;
+  --fill-amber: #382b12;
+  --fill-blue: #1b2f48;
+  --fill-subtle: #1a1c21;
+  --fill-raised: #282b31;
+  --fill-line: #2f3239;
+  --fill-pop: #30343c;
+  --fill-danger: #d5403b;
+  --fill-stage: #2b2e35;
+  --knob: #ffffff;
+
+  --line-gray: #2f3239;
+  --line-strong: #434750;
+  --line-indigo: #4a4e86;
+  --line-red: #7a3434;
+  --line-amber: #6a5118;
+  --line-green: #2c6148;
+}
+
+/* Something inside a dark page that has to look as it does for a client or on
+   paper: an invoice, a contract, a preview. */
+.fv-light {
+  color-scheme: light;
+  color: #111827;
+  --bg: #ffffff; --bg-subtle: #f9fafb; --surface: #ffffff; --surface-raised: #f3f4f6;
+  --border: #e5e7eb; --border-strong: #d1d5db;
+  --text: #111827; --text-secondary: #6b7280; --text-muted: #9ca3af;
+  --danger: #ef4444; --danger-subtle: #fef2f2; --success: #22c55e; --success-subtle: #f0fdf4; --warning: #f59e0b; --warning-subtle: #fffbeb;
+  --accent-ink: initial; --tint: initial; --tint-green: initial;
+  --ink-accent: initial; --ink-indigo: initial; --ink-red: initial; --ink-green: initial; --ink-amber: initial; --ink-orange: initial;
+  --ink-blue: initial; --ink-violet: initial; --ink-rose: initial; --ink-gray: initial; --ink-faint: initial; --ink-strong: initial;
+  --fill-indigo: initial; --fill-red: initial; --fill-green: initial; --fill-amber: initial; --fill-blue: initial; --fill-subtle: initial; --fill-raised: initial; --fill-line: initial; --fill-pop: initial; --fill-danger: initial; --fill-stage: initial; --knob: initial;
+  --line-gray: initial; --line-strong: initial; --line-indigo: initial; --line-red: initial; --line-amber: initial; --line-green: initial;
 }
 
 * {

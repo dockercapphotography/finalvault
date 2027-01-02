@@ -125,7 +125,7 @@ function CodePanel({ pick, booth, person, photos, setup }) {
           <Row label="Filled out"><span>{clock(code.done.at)}</span></Row>
           <Row label="They want"><b className="font-semibold text-right">{numbersText(list)}</b></Row>
           {!same && <p className="text-sm rounded-lg px-3 py-2.5" role="status" data-testid="pick-mismatch" style={{ margin: 0, background: 'var(--warning-subtle)', border: '1px solid var(--warning)', color: 'var(--text)' }}>You changed the picks after that. {code.done.number ? `Order ${code.done.number} stays as it was.` : 'Their form stays as it was.'}</p>}
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">{code.done.number && <Link to="/financials?view=orders" style={{ color: 'var(--accent)' }}>See the order</Link>}{setup?.session && <Link to={`/sessions/${setup.session}`} style={{ color: 'var(--accent)' }}>See the form</Link>}</div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">{code.done.number && <Link to="/financials?view=orders" style={{ color: 'var(--accent-ink, var(--accent))' }}>See the order</Link>}{setup?.session && <Link to={`/sessions/${setup.session}`} style={{ color: 'var(--accent-ink, var(--accent))' }}>See the form</Link>}</div>
         </div>
       </PanelSection>
     )

@@ -399,7 +399,7 @@ function FolderCoverPickerModal({ folder, onSaved, onClose }) {
                   height: 28,
                   borderRadius: '50%',
                   border: '3px solid white',
-                  background: 'rgba(99,102,241,0.5)',
+                  background: 'rgba(var(--tint, 99,102,241),0.5)',
                   boxShadow: '0 0 0 1px #6366f1, 0 2px 8px rgba(0,0,0,0.5)',
                 }}
               />
@@ -523,7 +523,7 @@ export default function FolderCard({ folder, coverUrls = [], galleryCount = 0, s
         style={{
           background: 'var(--surface)',
           border: isOver ? '2px solid #6366f1' : '1px solid var(--border)',
-          boxShadow: isOver ? '0 0 0 4px rgba(99,102,241,0.15)' : undefined,
+          boxShadow: isOver ? '0 0 0 4px rgba(var(--tint, 99,102,241),0.15)' : undefined,
           transition: 'border-color 0.15s, box-shadow 0.15s',
         }}
         onClick={() => !renaming && !deleteConfirm && onNavigate?.(folder)}
@@ -550,7 +550,7 @@ export default function FolderCard({ folder, coverUrls = [], galleryCount = 0, s
 
           {/* Drop overlay */}
           {isOver && (
-            <div className="absolute inset-0 flex items-center justify-center" style={{ background: 'rgba(99,102,241,0.12)', zIndex: 10 }}>
+            <div className="absolute inset-0 flex items-center justify-center" style={{ background: 'rgba(var(--tint, 99,102,241),0.12)', zIndex: 10 }}>
               <div className="px-3 py-1.5 rounded-full text-xs font-semibold" style={{ background: '#6366f1', color: '#fff' }}>
                 Drop to move here
               </div>
@@ -622,7 +622,7 @@ export default function FolderCard({ folder, coverUrls = [], galleryCount = 0, s
                   <button
                     onClick={handleDelete}
                     className="flex-1 text-xs py-1.5 rounded-lg"
-                    style={{ background: 'var(--danger)', color: '#fff', border: 'none', cursor: 'pointer' }}
+                    style={{ background: 'var(--fill-danger, var(--danger))', color: '#fff', border: 'none', cursor: 'pointer' }}
                   >Delete</button>
                 </div>
               )}

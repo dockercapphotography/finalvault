@@ -114,7 +114,7 @@ export function CardChat({ conv, firstName, avatarKey, onChanged, fill }) {
   return (
     <div data-testid="session-messages-chat" style={{ ...CHAT_VARS, color: 'var(--text)', ...(fill && { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }) }}>
       <div style={{ padding: '14px 16px', ...(fill && { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }) }}>
-        {error && <p role="alert" style={{ margin: '0 0 8px', fontSize: 12, color: '#b91c1c' }}>{error}</p>}
+        {error && <p role="alert" style={{ margin: '0 0 8px', fontSize: 12, color: 'var(--ink-red, #b91c1c)' }}>{error}</p>}
         {messages === null && !error ? (
           <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>Loading...</p>
         ) : (
@@ -126,7 +126,7 @@ export function CardChat({ conv, firstName, avatarKey, onChanged, fill }) {
       </div>
       <div style={{ padding: '10px 16px', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, fontSize: 12, color: 'var(--text-muted)' }}>
         <span data-testid="session-messages-locked">{closed ? `Locked. ${firstName || 'The client'} can read this but not reply. Unlock it in Messages.` : ''}</span>
-        <Link to={`/messages/${id}`} data-testid="session-messages-open" style={{ color: '#6366f1', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}>
+        <Link to={`/messages/${id}`} data-testid="session-messages-open" style={{ color: 'var(--ink-accent, #6366f1)', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}>
           Open in Messages
         </Link>
       </div>

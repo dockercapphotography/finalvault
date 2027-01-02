@@ -121,8 +121,8 @@ export async function setDefaultReviewRequestTemplate(templateId) {
 // Shared by Session Detail's Review card and Client Detail's Reviews card.
 export const REVIEW_PILLS = {
   requested: { label: 'Requested', color: 'var(--text-secondary)', bg: 'var(--surface-raised)' },
-  pending: { label: 'Waiting for approval', color: '#d97706', bg: 'var(--warning-subtle)' },
-  published: { label: 'Published', color: '#10b981', bg: 'rgba(16,185,129,0.1)' },
+  pending: { label: 'Waiting for approval', color: 'var(--ink-amber, #d97706)', bg: 'var(--warning-subtle)' },
+  published: { label: 'Published', color: 'var(--ink-green, #10b981)', bg: 'rgba(16,185,129,0.1)' },
   removed: { label: 'Removed from website', color: 'var(--text-secondary)', bg: 'var(--surface-raised)' },
   rejected: { label: 'Not published', color: 'var(--text-secondary)', bg: 'var(--surface-raised)' },
 }

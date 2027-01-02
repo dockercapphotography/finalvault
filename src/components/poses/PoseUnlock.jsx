@@ -47,7 +47,7 @@ export function PinBoxes({ value, onChange, onComplete, invalid = false, disable
               style={{
                 height: 46, background: 'var(--surface)', color: 'var(--text)',
                 border: `1.5px solid ${invalid ? 'var(--danger)' : here ? 'var(--accent)' : i < value.length ? 'var(--accent)' : 'var(--border-strong)'}`,
-                boxShadow: here && !invalid ? '0 0 0 3px rgba(99,102,241,0.25)' : 'none',
+                boxShadow: here && !invalid ? '0 0 0 3px rgba(var(--tint, 99,102,241),0.25)' : 'none',
               }}>
               {i < value.length
                 ? '\u2022'
@@ -145,7 +145,7 @@ export function PinEntry({ onUnlocked, submitLabel = 'Unlock', autoFocus = true 
       <Button type="submit" disabled={busy || waiting || pin.length !== 6} className="w-full">{busy ? 'Checking…' : submitLabel}</Button>
       <div className="text-center">
         <button type="button" onClick={() => setForgot(true)} data-testid="pose-forgot-link"
-          className="text-sm font-semibold" style={{ background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', padding: 0 }}>
+          className="text-sm font-semibold" style={{ background: 'none', border: 'none', color: 'var(--accent-ink, var(--accent))', cursor: 'pointer', padding: 0 }}>
           Forgot PIN?
         </button>
       </div>
@@ -363,7 +363,7 @@ export function UnlockBar({ onLocked }) {
         <span className="truncate">Locked folders and galleries unlocked · locks again in <strong>{clock((expiresAt || now) - now)}</strong></span>
       </span>
       <button type="button" onClick={async () => { await lockNow(); onLocked?.() }}
-        className="shrink-0 font-semibold" style={{ background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', padding: 0 }}>
+        className="shrink-0 font-semibold" style={{ background: 'none', border: 'none', color: 'var(--accent-ink, var(--accent))', cursor: 'pointer', padding: 0 }}>
         Lock now
       </button>
     </div>

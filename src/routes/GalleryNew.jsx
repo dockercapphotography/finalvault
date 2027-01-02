@@ -209,7 +209,7 @@ export default function GalleryNew() {
                           <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>{template.name}</p>
                           {template.is_builtin && (
                             <span className="text-xs px-1.5 py-0.5 rounded font-medium"
-                              style={{ background: 'rgba(99,102,241,0.1)', color: '#6366f1' }}>
+                              style={{ background: 'rgba(var(--tint, 99,102,241),0.1)', color: 'var(--ink-accent, #6366f1)' }}>
                               Built-in
                             </span>
                           )}
@@ -438,7 +438,7 @@ export default function GalleryNew() {
             <button
               onClick={handleAddSet}
               className="flex items-center gap-1.5 text-sm font-medium"
-              style={{ color: '#6366f1', cursor: 'pointer' }}>
+              style={{ color: 'var(--ink-accent, #6366f1)', cursor: 'pointer' }}>
               <Plus size={14} />
               Add another set
             </button>

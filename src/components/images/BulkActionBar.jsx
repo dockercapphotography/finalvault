@@ -66,7 +66,7 @@ export default function BulkActionBar({ phoneBar = false, count, onClearSelectio
   return (
     <div
       className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-0.5 px-2 py-2 rounded-2xl shadow-xl"
-      style={{ background: '#111827', border: '1px solid rgba(255,255,255,0.1)', maxWidth: 'calc(100vw - 32px)' }}
+      style={{ background: 'var(--fill-pop, #111827)', border: '1px solid rgba(255,255,255,0.1)', maxWidth: 'calc(100vw - 32px)' }}
     >
       {/* Clear / count */}
       <button onClick={onClearSelection} style={btn()} onMouseEnter={hoverIn} onMouseLeave={hoverOut}
@@ -99,7 +99,7 @@ export default function BulkActionBar({ phoneBar = false, count, onClearSelectio
           </button>
           {showDownloadMenu && (
             <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 rounded-xl overflow-hidden shadow-xl"
-              style={{ background: '#1f2937', border: '1px solid rgba(255,255,255,0.1)', minWidth: 140 }}>
+              style={{ background: 'var(--fill-pop, #1f2937)', border: '1px solid rgba(255,255,255,0.1)', minWidth: 140 }}>
               <button onClick={() => { onDownloadSelected(false); setShowDownloadMenu(false) }}
                 className="w-full text-left px-4 py-2.5 text-sm"
                 style={{ color: '#fff', background: 'transparent', border: 'none', cursor: 'pointer' }}
@@ -123,7 +123,7 @@ export default function BulkActionBar({ phoneBar = false, count, onClearSelectio
           </button>
           {showMoveMenu && (
             <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 rounded-xl overflow-hidden shadow-xl"
-              style={{ background: '#1f2937', border: '1px solid rgba(255,255,255,0.1)', minWidth: 140 }}>
+              style={{ background: 'var(--fill-pop, #1f2937)', border: '1px solid rgba(255,255,255,0.1)', minWidth: 140 }}>
               {sets.map(s => (
                 <button key={s.id} onClick={() => { onMoveToSet(s.id); setShowMoveMenu(false) }}
                   className="w-full text-left px-4 py-2.5 text-sm truncate"
@@ -158,7 +158,7 @@ export default function BulkActionBar({ phoneBar = false, count, onClearSelectio
               </button>
               {a.menu && openExtra === a.key && (
                 <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 rounded-xl overflow-hidden shadow-xl"
-                  style={{ background: '#1f2937', border: '1px solid rgba(255,255,255,0.1)', minWidth: 190, maxHeight: 280, overflowY: 'auto' }}>
+                  style={{ background: 'var(--fill-pop, #1f2937)', border: '1px solid rgba(255,255,255,0.1)', minWidth: 190, maxHeight: 280, overflowY: 'auto' }}>
                   {a.menu.map(m => (
                     <button key={m.key} onClick={() => { setOpenExtra(null); m.onClick() }}
                       className="w-full text-left px-4 py-2.5 text-sm truncate"

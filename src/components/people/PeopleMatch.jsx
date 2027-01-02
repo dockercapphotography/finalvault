@@ -37,7 +37,7 @@ export default function PeopleMatch({ people, images, picks, token, assign, choo
   return (
     <div className="flex flex-col gap-7">
       {open.length > 0 && (
-        <section className="rounded-xl p-4 sm:p-5 flex flex-col gap-4" data-testid="people-open" style={{ background: 'var(--warning-subtle)', border: '1px solid var(--warning)' }}>
+        <section className="rounded-xl p-4 sm:p-5 flex flex-col gap-4" data-testid="people-open" style={{ background: 'var(--warning-subtle)', border: '1px solid var(--line-amber, var(--warning))' }}>
           <div className="flex flex-wrap items-center gap-2" style={{ minHeight: 38 }}>
             <div className="flex-1" style={{ minWidth: 220 }}>
               <h2 className="text-sm font-semibold" style={h2}>{open.length === 1 ? '1 photo needs you' : `${open.length} photos need you`}</h2>

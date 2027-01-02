@@ -143,7 +143,7 @@ export default function ShotListPosePicker({ excludeIds = [], sections = [], def
                 style={{ background: 'var(--surface-raised)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}>
                 <span className="flex items-center gap-1.5"><Lock size={12} />Poses in locked folders are left out.</span>
                 <button type="button" onClick={() => setPinDialog(true)} className="font-semibold shrink-0"
-                  style={{ color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>Enter PIN to include them</button>
+                  style={{ color: 'var(--accent-ink, var(--accent))', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>Enter PIN to include them</button>
               </div>
             )}
 
@@ -154,7 +154,7 @@ export default function ShotListPosePicker({ excludeIds = [], sections = [], def
               </p>
               {shown.length > 0 && (
                 <button type="button" onClick={toggleAllShown} className="text-xs font-medium"
-                  style={{ color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+                  style={{ color: 'var(--accent-ink, var(--accent))', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
                   {allShownSelected ? 'Clear selection' : folderName && !search.trim() ? `Select all in ${folderName}` : `Select all ${shown.length}`}
                 </button>
               )}

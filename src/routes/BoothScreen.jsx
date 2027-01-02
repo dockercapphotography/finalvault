@@ -105,11 +105,11 @@ function Panel({ booth, onAdd }) {
       </PanelSection>
       <PanelSection title="Order code and prices">
         {info && !info.code ? (
-          <p className="text-sm" style={muted}>Set up your <Link to="/tools/orders" style={{ color: 'var(--accent)' }}>order page</Link> to show its code and prices here.</p>
+          <p className="text-sm" style={muted}>Set up your <Link to="/tools/orders" style={{ color: 'var(--accent-ink, var(--accent))' }}>order page</Link> to show its code and prices here.</p>
         ) : (
           <>
             <Toggle checked={s.code} onChange={code => change({ code })} label="Show the order code" testId="booth-code" />
-            {s.code && info && !info.open && <p className="text-sm rounded-lg px-3 py-2.5" style={{ margin: 0, background: 'var(--surface-raised)', color: 'var(--text)' }}>Your <Link to="/tools/orders" style={{ color: 'var(--accent)' }}>order page</Link> isn&rsquo;t taking orders right now.</p>}
+            {s.code && info && !info.open && <p className="text-sm rounded-lg px-3 py-2.5" style={{ margin: 0, background: 'var(--surface-raised)', color: 'var(--text)' }}>Your <Link to="/tools/orders" style={{ color: 'var(--accent-ink, var(--accent))' }}>order page</Link> isn&rsquo;t taking orders right now.</p>}
             {s.code && (
               <>
                 <label className="flex flex-col gap-1.5 text-sm" style={{ color: 'var(--text)' }}>Headline<input value={s.headline} maxLength={40} placeholder="Scan to order" onChange={e => change({ headline: e.target.value })} style={fieldStyle} data-testid="booth-headline" /></label>
@@ -120,7 +120,7 @@ function Panel({ booth, onAdd }) {
                     </select>
                   </Row>
                 )}
-                <Row label="Colors and font"><Link to="/tools/orders?tab=sign" style={{ color: 'var(--accent)' }}>Same as your sign</Link></Row>
+                <Row label="Colors and font"><Link to="/tools/orders?tab=sign" style={{ color: 'var(--accent-ink, var(--accent))' }}>Same as your sign</Link></Row>
               </>
             )}
           </>
@@ -158,7 +158,7 @@ export default function BoothScreen({ session }) {
 
   const taken = message && (
     <div role={message.bad ? 'alert' : 'status'} data-testid="booth-message" className="absolute z-20 flex items-center gap-3 rounded-xl text-sm shadow-lg"
-      style={{ left: '50%', bottom: 14, transform: 'translateX(-50%)', width: 'max-content', maxWidth: 'calc(100% - 24px)', padding: '4px 4px 4px 14px', background: message.bad ? '#92400e' : '#111827', color: '#fff' }}>
+      style={{ left: '50%', bottom: 14, transform: 'translateX(-50%)', width: 'max-content', maxWidth: 'calc(100% - 24px)', padding: '4px 4px 4px 14px', background: message.bad ? '#92400e' : 'var(--fill-pop, #111827)', color: '#fff' }}>
       <span style={{ padding: '6px 0' }}>{message.text}</span>
       {message.undo && <button type="button" onClick={message.undo} className="font-semibold underline" style={{ background: 'none', border: 'none', padding: '8px 4px', color: 'inherit', cursor: 'pointer' }}>Undo</button>}
       <button type="button" aria-label="Close message" onClick={() => booth.setMessage(null)} className="flex items-center justify-center shrink-0" style={{ width: 32, height: 32, padding: 0, background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}><X size={15} /></button>
@@ -174,7 +174,7 @@ export default function BoothScreen({ session }) {
         <span className="mr-auto" />
         {pick.link === 'on' && (!phone || choosing) && (
           <button type="button" aria-expanded={choosing && checking} onClick={() => { setChecking(!(choosing && checking)); setTab('pick') }} data-testid="pick-lightroom" aria-label={pick.problems.length ? undefined : 'Lightroom connected'} className="fv-ghost inline-flex items-center gap-2 rounded-lg text-sm font-medium whitespace-nowrap px-3.5 py-2 mr-2"
-            style={pick.problems.length ? { background: 'var(--warning-subtle)', border: '1px solid var(--warning)', color: 'var(--text)' } : { background: 'var(--surface)', border: '1px solid var(--border-strong)', color: 'var(--text)' }}>
+            style={pick.problems.length ? { background: 'var(--warning-subtle)', border: '1px solid var(--line-amber, var(--warning))', color: 'var(--text)' } : { background: 'var(--surface)', border: '1px solid var(--border-strong)', color: 'var(--text)' }}>
             <span className="rounded-full" style={{ width: 9, height: 9, background: pick.problems.length ? 'var(--warning)' : '#16a34a' }} />{pick.problems.length ? `${phone ? '' : 'Lightroom: '}${pick.problems.length === 1 ? '1 problem' : `${pick.problems.length} problems`}` : phone ? 'Lr' : narrow ? 'Lightroom' : 'Lightroom connected'}
           </button>
         )}
@@ -190,7 +190,7 @@ export default function BoothScreen({ session }) {
       ) : !settings.ids.length ? (
         <div className="relative flex-1 min-h-0 overflow-y-auto flex p-4">
           <div className="m-auto w-full rounded-2xl p-6 md:p-10 text-center flex flex-col items-center gap-3" style={{ maxWidth: 560, background: 'var(--surface)', border: '1px solid var(--border)' }} data-testid="booth-welcome">
-            <Monitor size={34} strokeWidth={1.5} style={{ color: 'var(--accent)' }} />
+            <Monitor size={34} strokeWidth={1.5} style={{ color: 'var(--accent-ink, var(--accent))' }} />
             <h2 className="text-xl font-semibold" style={{ margin: 0, color: 'var(--text)' }}>A slideshow for your booth</h2>
             <p className="text-sm" style={{ ...muted, maxWidth: 420 }}>Shows your photos, order code and prices on your booth’s monitor. Add the photos while you have internet. After that it runs without.</p>
             <Button onClick={addPhotos} size="lg"><Images size={16} /><span data-testid="booth-first">Choose photos</span></Button>

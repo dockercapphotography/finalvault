@@ -192,7 +192,7 @@ export default function SendContractModal({ client, galleries = [], sessionData 
             {/* Form */}
             <div className="px-6 py-5 space-y-4">
               {!client.email && (
-                <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--warning-subtle)', color: 'var(--warning)', border: '1px solid var(--warning)' }}>
+                <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--warning-subtle)', color: 'var(--warning)', border: '1px solid var(--line-amber, var(--warning))' }}>
                   This client has no email address. Please add one before sending a contract.
                 </div>
               )}
@@ -293,7 +293,7 @@ export default function SendContractModal({ client, galleries = [], sessionData 
               </div>
               <button onClick={() => setEditing(e => !e)}
                 className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg"
-                style={{ background: editing ? 'rgba(99,102,241,0.1)' : 'var(--surface-raised)', color: editing ? '#6366f1' : 'var(--text-muted)', border: 'none', cursor: 'pointer' }}>
+                style={{ background: editing ? 'rgba(var(--tint, 99,102,241),0.1)' : 'var(--surface-raised)', color: editing ? 'var(--ink-accent, #6366f1)' : 'var(--text-muted)', border: 'none', cursor: 'pointer' }}>
                 {editing ? <Eye size={12} /> : <Pencil size={12} />}
                 {editing ? 'Preview' : 'Edit'}
               </button>
@@ -385,7 +385,7 @@ export default function SendContractModal({ client, galleries = [], sessionData 
 
           <div className="px-6 py-5 space-y-4">
             {error && (
-              <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--danger-subtle)', color: 'var(--danger)', border: '1px solid var(--danger)' }}>
+              <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--danger-subtle)', color: 'var(--danger)', border: '1px solid var(--line-red, var(--danger))' }}>
                 {error}
               </div>
             )}
@@ -393,14 +393,14 @@ export default function SendContractModal({ client, galleries = [], sessionData 
             {/* Summary */}
             <div className="space-y-3">
               <div className="flex items-start gap-3 px-4 py-3 rounded-xl" style={{ background: 'var(--surface-raised)' }}>
-                <FileText size={16} style={{ color: '#6366f1', flexShrink: 0, marginTop: 1 }} />
+                <FileText size={16} style={{ color: 'var(--ink-accent, #6366f1)', flexShrink: 0, marginTop: 1 }} />
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>Contract</p>
                   <p className="text-sm font-medium mt-0.5" style={{ color: 'var(--text)' }}>{contractTitle}</p>
                 </div>
               </div>
               <div className="flex items-start gap-3 px-4 py-3 rounded-xl" style={{ background: 'var(--surface-raised)' }}>
-                <Send size={16} style={{ color: '#6366f1', flexShrink: 0, marginTop: 1 }} />
+                <Send size={16} style={{ color: 'var(--ink-accent, #6366f1)', flexShrink: 0, marginTop: 1 }} />
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>Sending to</p>
                   <p className="text-sm font-medium mt-0.5" style={{ color: 'var(--text)' }}>

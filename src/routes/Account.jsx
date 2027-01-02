@@ -80,6 +80,7 @@ import SocialIcon from '../components/ui/SocialIcon.jsx'
 import AccountPage from '../components/account/AccountPage.jsx'
 import TemplateGroup from '../components/account/TemplateGroup.jsx'
 import { useNewAccount } from '../components/account/newAccount.js'
+import Appearance from '../components/account/Appearance.jsx'
 import LogosPage from '../components/account/LogosPage.jsx'
 import { retireLogos } from '../utils/brandFiles.js'
 import { useNewUi } from '../hooks/useNewUi.js'
@@ -478,7 +479,7 @@ function ContractTemplatesTab({ onSaveState }) {
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium truncate" style={{ color: 'var(--text)' }}>{t.name}</p>
                     {RETIRED_CONTRACT_VARIABLES.filter(v => t.body.includes(v.tag)).map(v => (
-                      <p key={v.tag} className="text-xs mt-0.5" style={{ color: 'var(--warning, #d97706)' }} data-testid="contract-template-retired-variable">
+                      <p key={v.tag} className="text-xs mt-0.5" style={{ color: 'var(--warning, var(--ink-amber, #d97706))' }} data-testid="contract-template-retired-variable">
                         Needs update: {v.tag} no longer fills in. Try {v.use} instead.
                       </p>
                     ))}
@@ -564,7 +565,7 @@ function SaveIndicator({ state }) {
   const { text, color, bg, border, icon } = config[state]
   return (
     <div role="status" className="fixed bottom-24 md:bottom-6 right-6 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg z-50"
-      style={{ background: bg, color, border: `1px solid ${border}40` }}>
+      style={{ background: bg, color }}>
       {icon && <CheckCircle size={14} />}{text}
     </div>
   )
@@ -572,9 +573,9 @@ function SaveIndicator({ state }) {
 
 function DeleteConfirmRow({ label, onConfirm, onCancel }) {
   return (
-    <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: 'var(--danger-subtle)', border: '1px solid var(--danger)' }}>
+    <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: 'var(--danger-subtle)', border: '1px solid var(--line-red, var(--danger))' }}>
       <p className="text-xs flex-1 font-medium" style={{ color: 'var(--danger)' }}>Delete {label}?</p>
-      <button onClick={onConfirm} className="text-xs px-2.5 py-1 rounded-lg font-medium" style={{ background: 'var(--danger)', color: '#fff', cursor: 'pointer' }}>Delete</button>
+      <button onClick={onConfirm} className="text-xs px-2.5 py-1 rounded-lg font-medium" style={{ background: 'var(--fill-danger, var(--danger))', color: '#fff', cursor: 'pointer' }}>Delete</button>
       <button onClick={onCancel} className="text-xs px-2.5 py-1 rounded-lg font-medium" style={{ background: 'var(--surface-raised)', color: 'var(--text)', cursor: 'pointer' }}>Cancel</button>
     </div>
   )
@@ -891,7 +892,7 @@ function ProfileTab({ user, onSaveState, part }) {
               )}
             </button>
             <div>
-              <button onClick={() => avatarInputRef.current?.click()} className="text-sm font-medium" style={{ color: 'var(--accent)', cursor: 'pointer', background: 'none', border: 'none', padding: 0 }}>
+              <button onClick={() => avatarInputRef.current?.click()} className="text-sm font-medium" style={{ color: 'var(--accent-ink, var(--accent))', cursor: 'pointer', background: 'none', border: 'none', padding: 0 }}>
                 {avatarUrl ? 'Change photo' : 'Upload photo'}
               </button>
               <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>JPG or PNG, shown in the app header</p>
@@ -933,7 +934,7 @@ function ProfileTab({ user, onSaveState, part }) {
                 )}
               </button>
               <div className="space-y-1">
-                <button onClick={() => logoInputRef.current?.click()} disabled={uploadingLogo} className="text-sm font-medium block" style={{ color: 'var(--accent)', cursor: 'pointer', background: 'none', border: 'none', padding: 0 }}>
+                <button onClick={() => logoInputRef.current?.click()} disabled={uploadingLogo} className="text-sm font-medium block" style={{ color: 'var(--accent-ink, var(--accent))', cursor: 'pointer', background: 'none', border: 'none', padding: 0 }}>
                   {logoUrl ? 'Replace logo' : 'Upload logo'}
                 </button>
                 {logoUrl && (
@@ -951,12 +952,12 @@ function ProfileTab({ user, onSaveState, part }) {
           <div>
             <label className="text-sm font-medium block mb-1.5" style={{ color: 'var(--text)' }}>Dark logo <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(optional)</span></label>
             <div className="flex items-center gap-4">
-              <button onClick={() => darkLogoInputRef.current?.click()} disabled={uploadingDarkLogo} title="Upload dark logo" data-testid="profile-dark-logo-tile" style={{ width: 120, height: 56, flexShrink: 0, background: '#f3f4f6', border: '1px dashed #c7cbd3', borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', position: 'relative', overflow: 'hidden' }}>
+              <button onClick={() => darkLogoInputRef.current?.click()} disabled={uploadingDarkLogo} title="Upload dark logo" data-testid="profile-dark-logo-tile" style={{ width: 120, height: 56, flexShrink: 0, background: 'var(--fill-raised, #f3f4f6)', border: '1px dashed var(--line-strong, #c7cbd3)', borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', position: 'relative', overflow: 'hidden' }}>
                 {darkLogoUrl
                   ? <img src={darkLogoUrl} alt="Dark studio logo" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', padding: 8 }} />
                   : <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-                      <ImageIcon size={18} style={{ color: '#6b7280', opacity: 0.6 }} />
-                      <span style={{ fontSize: 10, color: '#6b7280' }}>Click to upload</span>
+                      <ImageIcon size={18} style={{ color: 'var(--ink-gray, #6b7280)', opacity: 0.6 }} />
+                      <span style={{ fontSize: 10, color: 'var(--ink-gray, #6b7280)' }}>Click to upload</span>
                     </div>}
                 {uploadingDarkLogo && (
                   <div className="absolute inset-0 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12 }}>
@@ -965,7 +966,7 @@ function ProfileTab({ user, onSaveState, part }) {
                 )}
               </button>
               <div className="space-y-1">
-                <button onClick={() => darkLogoInputRef.current?.click()} disabled={uploadingDarkLogo} className="text-sm font-medium block" style={{ color: 'var(--accent)', cursor: 'pointer', background: 'none', border: 'none', padding: 0 }}>
+                <button onClick={() => darkLogoInputRef.current?.click()} disabled={uploadingDarkLogo} className="text-sm font-medium block" style={{ color: 'var(--accent-ink, var(--accent))', cursor: 'pointer', background: 'none', border: 'none', padding: 0 }}>
                   {darkLogoUrl ? 'Replace dark logo' : 'Upload dark logo'}
                 </button>
                 {darkLogoUrl && (
@@ -1057,7 +1058,7 @@ function ProfileTab({ user, onSaveState, part }) {
 
   if (part) {
     const card = fields => <section className="rounded-2xl p-5 space-y-5" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>{fields}</section>
-    return { profile: card(<>{avatarField}{nameField}{accountEmail}</>), business: card(<>{businessNameField}{contactFields}</>), storage: storageSection, signin: <>{securitySection}<PosePinSection /></> }[part]
+    return { profile: <>{card(<>{avatarField}{nameField}{accountEmail}</>)}<Appearance /></>, business: card(<>{businessNameField}{contactFields}</>), storage: storageSection, signin: <>{securitySection}<PosePinSection /></> }[part]
   }
 
   return (
@@ -1073,6 +1074,8 @@ function ProfileTab({ user, onSaveState, part }) {
           {accountEmail}
         </div>
       </SettingsSection>
+
+      <Appearance />
 
       <CustomDomainSection photographerId={user?.id} />
 
@@ -1300,7 +1303,7 @@ function GalleryTemplatesTab({ onSaveState }) {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <p className="text-sm font-medium truncate" style={{ color: 'var(--text)' }}>{t.name}</p>
-                          {t.is_builtin && <span className="text-xs px-1.5 py-0.5 rounded shrink-0" style={{ background: 'rgba(99,102,241,0.1)', color: '#6366f1' }}>Built-in</span>}
+                          {t.is_builtin && <span className="text-xs px-1.5 py-0.5 rounded shrink-0" style={{ background: 'rgba(var(--tint, 99,102,241),0.1)', color: 'var(--ink-accent, #6366f1)' }}>Built-in</span>}
                         </div>
                         <p className="text-xs mt-0.5 truncate" style={{ color: 'var(--text-muted)' }}>{theme.label} · {t.sets.join(', ')}</p>
                       </div>
@@ -1341,13 +1344,13 @@ function GalleryTemplatesTab({ onSaveState }) {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {THEMES.map(t => (
                 <button key={t.id} onClick={() => setEditTheme(t.id)} className="flex flex-col items-center gap-1.5 p-2.5 rounded-xl"
-                  style={{ background: editTheme === t.id ? 'rgba(99,102,241,0.05)' : 'var(--surface-raised)', border: editTheme === t.id ? '2px solid #6366f1' : '2px solid var(--border)', cursor: 'pointer' }}>
+                  style={{ background: editTheme === t.id ? 'rgba(var(--tint, 99,102,241),0.05)' : 'var(--surface-raised)', border: editTheme === t.id ? '2px solid #6366f1' : '2px solid var(--border)', cursor: 'pointer' }}>
                   <div className="flex gap-1">
                     <div className="w-3.5 h-3.5 rounded-full border" style={{ background: t.bg, borderColor: 'var(--border)' }} />
                     <div className="w-3.5 h-3.5 rounded-full border" style={{ background: t.surface, borderColor: 'var(--border)' }} />
                     <div className="w-3.5 h-3.5 rounded-full border" style={{ background: t.accent, borderColor: 'var(--border)' }} />
                   </div>
-                  <span className="text-xs font-medium" style={{ color: editTheme === t.id ? '#6366f1' : 'var(--text)' }}>{t.label}</span>
+                  <span className="text-xs font-medium" style={{ color: editTheme === t.id ? 'var(--ink-accent, #6366f1)' : 'var(--text)' }}>{t.label}</span>
                 </button>
               ))}
             </div>
@@ -1357,7 +1360,7 @@ function GalleryTemplatesTab({ onSaveState }) {
             <div className="flex gap-2">
               {['medium', 'large'].map(v => (
                 <button key={v} onClick={() => setEditGridSize(v)} className="px-3 py-1.5 rounded-lg text-sm capitalize"
-                  style={{ background: editGridSize === v ? 'rgba(99,102,241,0.1)' : 'var(--surface-raised)', border: editGridSize === v ? '1px solid #6366f1' : '1px solid var(--border)', color: editGridSize === v ? '#6366f1' : 'var(--text)', cursor: 'pointer' }}>
+                  style={{ background: editGridSize === v ? 'rgba(var(--tint, 99,102,241),0.1)' : 'var(--surface-raised)', border: editGridSize === v ? '1px solid #6366f1' : '1px solid var(--border)', color: editGridSize === v ? 'var(--ink-accent, #6366f1)' : 'var(--text)', cursor: 'pointer' }}>
                   {v}
                 </button>
               ))}
@@ -1368,7 +1371,7 @@ function GalleryTemplatesTab({ onSaveState }) {
             <div className="flex gap-2">
               {['tight', 'large'].map(v => (
                 <button key={v} onClick={() => setEditGridSpacing(v)} className="px-3 py-1.5 rounded-lg text-sm capitalize"
-                  style={{ background: editGridSpacing === v ? 'rgba(99,102,241,0.1)' : 'var(--surface-raised)', border: editGridSpacing === v ? '1px solid #6366f1' : '1px solid var(--border)', color: editGridSpacing === v ? '#6366f1' : 'var(--text)', cursor: 'pointer' }}>
+                  style={{ background: editGridSpacing === v ? 'rgba(var(--tint, 99,102,241),0.1)' : 'var(--surface-raised)', border: editGridSpacing === v ? '1px solid #6366f1' : '1px solid var(--border)', color: editGridSpacing === v ? 'var(--ink-accent, #6366f1)' : 'var(--text)', cursor: 'pointer' }}>
                   {v === 'tight' ? 'Tight' : 'Spacious'}
                 </button>
               ))}
@@ -1390,7 +1393,7 @@ function GalleryTemplatesTab({ onSaveState }) {
                 </div>
               ))}
             </div>
-            <button onClick={() => { setEditSets(prev => [...prev, '']); setEditSetsNoDownloads(prev => [...prev, false]) }} className="flex items-center gap-1.5 text-sm font-medium mt-2" style={{ color: '#6366f1', cursor: 'pointer' }}>
+            <button onClick={() => { setEditSets(prev => [...prev, '']); setEditSetsNoDownloads(prev => [...prev, false]) }} className="flex items-center gap-1.5 text-sm font-medium mt-2" style={{ color: 'var(--ink-accent, #6366f1)', cursor: 'pointer' }}>
               <Plus size={13} />Add set
             </button>
           </div>
@@ -1831,7 +1834,7 @@ function PlatformChoice({ value, onChange }) {
       <div className="flex flex-wrap gap-2">
         {PLATFORMS.map(p => {
           const on = value.includes(p.id)
-          return <button key={p.id} type="button" aria-pressed={on} disabled={on && value.length === 1} onClick={() => onChange(PLATFORMS.map(x => x.id).filter(id => (id === p.id ? !on : value.includes(id))))} className="inline-flex items-center gap-2 px-3 rounded-lg text-sm" style={{ height: 36, cursor: 'pointer', border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`, background: on ? 'rgba(99,102,241,0.1)' : 'var(--surface)', color: on ? 'var(--text)' : 'var(--text-secondary)' }}><SocialIcon platform={p.id} size={15} />{p.label}</button>
+          return <button key={p.id} type="button" aria-pressed={on} disabled={on && value.length === 1} onClick={() => onChange(PLATFORMS.map(x => x.id).filter(id => (id === p.id ? !on : value.includes(id))))} className="inline-flex items-center gap-2 px-3 rounded-lg text-sm" style={{ height: 36, cursor: 'pointer', border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`, background: on ? 'rgba(var(--tint, 99,102,241),0.1)' : 'var(--surface)', color: on ? 'var(--text)' : 'var(--text-secondary)' }}><SocialIcon platform={p.id} size={15} />{p.label}</button>
         })}
       </div>
       <p className="text-sm mt-2" style={{ margin: '8px 0 0', color: 'var(--text-secondary)' }}>What they enter is saved on their client page.</p>
@@ -1908,7 +1911,7 @@ function SortableQuestionCard({ question, onEdit, onDelete, editingId, editData,
               </div>
               <button onClick={() => setEditData(d => ({ ...d, options: [...(d.options || ['']), ''] }))}
                 className="flex items-center gap-1 text-xs font-medium mt-2"
-                style={{ color: '#6366f1', background: 'none', border: 'none', cursor: 'pointer' }}>
+                style={{ color: 'var(--ink-accent, #6366f1)', background: 'none', border: 'none', cursor: 'pointer' }}>
                 <Plus size={12} />Add option
               </button>
             </div>
@@ -1944,8 +1947,8 @@ function AddQuestionForm({ onAdd, onCancel }) {
   }
 
   return (
-    <div className="rounded-xl p-4 space-y-3" style={{ border: '1px solid #6366f1', background: 'rgba(99,102,241,0.03)' }}>
-      <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: '#6366f1' }}>New Question</p>
+    <div className="rounded-xl p-4 space-y-3" style={{ border: '1px solid #6366f1', background: 'rgba(var(--tint, 99,102,241),0.03)' }}>
+      <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--ink-accent, #6366f1)' }}>New Question</p>
       <div>
         <label className="text-xs font-medium block mb-1" style={{ color: 'var(--text-muted)' }}>Type</label>
         <select value={type} onChange={e => {
@@ -1987,7 +1990,7 @@ function AddQuestionForm({ onAdd, onCancel }) {
           </div>
           <button onClick={() => setOptions(prev => [...prev, ''])}
             className="flex items-center gap-1 text-xs font-medium mt-2"
-            style={{ color: '#6366f1', background: 'none', border: 'none', cursor: 'pointer' }}>
+            style={{ color: 'var(--ink-accent, #6366f1)', background: 'none', border: 'none', cursor: 'pointer' }}>
             <Plus size={12} />Add option
           </button>
         </div>
@@ -2108,15 +2111,15 @@ function DefaultTemplatesSection({ onSaveState, api, setDefault, kind, shortTitl
                       <p className="text-sm font-medium truncate" style={{ color: 'var(--text)' }}>
                         {t.name}
                         {isDefault && (
-                          <span className="text-xs font-semibold ml-2 px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(99,102,241,0.1)', color: '#6366f1' }}>Default</span>
+                          <span className="text-xs font-semibold ml-2 px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(var(--tint, 99,102,241),0.1)', color: 'var(--ink-accent, #6366f1)' }}>Default</span>
                         )}
                       </p>
                       <p className="text-xs mt-0.5 truncate" style={{ color: 'var(--text-muted)' }}>{t.subject}</p>
                     </div>
                     <div className="flex items-center gap-2 ml-4 shrink-0">
                       <button onClick={() => toggleDefault(t)} title={isDefault ? 'Default template (click to clear)' : 'Set as default'} className="p-1.5 rounded-lg"
-                        style={{ background: isDefault ? 'rgba(99,102,241,0.1)' : 'var(--surface-raised)', cursor: 'pointer', border: 'none' }}>
-                        <Star size={13} style={{ color: isDefault ? '#6366f1' : 'var(--text-muted)' }} fill={isDefault ? '#6366f1' : 'none'} />
+                        style={{ background: isDefault ? 'rgba(var(--tint, 99,102,241),0.1)' : 'var(--surface-raised)', cursor: 'pointer', border: 'none' }}>
+                        <Star size={13} style={{ color: isDefault ? 'var(--ink-accent, #6366f1)' : 'var(--text-muted)' }} fill={isDefault ? 'var(--ink-accent, #6366f1)' : 'none'} />
                       </button>
                       <button onClick={() => handleDuplicate(t)} title="Duplicate" className="p-1.5 rounded-lg" style={{ background: 'var(--surface-raised)', cursor: 'pointer', border: 'none' }}>
                         <Copy size={13} style={{ color: 'var(--text-muted)' }} />

@@ -29,7 +29,7 @@ import './clients.css'
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 const muted = { color: 'var(--text-secondary)' }
 const line = '1px solid var(--border)'
-const TONES = { good: ['#047857', 'rgba(16,185,129,0.12)'], wait: ['#92400e', 'rgba(245,158,11,0.18)'], bad: ['#b91c1c', 'rgba(239,68,68,0.12)'], plain: ['var(--text)', 'var(--surface-raised)'], accent: ['#4338ca', 'rgba(99,102,241,0.12)'] }
+const TONES = { good: ['var(--ink-green, #047857)', 'rgba(var(--tint-green, 16,185,129),0.12)'], wait: ['var(--ink-amber, #92400e)', 'rgba(245,158,11,0.18)'], bad: ['var(--ink-red, #b91c1c)', 'rgba(239,68,68,0.12)'], plain: ['var(--text)', 'var(--surface-raised)'], accent: ['var(--ink-indigo, #4338ca)', 'rgba(var(--tint, 99,102,241),0.12)'] }
 const Tag = ({ tone = 'plain', children }) => <span className="text-[13px] font-medium px-2 py-0.5 rounded-md whitespace-nowrap" style={{ color: TONES[tone][0], background: TONES[tone][1] }}>{children}</span>
 const when = s => (!s.session_date ? 'No date yet' : longDay(s.session_date) + (s.start_time ? `, ${new Date(`2000-01-01T${s.start_time}`).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : ''))
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -48,7 +48,7 @@ function Card({ id, title, count: n, action, children }) {
     </section>
   )
 }
-const linkStyle = { minHeight: 40, color: 'var(--accent)', background: 'none', border: 'none', textDecoration: 'none', cursor: 'pointer' }
+const linkStyle = { minHeight: 40, color: 'var(--accent-ink, var(--accent))', background: 'none', border: 'none', textDecoration: 'none', cursor: 'pointer' }
 const linkClass = 'inline-flex items-center gap-1.5 px-3 text-sm font-medium rounded-lg'
 const Action = ({ icon: Icon, children, ...rest }) => <button type="button" className={linkClass} style={linkStyle} {...rest}><Icon size={15} />{children}</button>
 const Empty = ({ children }) => <p className="px-4 md:px-5 pb-4 text-sm" style={{ ...muted, margin: 0 }}>{children}</p>
@@ -191,7 +191,7 @@ export default function ClientPage({ client, galleries, sessions, contracts, rev
         { label: 'Delete client', icon: <Trash2 size={14} />, danger: true, confirm: { title: `Delete ${name || 'this client'}?`, message: 'This can’t be undone. Their galleries, invoices and contracts stay.', confirmLabel: 'Delete', onConfirm: onDelete } },
       ]} />
   )
-  const unread = general.unread > 0 && <span className="text-[11px] font-bold rounded-full px-1.5" style={{ background: '#fee2e2', color: '#b91c1c' }}>{general.unread} new</span>
+  const unread = general.unread > 0 && <span className="text-[11px] font-bold rounded-full px-1.5" style={{ background: 'var(--fill-red, #fee2e2)', color: 'var(--ink-red, #b91c1c)' }}>{general.unread} new</span>
   const quick = (Icon, label, props) => {
     const T = props.href ? 'a' : 'button'
     return <T key={label} {...(props.href ? {} : { type: 'button' })} {...props} className="relative flex flex-col items-center justify-center gap-1 text-[13px] font-medium rounded-xl" style={{ flex: 1, height: 60, border: line, background: 'var(--surface)', color: 'var(--text)', textDecoration: 'none' }}><Icon size={18} />{label}{label === 'Message' && general.unread > 0 && <span className="absolute -top-1.5 -right-1">{unread}</span>}</T>
@@ -222,7 +222,7 @@ export default function ClientPage({ client, galleries, sessions, contracts, rev
       </div>}
 
       {owes > 0 && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl text-sm pl-4 md:pl-5 pr-3 py-2.5" data-testid="client-owes" style={{ background: 'var(--warning-subtle)', border: '1px solid var(--warning)', color: 'var(--text)' }}>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl text-sm pl-4 md:pl-5 pr-3 py-2.5" data-testid="client-owes" style={{ background: 'var(--warning-subtle)', border: '1px solid var(--line-amber, var(--warning))', color: 'var(--text)' }}>
           <span className="flex-1" style={{ minWidth: 180 }}><b className="font-semibold">{first} owes {price(owes)}.</b> {open.length > 1 ? `${open.length} invoices aren’t paid yet.` : `${soonest.title} ${soonest.is_overdue ? 'was' : 'is'} ${soonest.next_due_date ? `due ${longDay(soonest.next_due_date)}` : 'not paid yet'}.`.replace('was not paid', 'is not paid')}</span>
           <Button variant="secondary" onClick={() => (open.length > 1 ? document.querySelector('[data-testid=client-invoices]')?.scrollIntoView({ behavior: 'smooth' }) : navigate(`/invoices/${soonest.id}`))}>{open.length > 1 ? 'See them' : soonest.order ? 'Open the order' : 'Open the invoice'}</Button>
         </div>

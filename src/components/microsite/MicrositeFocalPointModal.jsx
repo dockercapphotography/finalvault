@@ -92,7 +92,7 @@ export default function MicrositeFocalPointModal({ r2Key, initialFocusX = 0.5, i
                   left: `${focusX * 100}%`, top: `${focusY * 100}%`,
                   transform: 'translate(-50%, -50%)', width: 28, height: 28,
                   borderRadius: '50%', border: '3px solid white',
-                  background: 'rgba(99,102,241,0.5)',
+                  background: 'rgba(var(--tint, 99,102,241),0.5)',
                   boxShadow: '0 0 0 1px #6366f1, 0 2px 8px rgba(0,0,0,0.5)',
                 }}
               />

@@ -55,7 +55,7 @@ function SortableLine({ line, index, total, onChange, onRemove, focusField, cata
               style={{ ...inputStyle, flex: 1, minWidth: 0, fontSize: 16, fontWeight: 600, padding: '9px 12px', borderColor: line.title.trim() ? 'var(--border)' : 'var(--danger)' }}
               onFocus={focusBorder} onBlur={e => { e.target.style.borderColor = line.title.trim() ? 'var(--border)' : 'var(--danger)' }} />
             {line.catalog_item_id && (
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full shrink-0" style={{ background: 'rgba(99,102,241,0.1)', color: '#6366f1' }}>Catalog</span>
+              <span className="text-xs font-semibold px-2 py-0.5 rounded-full shrink-0" style={{ background: 'rgba(var(--tint, 99,102,241),0.1)', color: 'var(--ink-accent, #6366f1)' }}>Catalog</span>
             )}
           </div>
           <textarea ref={descRef} value={line.description} rows={1} aria-label={`Description for ${name}`} placeholder="Description (optional, shown to your client)"
@@ -125,7 +125,7 @@ function CatalogPriceHint({ line, item, onChange }) {
     <p className="text-xs" style={{ margin: 0, color: 'var(--text-muted)' }} data-testid="line-price-changed">
       Changed from the catalog price ({formatCents(catalogCents)}), so catalog changes won't affect it.{' '}
       <button type="button" onClick={() => onChange({ unit_price: centsToInput(catalogCents) })}
-        style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', color: '#6366f1', cursor: 'pointer' }}>
+        style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', color: 'var(--ink-accent, #6366f1)', cursor: 'pointer' }}>
         Use catalog price
       </button>
     </p>
@@ -251,7 +251,7 @@ function AddItemDialog({ catalog, onPick, onCustom, onClose }) {
                   <span className="text-sm font-medium shrink-0" style={{ color: 'var(--text)' }}>{formatUnitPrice(opt.item.default_unit_price, opt.item.unit_label)}</span>
                 </div>
               ) : (
-                <span className="flex items-center gap-2 text-sm font-medium" style={{ color: '#6366f1' }}>
+                <span className="flex items-center gap-2 text-sm font-medium" style={{ color: 'var(--ink-accent, #6366f1)' }}>
                   <Plus size={15} />{query.trim() ? `Add "${query.trim()}" as a custom item` : 'Custom item (not from your catalog)'}
                 </span>
               )}
@@ -344,7 +344,7 @@ export default function LineItemsEditor({
     <Card
       title={title}
       icon={locked ? <LockIcon /> : null}
-      action={!locked && manageCatalogLink && <Link to="/account?tab=payment" className="text-xs" style={{ color: '#6366f1', textDecoration: 'none' }}>Manage catalog</Link>}
+      action={!locked && manageCatalogLink && <Link to="/account?tab=payment" className="text-xs" style={{ color: 'var(--ink-accent, #6366f1)', textDecoration: 'none' }}>Manage catalog</Link>}
       testId="line-items-card"
     >
       {lines.length === 0 && !locked && (
@@ -372,7 +372,7 @@ export default function LineItemsEditor({
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => setAdding(true)} data-testid="add-item"
               className="flex items-center justify-center gap-2 text-sm font-medium rounded-xl"
-              style={{ flex: '1 1 200px', minHeight: 44, border: '1px dashed rgba(99,102,241,0.45)', background: 'rgba(99,102,241,0.04)', color: '#6366f1', cursor: 'pointer' }}>
+              style={{ flex: '1 1 200px', minHeight: 44, border: '1px dashed rgba(var(--tint, 99,102,241),0.45)', background: 'rgba(var(--tint, 99,102,241),0.04)', color: 'var(--ink-accent, #6366f1)', cursor: 'pointer' }}>
               <Plus size={16} />Add item
             </button>
             {onApplyTemplate && (
@@ -420,7 +420,7 @@ export default function LineItemsEditor({
           </div>
           {paidCents > 0 && (
             <>
-              <div className="flex justify-between" style={{ color: '#10b981' }}><span>Paid</span><span>−{formatCents(paidCents)}</span></div>
+              <div className="flex justify-between" style={{ color: 'var(--ink-green, #10b981)' }}><span>Paid</span><span>−{formatCents(paidCents)}</span></div>
               <div className="flex justify-between font-semibold"><span>Balance due</span><span>{formatCents(totals.total - paidCents)}</span></div>
             </>
           )}

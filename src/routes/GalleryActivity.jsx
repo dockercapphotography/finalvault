@@ -18,14 +18,14 @@ import { useAuthToken } from '../hooks/useAuthToken.js'
 import { unlockParam } from '../utils/poseUnlockStore.js'
 
 const ACTION_CONFIG = {
-  view:            { icon: Eye,          label: 'Viewed gallery',        color: '#6366f1' },
-  favorite:        { icon: Heart,        label: 'Favorited a photo',     color: '#ef4444' },
-  unfavorite:      { icon: HeartOff,     label: 'Unfavorited a photo',   color: '#9ca3af' },
-  comment:         { icon: MessageCircle,label: 'Left a comment',        color: '#f59e0b' },
-  reply:           { icon: MessageCircle,label: 'You replied',           color: '#6366f1' },
-  download_single: { icon: Download,     label: 'Downloaded a photo',    color: '#10b981' },
-  download_all:    { icon: Package,      label: 'Downloaded all photos', color: '#10b981' },
-  selection_submitted: { icon: CheckCircle, label: 'Submitted selections', color: '#8b5cf6' },
+  view:            { icon: Eye,          label: 'Viewed gallery',        color: 'var(--ink-accent, #6366f1)' },
+  favorite:        { icon: Heart,        label: 'Favorited a photo',     color: 'var(--ink-red, #ef4444)' },
+  unfavorite:      { icon: HeartOff,     label: 'Unfavorited a photo',   color: 'var(--ink-faint, #9ca3af)' },
+  comment:         { icon: MessageCircle,label: 'Left a comment',        color: 'var(--ink-amber, #f59e0b)' },
+  reply:           { icon: MessageCircle,label: 'You replied',           color: 'var(--ink-accent, #6366f1)' },
+  download_single: { icon: Download,     label: 'Downloaded a photo',    color: 'var(--ink-green, #10b981)' },
+  download_all:    { icon: Package,      label: 'Downloaded all photos', color: 'var(--ink-green, #10b981)' },
+  selection_submitted: { icon: CheckCircle, label: 'Submitted selections', color: 'var(--ink-violet, #8b5cf6)' },
 }
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
@@ -56,11 +56,11 @@ function initials(str) {
 }
 
 const AVATAR_COLORS = [
-  { bg: 'rgba(99,102,241,0.15)',  color: '#6366f1' },
-  { bg: 'rgba(16,185,129,0.15)',  color: '#10b981' },
-  { bg: 'rgba(245,158,11,0.15)',  color: '#f59e0b' },
-  { bg: 'rgba(239,68,68,0.15)',   color: '#ef4444' },
-  { bg: 'rgba(139,92,246,0.15)',  color: '#8b5cf6' },
+  { bg: 'rgba(var(--tint, 99,102,241),0.15)',  color: 'var(--ink-accent, #6366f1)' },
+  { bg: 'rgba(var(--tint-green, 16,185,129),0.15)',  color: 'var(--ink-green, #10b981)' },
+  { bg: 'rgba(245,158,11,0.15)',  color: 'var(--ink-amber, #f59e0b)' },
+  { bg: 'rgba(239,68,68,0.15)',   color: 'var(--ink-red, #ef4444)' },
+  { bg: 'rgba(139,92,246,0.15)',  color: 'var(--ink-violet, #8b5cf6)' },
   { bg: 'rgba(20,184,166,0.15)',  color: '#14b8a6' },
 ]
 
@@ -230,7 +230,7 @@ function PanelContent({ viewer, color, lastUpdated, sortedFaves, totalImages, au
               onClick={handleDelete}
               disabled={deleting}
               className="flex-1 py-2 rounded-lg text-sm font-medium"
-              style={{ background: 'var(--danger)', color: '#fff', border: 'none', cursor: deleting ? 'not-allowed' : 'pointer', opacity: deleting ? 0.6 : 1 }}>
+              style={{ background: 'var(--fill-danger, var(--danger))', color: '#fff', border: 'none', cursor: deleting ? 'not-allowed' : 'pointer', opacity: deleting ? 0.6 : 1 }}>
               {deleting ? 'Deleting…' : 'Delete'}
             </button>
             <button
@@ -724,7 +724,7 @@ export default function GalleryActivity() {
               <div key={log.id} className="flex items-center gap-3 px-3 py-2.5 rounded-xl"
                 style={{ background: 'var(--surface)' }}>
                 <div className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0"
-                  style={{ background: `${cfg.color}18` }}>
+                  style={{ background: `color-mix(in srgb, ${cfg.color} 9.4%, transparent)` }}>
                   <Icon size={13} style={{ color: cfg.color }} />
                 </div>
                 {previewKey && authToken && (
@@ -778,7 +778,7 @@ export default function GalleryActivity() {
                   <button
                     onClick={() => { setReplyingTo(replyingTo === log.id ? null : log.id); setReplyText('') }}
                     className="text-xs font-medium flex-shrink-0 px-2 py-1 rounded-lg hover:opacity-70 transition-opacity"
-                    style={{ color: '#6366f1' }}
+                    style={{ color: 'var(--ink-accent, #6366f1)' }}
                   >
                     {replyingTo === log.id ? 'Cancel' : 'Reply'}
                   </button>

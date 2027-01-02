@@ -57,7 +57,7 @@ export default function SocialFields({ value = [], platforms, onChange, app = fa
           </div>
         )
       })}
-      {rows.length < MAX && rows.some(r => r.text) && <button type="button" onClick={() => setRows([...rows, make(free.id)])} className="inline-flex items-center gap-2 self-start" style={app ? { minHeight: 36, padding: 0, background: 'none', border: 'none', color: 'var(--accent)', fontSize: 14, fontWeight: 500, cursor: 'pointer' } : { ...textButton, color: ACCENT }}><Plus size={app ? 15 : 17} />Add another</button>}
+      {rows.length < MAX && rows.some(r => r.text) && <button type="button" onClick={() => setRows([...rows, make(free.id)])} className="inline-flex items-center gap-2 self-start" style={app ? { minHeight: 36, padding: 0, background: 'none', border: 'none', color: 'var(--accent-ink, var(--accent))', fontSize: 14, fontWeight: 500, cursor: 'pointer' } : { ...textButton, color: ACCENT }}><Plus size={app ? 15 : 17} />Add another</button>}
       <style>{'.fv-social:focus-within { box-shadow: 0 0 0 1px var(--pc-accent, #6366f1); border-color: var(--pc-accent, #6366f1) !important }'}</style>
     </div>
   )

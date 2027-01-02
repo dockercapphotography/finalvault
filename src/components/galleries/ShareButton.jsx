@@ -30,7 +30,7 @@ function CopyField({ label, value }) {
         <span className="flex-1 text-sm font-mono truncate" style={{ color: 'var(--text)' }}>{value}</span>
         <button onClick={copy}
           className="flex items-center gap-1 text-xs font-medium shrink-0"
-          style={{ color: copied ? '#22c55e' : '#6366f1', cursor: 'pointer' }}>
+          style={{ color: copied ? 'var(--ink-green, #22c55e)' : 'var(--ink-accent, #6366f1)', cursor: 'pointer' }}>
           {copied ? <Check size={13} /> : <Copy size={13} />}
           {copied ? 'Copied' : 'Copy'}
         </button>
@@ -214,7 +214,7 @@ function EmailComposerModal({ gallery, onClose }) {
                   className="w-full text-sm rounded-xl px-3 py-2.5 resize-none"
                   style={{ background: 'var(--bg-subtle)', border: '1px solid var(--border)', color: 'var(--text)', outline: 'none' }} />
                 {emails.length > 0 && (
-                  <p className="text-xs mt-1" style={{ color: '#6366f1' }}>{emails.length} recipient{emails.length !== 1 ? 's' : ''} detected</p>
+                  <p className="text-xs mt-1" style={{ color: 'var(--ink-accent, #6366f1)' }}>{emails.length} recipient{emails.length !== 1 ? 's' : ''} detected</p>
                 )}
               </div>
               <div>
@@ -229,7 +229,7 @@ function EmailComposerModal({ gallery, onClose }) {
                   <button
                     onClick={() => setShowTemplateManager(true)}
                     className="text-xs font-medium"
-                    style={{ color: '#6366f1', cursor: 'pointer', background: 'none', border: 'none' }}>
+                    style={{ color: 'var(--ink-accent, #6366f1)', cursor: 'pointer', background: 'none', border: 'none' }}>
                     Manage templates →
                   </button>
                 </div>

@@ -17,7 +17,7 @@ export default function Toast({ message, type = 'success', onDismiss }) {
   return (
     <div
       className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm shadow-lg"
-      style={{ background: bg, color, border: `1px solid ${color}40` }}
+      style={{ background: bg, color, border: `1px solid color-mix(in srgb, ${color} 25%, transparent)` }}
     >
       <Icon size={16} className="shrink-0" />
       <span className="flex-1">{message}</span>

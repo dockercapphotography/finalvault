@@ -707,7 +707,7 @@ function AttachGalleryModal({ clientId, onClose, onAttached }) {
                       type="button"
                       onClick={() => toggleSelected(gallery.id)}
                       className="w-full flex items-center gap-3 px-3 py-2.5 text-left"
-                      style={{ background: isSelected ? 'rgba(99,102,241,0.08)' : 'transparent', border: 'none', borderBottom: '1px solid var(--border)', cursor: 'pointer' }}
+                      style={{ background: isSelected ? 'rgba(var(--tint, 99,102,241),0.08)' : 'transparent', border: 'none', borderBottom: '1px solid var(--border)', cursor: 'pointer' }}
                       onMouseEnter={e => { if (!isSelected) e.currentTarget.style.background = 'var(--surface-raised)' }}
                       onMouseLeave={e => { if (!isSelected) e.currentTarget.style.background = 'transparent' }}
                     >
@@ -845,7 +845,7 @@ function PortalPasswordSection({ client, onToast, compact }) {
 
       {isLocked && (
         <div className="flex items-center gap-3 px-4 py-3 rounded-xl mt-3"
-          style={{ background: 'var(--danger-subtle)', border: '1px solid var(--danger)' }}>
+          style={{ background: 'var(--danger-subtle)', border: '1px solid var(--line-red, var(--danger))' }}>
           <ShieldAlert size={16} style={{ color: 'var(--danger)' }} />
           <p className="text-sm flex-1 font-medium" style={{ color: 'var(--danger)' }}>
             Client is currently locked out from too many failed attempts.
@@ -878,7 +878,7 @@ function PortalPasswordSection({ client, onToast, compact }) {
 
       {confirmRemove && (
         <div className="flex items-center gap-3 px-4 py-3 rounded-xl mt-3"
-          style={{ background: 'var(--danger-subtle)', border: '1px solid var(--danger)' }}>
+          style={{ background: 'var(--danger-subtle)', border: '1px solid var(--line-red, var(--danger))' }}>
           <p className="text-sm flex-1 font-medium" style={{ color: 'var(--danger)' }}>
             Remove password protection? The portal link alone will grant access again.
           </p>
@@ -984,7 +984,7 @@ function PortalLinkCard({ client, onToast, onTokenChange, onChatChange }) {
           </div>
         ) : (
           <div className="flex items-center gap-3 px-4 py-3 rounded-xl"
-            style={{ background: 'var(--danger-subtle)', border: '1px solid var(--danger)' }}>
+            style={{ background: 'var(--danger-subtle)', border: '1px solid var(--line-red, var(--danger))' }}>
             <p className="text-sm flex-1 font-medium" style={{ color: 'var(--danger)' }}>
               Regenerate? The current link will stop working immediately.
             </p>
@@ -1047,8 +1047,8 @@ function ClientReviewsCard({ reviews, onOpen }) {
               onMouseEnter={e => e.currentTarget.style.background = 'var(--surface-raised)'}
               onMouseLeave={e => e.currentTarget.style.background = 'none'}>
               <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-                style={{ background: 'rgba(99,102,241,0.1)' }}>
-                <MessageSquare size={14} style={{ color: '#6366f1' }} />
+                style={{ background: 'rgba(var(--tint, 99,102,241),0.1)' }}>
+                <MessageSquare size={14} style={{ color: 'var(--ink-accent, #6366f1)' }} />
               </div>
               <div className="flex-1 min-w-0">
                 {sub ? (
@@ -1223,7 +1223,7 @@ export default function ClientDetail() {
           <ArrowLeft size={16} />Back to Clients
         </button>
         <div className="px-4 py-3 rounded-xl text-sm"
-          style={{ background: 'var(--danger-subtle)', color: 'var(--danger)', border: '1px solid var(--danger)' }}>
+          style={{ background: 'var(--danger-subtle)', color: 'var(--danger)', border: '1px solid var(--line-red, var(--danger))' }}>
           {error || 'Client not found.'}
         </div>
       </div>
@@ -1359,7 +1359,7 @@ export default function ClientDetail() {
                 <span className="text-xs flex-shrink-0" style={{ color: 'var(--text-muted)', width: 64, display: 'flex', alignItems: 'center', gap: 4 }}>
                   <Mail size={11} />Email
                 </span>
-                <span className="text-xs truncate flex-1" style={{ color: '#6366f1' }}>{client.email}</span>
+                <span className="text-xs truncate flex-1" style={{ color: 'var(--ink-accent, #6366f1)' }}>{client.email}</span>
                 <button onClick={e => { e.preventDefault(); e.stopPropagation(); handleCopyField('email', client.email) }}
                   aria-label="Copy email" className="flex-shrink-0"
                   style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex', padding: 4 }}>
@@ -1488,8 +1488,8 @@ export default function ClientDetail() {
                   onMouseEnter={e => e.currentTarget.style.background = 'var(--surface-raised)'}
                   onMouseLeave={e => e.currentTarget.style.background = 'none'}>
                   <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-                    style={{ background: 'rgba(99,102,241,0.1)' }}>
-                    <CalendarDays size={14} style={{ color: '#6366f1' }} />
+                    style={{ background: 'rgba(var(--tint, 99,102,241),0.1)' }}>
+                    <CalendarDays size={14} style={{ color: 'var(--ink-accent, #6366f1)' }} />
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium truncate" style={{ color: 'var(--text)' }}>{s.name}</p>
@@ -1500,7 +1500,7 @@ export default function ClientDetail() {
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="text-xs px-2 py-0.5 rounded-full font-medium"
-                      style={{ background: cfg.color + '18', color: cfg.color }}>
+                      style={{ background: `color-mix(in srgb, ${cfg.color} 9.4%, transparent)`, color: cfg.color }}>
                       {cfg.label}
                     </span>
                     <ChevronRight size={14} style={{ color: 'var(--text-muted)' }} />
@@ -1565,7 +1565,7 @@ export default function ClientDetail() {
             </div>
           ) : (
             <div className="flex items-center gap-3 px-4 py-3 rounded-xl"
-              style={{ background: 'var(--danger-subtle)', border: '1px solid var(--danger)' }}>
+              style={{ background: 'var(--danger-subtle)', border: '1px solid var(--line-red, var(--danger))' }}>
               <p className="text-sm flex-1 font-medium" style={{ color: 'var(--danger)' }}>
                 Delete {fullName}? This cannot be undone.
               </p>

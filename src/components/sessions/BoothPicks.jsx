@@ -70,7 +70,7 @@ export function UnfinishedPicks({ open, copies }) {
   const [list, setList] = useState(false)
   if (!open.length) return null
   return (
-    <div className="rounded-xl pl-5 pr-4 py-2.5 flex flex-col gap-2.5" data-testid="picks-unfinished" style={{ background: 'var(--warning-subtle)', border: '1px solid var(--warning)' }}>
+    <div className="rounded-xl pl-5 pr-4 py-2.5 flex flex-col gap-2.5" data-testid="picks-unfinished" style={{ background: 'var(--warning-subtle)', border: '1px solid var(--line-amber, var(--warning))' }}>
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-sm flex-1" style={{ margin: 0, minWidth: 220, color: 'var(--text)' }}><b className="font-semibold">{open.length === 1 ? '1 person picked but didn’t fill out the form.' : `${open.length} people picked but didn’t fill out the form.`}</b> Their picks are kept for 7 days.</p>
         <Button variant="secondary" onClick={() => setList(!list)}><QrCode size={15} /><span data-testid="picks-unfinished-show">{list ? 'Hide' : open.length === 1 ? 'Show their code' : 'Show their codes'}</span></Button>
@@ -90,7 +90,7 @@ export function UnfinishedPicks({ open, copies }) {
           <div className="flex flex-col items-center gap-4 text-center" data-testid="picks-code">
             <div role="img" aria-label="Code to scan" className="fv-booth-code" style={{ width: 230, height: 230, padding: 14, boxSizing: 'border-box', background: '#fff' }} dangerouslySetInnerHTML={{ __html: show.svg }} />
             {show.short && <p style={{ margin: 0, fontSize: 30, fontWeight: 800, letterSpacing: '0.08em', color: 'var(--text)' }}>{show.pick.code}</p>}
-            <p className="text-sm" style={{ margin: 0, color: 'var(--text-secondary)' }}>They scan it with their phone, or you <a href={picksUrl(show.pick.token)} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)' }}>open it here</a>. It works for 7 days after picking.</p>
+            <p className="text-sm" style={{ margin: 0, color: 'var(--text-secondary)' }}>They scan it with their phone, or you <a href={picksUrl(show.pick.token)} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-ink, var(--accent))' }}>open it here</a>. It works for 7 days after picking.</p>
           </div>
         </Modal>
       )}

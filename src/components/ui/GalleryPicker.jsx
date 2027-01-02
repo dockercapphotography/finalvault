@@ -130,7 +130,7 @@ export default function GalleryPicker({ galleries = [], value = null, onChange, 
             onClick={() => handleSelect(null)}
             style={{
               width: '100%', padding: '9px 12px', textAlign: 'left',
-              background: value === null ? 'rgba(99,102,241,0.08)' : 'transparent',
+              background: value === null ? 'rgba(var(--tint, 99,102,241),0.08)' : 'transparent',
               border: 'none', cursor: 'pointer',
               color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 8,
               borderBottom: '1px solid var(--border)',
@@ -143,7 +143,7 @@ export default function GalleryPicker({ galleries = [], value = null, onChange, 
               <span style={{ fontSize: 13, display: 'block', color: 'var(--text)' }}>{noneLabel}</span>
               <span style={{ fontSize: 11, display: 'block', color: 'var(--text-muted)' }}>{noneSubLabel}</span>
             </span>
-            {value === null && <span style={{ color: '#6366f1', fontSize: 14, fontWeight: 600 }}>✓</span>}
+            {value === null && <span style={{ color: 'var(--ink-accent, #6366f1)', fontSize: 14, fontWeight: 600 }}>✓</span>}
           </button>
         )}
 
@@ -163,7 +163,7 @@ export default function GalleryPicker({ galleries = [], value = null, onChange, 
               onClick={() => handleSelect(gallery)}
               style={{
                 width: '100%', padding: '8px 12px', textAlign: 'left',
-                background: isSelected ? 'rgba(99,102,241,0.08)' : 'transparent',
+                background: isSelected ? 'rgba(var(--tint, 99,102,241),0.08)' : 'transparent',
                 border: 'none', cursor: 'pointer',
                 display: 'flex', alignItems: 'center', gap: 8,
               }}
@@ -187,7 +187,7 @@ export default function GalleryPicker({ galleries = [], value = null, onChange, 
                   <span style={{ fontSize: 11, color: 'var(--text-muted)', display: 'block' }}>{sub}</span>
                 )}
               </span>
-              {isSelected && <span style={{ color: '#6366f1', fontSize: 14, flexShrink: 0, fontWeight: 600 }}>✓</span>}
+              {isSelected && <span style={{ color: 'var(--ink-accent, #6366f1)', fontSize: 14, flexShrink: 0, fontWeight: 600 }}>✓</span>}
             </button>
           )
         })}

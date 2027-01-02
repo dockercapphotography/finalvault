@@ -112,7 +112,7 @@ function SetupChecklist({ galleries, hasWatermark, hasShared, dismissed, onDismi
             <div key={step.id} data-testid={`checklist-step-${step.id}`} className="flex items-start gap-3 pt-3">
               <div className="shrink-0 mt-0.5">
                 {step.done
-                  ? <CheckCircle2 size={18} style={{ color: '#22c55e' }} />
+                  ? <CheckCircle2 size={18} style={{ color: 'var(--ink-green, #22c55e)' }} />
                   : <Circle size={18} style={{ color: 'var(--border-strong)' }} />}
               </div>
               <div className="flex-1 min-w-0">
@@ -165,7 +165,7 @@ function SetupChecklist({ galleries, hasWatermark, hasShared, dismissed, onDismi
           <div key={step.id} data-testid={`checklist-step-${step.id}`} className="flex items-start gap-3">
             <div className="shrink-0 mt-0.5">
               {step.done
-                ? <CheckCircle2 size={18} style={{ color: '#22c55e' }} />
+                ? <CheckCircle2 size={18} style={{ color: 'var(--ink-green, #22c55e)' }} />
                 : <Circle size={18} style={{ color: 'var(--border-strong)' }} />}
             </div>
             <div className="flex-1 min-w-0">
@@ -239,7 +239,7 @@ function Breadcrumb({ folderPath, onNavigate }) {
               <button
                 onClick={() => onNavigate(crumb.id)}
                 className="text-sm truncate"
-                style={{ color: '#6366f1', cursor: 'pointer', background: 'none', border: 'none', maxWidth: 160 }}
+                style={{ color: 'var(--ink-accent, #6366f1)', cursor: 'pointer', background: 'none', border: 'none', maxWidth: 160 }}
                 onMouseEnter={e => e.currentTarget.style.textDecoration = 'underline'}
                 onMouseLeave={e => e.currentTarget.style.textDecoration = 'none'}
               >
@@ -315,7 +315,7 @@ function NewFolderModal({ open, onClose, onCreated, parentFolderId }) {
         <div className="rounded-2xl overflow-hidden shadow-xl" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
           <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--border)' }}>
             <div className="flex items-center gap-2">
-              <FolderPlus size={16} style={{ color: '#6366f1' }} />
+              <FolderPlus size={16} style={{ color: 'var(--ink-accent, #6366f1)' }} />
               <h2 className="text-sm font-semibold" style={{ color: 'var(--text)' }}>New Folder</h2>
             </div>
           </div>
@@ -511,7 +511,7 @@ function DisplayDropdown({ gridSize, onGridSize }) {
                 onMouseEnter={e => { e.currentTarget.style.background = 'var(--surface-raised)'; e.currentTarget.style.cursor = 'pointer' }}
                 onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
                 {opt.label}
-                {opt.id === gridSize && <Check size={13} style={{ color: 'var(--accent)' }} />}
+                {opt.id === gridSize && <Check size={13} style={{ color: 'var(--accent-ink, var(--accent))' }} />}
               </button>
             ))}
           </div>
@@ -949,7 +949,7 @@ export default function Dashboard() {
 
       {!loading && error && (
         <div className="px-4 py-3 rounded-xl text-sm"
-          style={{ background: 'var(--danger-subtle)', color: 'var(--danger)', border: '1px solid var(--danger)' }}>
+          style={{ background: 'var(--danger-subtle)', color: 'var(--danger)', border: '1px solid var(--line-red, var(--danger))' }}>
           Failed to load galleries: {error}
         </div>
       )}
@@ -1046,7 +1046,7 @@ export default function Dashboard() {
             {isSearching ? 'No galleries match your search' : 'No galleries match your filters'}
           </p>
           <button onClick={clearAllFilters} className="text-sm"
-            style={{ color: '#6366f1', cursor: 'pointer', background: 'none', border: 'none' }}>
+            style={{ color: 'var(--ink-accent, #6366f1)', cursor: 'pointer', background: 'none', border: 'none' }}>
             {isSearching ? 'Clear search' : 'Clear filters'}
           </button>
         </div>

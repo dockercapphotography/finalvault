@@ -50,7 +50,7 @@ function FontOptionRow({ active, onClick, pairing }) {
   return (
     <button onClick={onClick} className="w-full flex items-center justify-between px-3 py-3 rounded-lg text-left"
       style={{
-        background: active ? 'rgba(99,102,241,0.08)' : 'var(--surface-raised)',
+        background: active ? 'rgba(var(--tint, 99,102,241),0.08)' : 'var(--surface-raised)',
         border: active ? '1px solid #6366f1' : '1px solid var(--border)',
         cursor: 'pointer',
       }}>
@@ -62,7 +62,7 @@ function FontOptionRow({ active, onClick, pairing }) {
           {pairing.name} — the quick brown fox jumps
         </div>
       </div>
-      {active && <span style={{ color: '#6366f1', fontWeight: 600, flexShrink: 0, marginLeft: 12 }}>✓</span>}
+      {active && <span style={{ color: 'var(--ink-accent, #6366f1)', fontWeight: 600, flexShrink: 0, marginLeft: 12 }}>✓</span>}
     </button>
   )
 }
@@ -120,7 +120,7 @@ function SectionPicker({ label, options, value, fallback, onChange, renderOption
 
   const defaultRenderOption = (opt, isActive) => (
     <>
-      <div className="text-sm font-semibold" style={{ color: isActive ? '#6366f1' : 'var(--text)' }}>
+      <div className="text-sm font-semibold" style={{ color: isActive ? 'var(--ink-accent, #6366f1)' : 'var(--text)' }}>
         {isActive ? '✓ ' : ''}{opt.name}
       </div>
       {opt.desc && <div className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>{opt.desc}</div>}
@@ -132,7 +132,7 @@ function SectionPicker({ label, options, value, fallback, onChange, renderOption
     <button key={opt.id} onClick={() => handleSelect(opt.id)}
       className="w-full text-left px-4 py-3"
       style={{
-        background: opt.id === activeId ? 'rgba(99,102,241,0.08)' : 'none',
+        background: opt.id === activeId ? 'rgba(var(--tint, 99,102,241),0.08)' : 'none',
         border: 'none', borderBottom: '1px solid var(--border)', cursor: 'pointer',
       }}>
       {renderOpt(opt, opt.id === activeId)}
@@ -182,7 +182,7 @@ function OptionRow({ active, onClick, label, sub }) {
   return (
     <button onClick={onClick} className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm text-left"
       style={{
-        background: active ? 'rgba(99,102,241,0.08)' : 'var(--surface-raised)',
+        background: active ? 'rgba(var(--tint, 99,102,241),0.08)' : 'var(--surface-raised)',
         border: active ? '1px solid #6366f1' : '1px solid var(--border)',
         cursor: 'pointer',
       }}>
@@ -190,7 +190,7 @@ function OptionRow({ active, onClick, label, sub }) {
         <span style={{ color: 'var(--text)', fontWeight: active ? 600 : 400 }}>{label}</span>
         {sub && <span className="block text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>{sub}</span>}
       </span>
-      {active && <span style={{ color: '#6366f1', fontWeight: 600 }}>✓</span>}
+      {active && <span style={{ color: 'var(--ink-accent, #6366f1)', fontWeight: 600 }}>✓</span>}
     </button>
   )
 }
@@ -391,8 +391,8 @@ function StatsEditor({ stats, onChange }) {
           )
         }
         return (
-          <div key={i} className="rounded-lg p-3" style={{ border: '1px solid #C7CDF5', background: '#F5F6FF' }}>
-            <div className="text-xs font-semibold uppercase mb-2" style={{ color: '#6366f1', letterSpacing: '0.04em' }}>
+          <div key={i} className="rounded-lg p-3" style={{ border: '1px solid var(--line-indigo, #C7CDF5)', background: 'var(--fill-indigo, #F5F6FF)' }}>
+            <div className="text-xs font-semibold uppercase mb-2" style={{ color: 'var(--ink-accent, #6366f1)', letterSpacing: '0.04em' }}>
               {isComplete ? 'Editing stat' : 'New stat'}
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -514,10 +514,10 @@ function SortablePackageRow({
           <div className="flex justify-between items-baseline gap-3">
             <span className="flex items-center gap-1.5 min-w-0">
               <span className="text-sm font-semibold truncate" title={pkg.name} style={{ color: 'var(--text)' }}>{pkg.name}</span>
-              {pkg.featured && <Star size={12} aria-label="Most popular" style={{ color: 'var(--accent)', fill: 'currentColor', flexShrink: 0 }} />}
+              {pkg.featured && <Star size={12} aria-label="Most popular" style={{ color: 'var(--accent-ink, var(--accent))', fill: 'currentColor', flexShrink: 0 }} />}
               {hasBooking && <Link2 size={12} aria-label="Has a booking link" style={{ color: 'var(--text-muted)', flexShrink: 0 }} />}
             </span>
-            <span className="text-sm font-semibold truncate shrink-0" title={pkg.price} style={{ color: 'var(--accent)', maxWidth: '50%' }}>{pkg.price}</span>
+            <span className="text-sm font-semibold truncate shrink-0" title={pkg.price} style={{ color: 'var(--accent-ink, var(--accent))', maxWidth: '50%' }}>{pkg.price}</span>
           </div>
           {pkg.description && <p className="text-xs mt-1 line-clamp-2" style={{ color: 'var(--text-muted)' }}>{pkg.description}</p>}
         </div>
@@ -555,8 +555,8 @@ function SortablePackageRow({
   }
 
   return (
-    <div ref={setNodeRef} className="rounded-lg p-3" style={{ ...style, border: '1px solid #C7CDF5', background: '#F5F6FF' }}>
-      <div className="text-xs font-semibold uppercase mb-2" style={{ color: '#6366f1', letterSpacing: '0.04em' }}>
+    <div ref={setNodeRef} className="rounded-lg p-3" style={{ ...style, border: '1px solid var(--line-indigo, #C7CDF5)', background: 'var(--fill-indigo, #F5F6FF)' }}>
+      <div className="text-xs font-semibold uppercase mb-2" style={{ color: 'var(--ink-accent, #6366f1)', letterSpacing: '0.04em' }}>
         {isComplete ? 'Editing package' : 'New package'}
       </div>
       <div className={groups.length > 0 ? 'grid grid-cols-1 sm:grid-cols-2 gap-2' : ''}>
@@ -626,8 +626,8 @@ function SortableGroupBlock({ group, isOpen, count, onOpenEdit, onDone, onRemove
   return (
     <div ref={setNodeRef} className="rounded-xl p-3" style={{ ...style, border: '1px solid var(--border)', background: 'var(--bg-subtle)' }}>
       {isOpen ? (
-        <div className="rounded-lg p-3 mb-2" style={{ border: '1px solid #C7CDF5', background: '#F5F6FF' }}>
-          <div className="text-xs font-semibold uppercase mb-2" style={{ color: '#6366f1', letterSpacing: '0.04em' }}>
+        <div className="rounded-lg p-3 mb-2" style={{ border: '1px solid var(--line-indigo, #C7CDF5)', background: 'var(--fill-indigo, #F5F6FF)' }}>
+          <div className="text-xs font-semibold uppercase mb-2" style={{ color: 'var(--ink-accent, #6366f1)', letterSpacing: '0.04em' }}>
             {isComplete ? 'Editing category' : 'New category'}
           </div>
           <Input label="Category name" value={group.name || ''} onChange={v => onUpdate('name', v)} placeholder="e.g. Weddings" />
@@ -913,8 +913,8 @@ function SortableTestimonialRow({
   )
 
   const editForm = (
-    <div className={mobile ? 'rounded-lg p-3 space-y-2' : 'p-3 space-y-2'} style={{ border: mobile ? '1px solid #C7CDF5' : 'none', background: '#F5F6FF' }}>
-      <div className="text-xs font-semibold uppercase" style={{ color: '#6366f1', letterSpacing: '0.04em' }}>
+    <div className={mobile ? 'rounded-lg p-3 space-y-2' : 'p-3 space-y-2'} style={{ border: mobile ? '1px solid var(--line-indigo, #C7CDF5)' : 'none', background: 'var(--fill-indigo, #F5F6FF)' }}>
+      <div className="text-xs font-semibold uppercase" style={{ color: 'var(--ink-accent, #6366f1)', letterSpacing: '0.04em' }}>
         {isComplete ? 'Editing testimonial' : 'New testimonial'}
       </div>
       <Input label="Quote" value={t.quote || ''} onChange={v => onUpdate('quote', v)} type="textarea" placeholder="What the client said" />
@@ -983,7 +983,7 @@ function SortableTestimonialRow({
             <div className="flex items-center gap-1.5 min-w-0">
               <span className="truncate" title={t.name}>{t.name}</span>
               {t.submission_id && (
-                <span className="shrink-0 font-medium px-1.5 py-0.5 rounded-full" style={{ fontSize: 10, background: 'rgba(16,185,129,0.1)', color: '#059669' }}
+                <span className="shrink-0 font-medium px-1.5 py-0.5 rounded-full" style={{ fontSize: 10, background: 'rgba(var(--tint-green, 16,185,129),0.1)', color: 'var(--ink-green, #059669)' }}
                   title="Sent by the client through a review request">Review</span>
               )}
             </div>
@@ -2151,14 +2151,14 @@ export default function MicrositeEditor() {
                 <SectionPicker label="Display font" options={DISPLAY_FONT_OPTIONS} value={site.custom_display_font} fallback={DEFAULT_CUSTOM_DISPLAY}
                   onChange={id => patch({ custom_display_font: id })}
                   renderOption={(opt, isActive) => (
-                    <div style={{ fontFamily: opt.family, fontSize: 17, color: isActive ? '#6366f1' : 'var(--text)' }}>
+                    <div style={{ fontFamily: opt.family, fontSize: 17, color: isActive ? 'var(--ink-accent, #6366f1)' : 'var(--text)' }}>
                       {isActive ? '✓ ' : ''}{opt.name}
                     </div>
                   )} />
                 <SectionPicker label="Body font" options={BODY_FONT_OPTIONS} value={site.custom_body_font} fallback={DEFAULT_CUSTOM_BODY}
                   onChange={id => patch({ custom_body_font: id })}
                   renderOption={(opt, isActive) => (
-                    <div style={{ fontFamily: opt.family, fontSize: 17, color: isActive ? '#6366f1' : 'var(--text)' }}>
+                    <div style={{ fontFamily: opt.family, fontSize: 17, color: isActive ? 'var(--ink-accent, #6366f1)' : 'var(--text)' }}>
                       {isActive ? '✓ ' : ''}{opt.name}
                     </div>
                   )} />

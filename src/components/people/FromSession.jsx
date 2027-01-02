@@ -25,7 +25,7 @@ export default function FromSession({ galleryId }) {
       <CalendarDays size={17} className="shrink-0" />
       <span className="flex-1" style={{ minWidth: 220 }}><b className="font-semibold">From {d.session?.name || 'a deleted session'}{d.day && `, ${dayName(d.day, true)}`}.</b>{' '}
         <span style={{ color: 'var(--text-secondary)' }}>{count(d.matched)} matched to {people(d.ready.length)}. {!sent ? 'Nothing sent yet.' : d.due.length ? `Sent to ${sent} of them.` : 'Everyone has theirs.'}</span></span>
-      {d.session && <Link to={`/sessions/${d.session.id}`} className="font-medium" style={{ color: 'var(--accent)', textDecoration: 'none' }}>Open the session</Link>}
+      {d.session && <Link to={`/sessions/${d.session.id}`} className="font-medium" style={{ color: 'var(--accent-ink, var(--accent))', textDecoration: 'none' }}>Open the session</Link>}
       {d.open > 0 && !sent ? <Button variant="secondary" onClick={() => navigate(path)}><Users size={14} />{d.open} without a match</Button>
         : d.due.length > 0 && <Button variant="secondary" onClick={() => navigate(`${path}?step=send`)}><Send size={14} /><span data-testid="gallery-from-send">{sendLabel(d)}</span></Button>}
     </div>

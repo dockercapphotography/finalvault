@@ -19,9 +19,9 @@ import {
 
 function DeleteConfirmRow({ label, onConfirm, onCancel }) {
   return (
-    <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: 'var(--danger-subtle)', border: '1px solid var(--danger)' }}>
+    <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: 'var(--danger-subtle)', border: '1px solid var(--line-red, var(--danger))' }}>
       <p className="text-xs flex-1 font-medium" style={{ color: 'var(--danger)' }}>Delete {label}?</p>
-      <button onClick={onConfirm} className="text-xs px-2.5 py-1 rounded-lg font-medium" style={{ background: 'var(--danger)', color: '#fff', cursor: 'pointer' }}>Delete</button>
+      <button onClick={onConfirm} className="text-xs px-2.5 py-1 rounded-lg font-medium" style={{ background: 'var(--fill-danger, var(--danger))', color: '#fff', cursor: 'pointer' }}>Delete</button>
       <button onClick={onCancel} className="text-xs px-2.5 py-1 rounded-lg font-medium" style={{ background: 'var(--surface-raised)', color: 'var(--text)', cursor: 'pointer' }}>Cancel</button>
     </div>
   )
@@ -122,15 +122,15 @@ export default function InvoiceEmailTemplatesSection({ kind, onSaveState }) {
                       <p className="text-sm font-medium truncate" style={{ color: 'var(--text)' }}>
                         {t.name}
                         {isDefault && (
-                          <span className="text-xs font-semibold ml-2 px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(99,102,241,0.1)', color: '#6366f1' }}>Default</span>
+                          <span className="text-xs font-semibold ml-2 px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(var(--tint, 99,102,241),0.1)', color: 'var(--ink-accent, #6366f1)' }}>Default</span>
                         )}
                       </p>
                       <p className="text-xs mt-0.5 truncate" style={{ color: 'var(--text-muted)' }}>{t.subject}</p>
                     </div>
                     <div className="flex items-center gap-2 ml-4 shrink-0">
                       <button onClick={() => toggleDefault(t)} title={isDefault ? 'Default template (click to clear)' : 'Set as default'} className="p-1.5 rounded-lg"
-                        style={{ background: isDefault ? 'rgba(99,102,241,0.1)' : 'var(--surface-raised)', cursor: 'pointer', border: 'none' }}>
-                        <Star size={13} style={{ color: isDefault ? '#6366f1' : 'var(--text-muted)' }} fill={isDefault ? '#6366f1' : 'none'} />
+                        style={{ background: isDefault ? 'rgba(var(--tint, 99,102,241),0.1)' : 'var(--surface-raised)', cursor: 'pointer', border: 'none' }}>
+                        <Star size={13} style={{ color: isDefault ? 'var(--ink-accent, #6366f1)' : 'var(--text-muted)' }} fill={isDefault ? 'var(--ink-accent, #6366f1)' : 'none'} />
                       </button>
                       <button onClick={() => handleDuplicate(t)} title="Duplicate" className="p-1.5 rounded-lg" style={{ background: 'var(--surface-raised)', cursor: 'pointer', border: 'none' }}>
                         <Copy size={13} style={{ color: 'var(--text-muted)' }} />

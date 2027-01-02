@@ -14,7 +14,7 @@ export default function SetDownloadsToggle({ allowed, onChange, setName }) {
         cursor: 'pointer',
         border: `1px solid ${allowed ? 'var(--border)' : 'rgba(217,119,6,0.4)'}`,
         background: allowed ? 'var(--bg-subtle)' : 'rgba(217,119,6,0.08)',
-        color: allowed ? 'var(--text-muted)' : '#b45309',
+        color: allowed ? 'var(--text-muted)' : 'var(--ink-amber, #b45309)',
       }}>
       {allowed ? <Download size={12} /> : <Lock size={12} />}
       {allowed ? 'Downloads' : 'View only'}

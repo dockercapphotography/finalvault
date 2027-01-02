@@ -95,7 +95,7 @@ export async function getFinancials() {
 export function financialStatus(row) {
   if (row.status === 'draft') return { key: 'draft', ...INVOICE_STATUS_STYLES.draft }
   if (row.status === 'void') return { key: 'void', ...INVOICE_STATUS_STYLES.void }
-  if (row.is_overdue) return { key: 'overdue', label: 'Overdue', color: '#ef4444' }
+  if (row.is_overdue) return { key: 'overdue', label: 'Overdue', color: 'var(--ink-red, #ef4444)' }
   return { key: row.payment_status, ...PAYMENT_STATUS_STYLES[row.payment_status] }
 }
 

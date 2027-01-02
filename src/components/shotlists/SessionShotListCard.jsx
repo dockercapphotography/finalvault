@@ -115,7 +115,7 @@ function ShotListItem({ item, previewUrl, previewFailed, menuItems, commentCount
             trigger={<MoreVertical size={14} />}
             triggerLabel={`More actions for ${name}`}
             triggerClassName="flex items-center justify-center rounded-md"
-            triggerStyle={{ width: 28, height: 28, color: '#374151', cursor: 'pointer' }}
+            triggerStyle={{ width: 28, height: 28, color: 'var(--ink-strong, #374151)', cursor: 'pointer' }}
             items={menuItems}
           />
         </div>
@@ -597,7 +597,7 @@ export default function SessionShotListCard({ session, onToast }) {
         <div className="px-5 py-4" data-testid="shot-list-approvals"
           style={{ borderBottom: '1px solid var(--border)', background: 'rgba(245, 158, 11, 0.06)' }}>
           <p className="text-sm font-semibold flex items-center gap-1.5 mb-3" style={{ color: 'var(--text)' }}>
-            <Clock size={14} style={{ color: '#d97706' }} />Waiting for your approval
+            <Clock size={14} style={{ color: 'var(--ink-amber, #d97706)' }} />Waiting for your approval
             <span className="font-normal text-xs" style={{ color: 'var(--text-muted)' }}>{pending.length}</span>
           </p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -802,7 +802,7 @@ export default function SessionShotListCard({ session, onToast }) {
         trigger={(
           <span className={wide ? 'flex flex-1 min-w-0 items-center gap-2.5 text-xs' : 'inline-flex items-center gap-2 text-xs'} data-testid="shot-list-share">
             {list.is_active ? (
-              <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: '#047857' }}>
+              <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: 'var(--ink-green, #047857)' }}>
                 <span style={{ width: 7, height: 7, borderRadius: 999, background: '#10b981' }} />{copied ? 'Copied' : 'Link on'}
               </span>
             ) : (
@@ -887,9 +887,9 @@ export default function SessionShotListCard({ session, onToast }) {
                 {t.label}
                 {/* Phones: the waiting number in amber stands in for the count, so the tabs fit on one line. */}
                 {phone && t.waiting > 0
-                  ? <span className="text-[11px] font-bold rounded-full px-1.5" style={{ background: '#fef3c7', color: '#92400e' }} aria-label={`${t.waiting} waiting`}>{t.waiting}</span>
+                  ? <span className="text-[11px] font-bold rounded-full px-1.5" style={{ background: 'var(--fill-amber, #fef3c7)', color: 'var(--ink-amber, #92400e)' }} aria-label={`${t.waiting} waiting`}>{t.waiting}</span>
                   : <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>{t.count}</span>}
-                {!phone && t.waiting > 0 && <span className="text-[11px] font-bold rounded-full px-1.5" style={{ background: '#fef3c7', color: '#92400e' }}>{t.waiting} waiting</span>}
+                {!phone && t.waiting > 0 && <span className="text-[11px] font-bold rounded-full px-1.5" style={{ background: 'var(--fill-amber, #fef3c7)', color: 'var(--ink-amber, #92400e)' }}>{t.waiting} waiting</span>}
               </button>
             )
           })}
@@ -900,9 +900,9 @@ export default function SessionShotListCard({ session, onToast }) {
             {pending.length > 0 && (
               <button type="button" onClick={() => setTab('clients')} className="w-full flex items-center gap-2 px-5 py-2.5 text-sm text-left"
                 style={{ background: 'rgba(245, 158, 11, 0.08)', border: 'none', borderBottom: '1px solid var(--border)', color: 'var(--text)', cursor: 'pointer' }}>
-                <Clock size={14} style={{ color: '#b45309' }} />
+                <Clock size={14} style={{ color: 'var(--ink-amber, #b45309)' }} />
                 <span className="flex-1">{pending.length === 1 ? '1 photo from a client is' : `${pending.length} photos from clients are`} waiting for your approval</span>
-                <span className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>Review</span>
+                <span className="text-xs font-semibold" style={{ color: 'var(--accent-ink, var(--accent))' }}>Review</span>
               </button>
             )}
             {renderGroups(poseGroups)}
@@ -973,7 +973,7 @@ export default function SessionShotListCard({ session, onToast }) {
         )}
         {(list.favorites.length > 0 || list.comments.length > 0) && (
           <span className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }} data-testid="shot-list-activity">
-            {list.favorites.length > 0 && <span className="flex items-center gap-1"><Heart size={11} fill="#f43f5e" style={{ color: '#f43f5e' }} />{list.favorites.length} {list.favorites.length === 1 ? 'favorite' : 'favorites'}</span>}
+            {list.favorites.length > 0 && <span className="flex items-center gap-1"><Heart size={11} fill="var(--ink-rose, #f43f5e)" style={{ color: 'var(--ink-rose, #f43f5e)' }} />{list.favorites.length} {list.favorites.length === 1 ? 'favorite' : 'favorites'}</span>}
             {list.comments.length > 0 && <span className="flex items-center gap-1"><MessageCircle size={11} />{list.comments.length} {list.comments.length === 1 ? 'comment' : 'comments'}</span>}
           </span>
         )}
@@ -985,7 +985,7 @@ export default function SessionShotListCard({ session, onToast }) {
             <span className="text-xs mr-1" style={{ color: 'var(--text-muted)' }}>Client link</span>
             <button type="button" onClick={handleCopyLink} data-testid="shot-list-copy-link"
               className="text-xs px-2.5 py-1.5 rounded-lg"
-              style={{ background: copied ? 'rgba(16,185,129,0.1)' : 'var(--surface-raised)', border: 'none', cursor: 'pointer', color: copied ? '#10b981' : 'var(--text-muted)', transition: 'all 0.15s' }}>
+              style={{ background: copied ? 'rgba(var(--tint-green, 16,185,129),0.1)' : 'var(--surface-raised)', border: 'none', cursor: 'pointer', color: copied ? 'var(--ink-green, #10b981)' : 'var(--text-muted)', transition: 'all 0.15s' }}>
               {copied ? '✓ Copied' : 'Copy link'}
             </button>
             <a href={shareUrl} target="_blank" rel="noopener noreferrer" data-testid="shot-list-open-link"
@@ -999,7 +999,7 @@ export default function SessionShotListCard({ session, onToast }) {
                 <span className="text-xs ml-2 mr-1 flex items-center gap-1" style={{ color: 'var(--text-muted)' }}><Lock size={11} />Code</span>
                 <button type="button" onClick={handleCopyCode} data-testid="shot-list-copy-code" title="Copy the access code"
                   className="text-xs px-2.5 py-1.5 rounded-lg"
-                  style={{ background: codeCopied ? 'rgba(16,185,129,0.1)' : 'var(--surface-raised)', border: 'none', cursor: 'pointer', color: codeCopied ? '#10b981' : 'var(--text)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', letterSpacing: '0.06em', transition: 'all 0.15s' }}>
+                  style={{ background: codeCopied ? 'rgba(var(--tint-green, 16,185,129),0.1)' : 'var(--surface-raised)', border: 'none', cursor: 'pointer', color: codeCopied ? 'var(--ink-green, #10b981)' : 'var(--text)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', letterSpacing: '0.06em', transition: 'all 0.15s' }}>
                   {codeCopied ? '✓ Copied' : codeText}
                 </button>
               </>

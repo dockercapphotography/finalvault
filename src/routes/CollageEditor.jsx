@@ -91,11 +91,11 @@ function Welcome({ editor, onGallery, onUpload, onSplit, onPrints }) {
           <p className="text-sm" style={{ margin: '4px 0 0', color: 'var(--text-secondary)' }}>You can also drop files here. JPG, PNG, WEBP or camera RAW.</p>
         </div>
         <button type="button" onClick={onPrints} data-testid="collage-start-prints" className="fv-ghost flex items-center gap-3 w-full text-left rounded-xl mt-3 p-3" style={{ background: 'none', border: '1px solid var(--border)', color: 'var(--text)' }}>
-          <GalleryVerticalEnd size={22} strokeWidth={1.6} className="shrink-0" style={{ color: 'var(--accent)', transform: 'rotate(-12deg)' }} />
+          <GalleryVerticalEnd size={22} strokeWidth={1.6} className="shrink-0" style={{ color: 'var(--accent-ink, var(--accent))', transform: 'rotate(-12deg)' }} />
           <span className="text-sm"><span className="block font-medium">Scatter photos like prints</span><span style={{ color: 'var(--text-secondary)' }}>Tilted and overlapping, over as many slides as you like.</span></span>
         </button>
         <button type="button" onClick={onSplit} className="fv-ghost flex items-center gap-3 w-full text-left rounded-xl mt-2 p-3" style={{ background: 'none', border: '1px solid var(--border)', color: 'var(--text)' }}>
-          <GalleryHorizontal size={22} strokeWidth={1.6} className="shrink-0" style={{ color: 'var(--accent)' }} />
+          <GalleryHorizontal size={22} strokeWidth={1.6} className="shrink-0" style={{ color: 'var(--accent-ink, var(--accent))' }} />
           <span className="text-sm"><span className="block font-medium">Split one photo into a carousel</span><span style={{ color: 'var(--text-secondary)' }}>Cuts a wide photo into slides that line up when people swipe.</span></span>
         </button>
         <h3 className="text-sm font-semibold mt-6 mb-2" style={{ color: 'var(--text)' }}>Start with a layout</h3>
@@ -130,7 +130,7 @@ function OpenCollage({ editor, onReload }) {
           {!phone && <Download size={15} />}<span data-testid="collage-export-open">{editor.loading > 0 ? 'Loading…' : 'Export'}</span>
         </Button>
       )}>
-      <div className="flex-1 min-w-0 min-h-0 flex flex-col relative" style={{ background: 'var(--border-strong)' }}>
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col relative" style={{ background: 'var(--fill-stage, var(--border-strong))' }}>
         {empty ? <Welcome editor={editor} onGallery={() => openPicker(-1)} onSplit={() => openPicker(SPLIT)} onPrints={() => openPicker(PRINTS)} onUpload={() => { pickFor.current = -1; fileRef.current.click() }} /> : (
           <>
             <ViewBar editor={editor} />

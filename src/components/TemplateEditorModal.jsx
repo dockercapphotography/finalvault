@@ -165,7 +165,7 @@ export default function TemplateEditorModal({
                   {variables.map(v => (
                     <button key={v.tag} onClick={() => handleInsertVariable(v.tag)} title={v.desc}
                       className="text-xs px-2.5 py-1 rounded-lg font-mono"
-                      style={{ background: 'rgba(99,102,241,0.08)', color: '#6366f1', border: '1px solid rgba(99,102,241,0.2)', cursor: 'pointer' }}>
+                      style={{ background: 'rgba(var(--tint, 99,102,241),0.08)', color: 'var(--ink-accent, #6366f1)', border: '1px solid rgba(var(--tint, 99,102,241),0.2)', cursor: 'pointer' }}>
                       {v.tag}
                     </button>
                   ))}

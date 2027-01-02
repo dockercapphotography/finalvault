@@ -105,7 +105,7 @@ export default function SubmissionPanel({ submission, booth, session, clients, f
           <div data-submission-scroll className="flex-1 min-h-0 overflow-y-auto px-6 py-5">
             {pick && <div className="mb-6">
               <PickDetails pick={pick} copies={booth.copies} />
-              {pick.invoice_id && <div className="flex items-center gap-3 text-[15px] py-3 mt-3" style={{ borderTop: '1px solid var(--border)' }}><span className="flex-1">{[pick.order_number ? `Order ${pick.order_number}` : 'Tip', order && price(order.total), order && (order.paid ? 'paid' : 'not paid')].filter(Boolean).join(', ')}</span><Link to={`/invoices/${pick.invoice_id}`} className="text-sm font-medium" style={{ color: 'var(--accent)', textDecoration: 'none' }}>See the order</Link></div>}
+              {pick.invoice_id && <div className="flex items-center gap-3 text-[15px] py-3 mt-3" style={{ borderTop: '1px solid var(--border)' }}><span className="flex-1">{[pick.order_number ? `Order ${pick.order_number}` : 'Tip', order && price(order.total), order && (order.paid ? 'paid' : 'not paid')].filter(Boolean).join(', ')}</span><Link to={`/invoices/${pick.invoice_id}`} className="text-sm font-medium" style={{ color: 'var(--accent-ink, var(--accent))', textDecoration: 'none' }}>See the order</Link></div>}
             </div>}
             <div className="flex items-baseline gap-3 mb-2.5"><h3 className="text-[15px] font-semibold flex-1" style={{ margin: 0 }}>Their answers</h3>{formName && <span className="text-sm truncate" style={muted}>{formName}</span>}</div>
             <dl style={{ margin: 0 }}>
@@ -120,7 +120,7 @@ export default function SubmissionPanel({ submission, booth, session, clients, f
               : sure === s.id ? <><span className="text-sm flex-1">{failed ? 'That didn’t work. Try again?' : 'Delete this submission?'}</span><Button variant="secondary" onClick={() => setSure(null)}>Cancel</Button><Button variant="danger" disabled={deleting} onClick={() => remove(close)}>{deleting ? 'Deleting…' : 'Confirm'}</Button></>
                 : <>
                   <button type="button" onClick={() => setSure(s.id)} className="inline-flex items-center gap-2 text-sm font-medium py-2 pr-3" style={{ background: 'none', border: 'none', color: 'var(--danger)' }}><Trash2 size={15} />Delete</button>
-                  {s.client_id ? <Link to={`/clients/${s.client_id}`} className="ml-auto text-sm font-medium py-2" style={{ color: 'var(--accent)', textDecoration: 'none' }}>See the client</Link>
+                  {s.client_id ? <Link to={`/clients/${s.client_id}`} className="ml-auto text-sm font-medium py-2" style={{ color: 'var(--accent-ink, var(--accent))', textDecoration: 'none' }}>See the client</Link>
                     : <Button className="ml-auto" onClick={() => setMaking(s.id)}><UserPlus size={15} />Create client</Button>}
                 </>}
           </footer>

@@ -113,7 +113,7 @@ export default function SendShotListModal({ list, session, onClose, onSent }) {
       )}>
       <div className="space-y-4" data-testid="shot-list-send">
         {!list.is_active && (
-          <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--warning-subtle)', color: 'var(--warning)', border: '1px solid var(--warning)' }}>
+          <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--warning-subtle)', color: 'var(--warning)', border: '1px solid var(--line-amber, var(--warning))' }}>
             The shot list link is off. Turn it on in Settings before emailing it.
           </div>
         )}

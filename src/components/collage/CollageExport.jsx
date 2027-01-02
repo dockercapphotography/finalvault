@@ -14,8 +14,8 @@ const FORMAT = { jpeg: 'JPG', webp: 'WEBP', png: 'PNG' }
 function Choice({ icon: Icon, title, text, on, onClick, testId }) {
   return (
     <button type="button" aria-pressed={on} onClick={onClick} data-testid={testId} className="flex flex-col gap-1.5 text-left rounded-xl"
-      style={{ padding: 14, background: on ? 'rgba(99,102,241,0.08)' : 'var(--surface)', border: `1px solid ${on ? 'var(--accent)' : 'var(--border-strong)'}`, boxShadow: on ? '0 0 0 1px var(--accent)' : 'none' }}>
-      <Icon size={18} style={{ color: on ? 'var(--accent)' : 'var(--text-secondary)' }} />
+      style={{ padding: 14, background: on ? 'rgba(var(--tint, 99,102,241),0.08)' : 'var(--surface)', border: `1px solid ${on ? 'var(--accent)' : 'var(--border-strong)'}`, boxShadow: on ? '0 0 0 1px var(--accent)' : 'none' }}>
+      <Icon size={18} style={{ color: on ? 'var(--accent-ink, var(--accent))' : 'var(--text-secondary)' }} />
       <span className="text-sm font-semibold" style={{ color: 'var(--text)' }}>{title}</span>
       <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{text}</span>
     </button>

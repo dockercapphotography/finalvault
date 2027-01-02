@@ -68,7 +68,7 @@ export default function BellNotificationsSection({ photographerId, onSaveState }
           </div>
         </div>
       ))}
-      {error && <p className="text-xs mt-2 px-5" style={{ color: 'var(--error, #e5484d)' }}>{error}</p>}
+      {error && <p className="text-xs mt-2 px-5" style={{ color: 'var(--error, var(--ink-red, #e5484d))' }}>{error}</p>}
     </SettingsSection>
   )
 }

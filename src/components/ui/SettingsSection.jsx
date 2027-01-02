@@ -16,7 +16,7 @@ export default function SettingsSection({ title, description, action, children }
           </div>
         </div>
       )}
-      <div className="divide-y" style={{ '--tw-divide-color': 'var(--border)' }}>
+      <div className="divide-y divide-[var(--border)]">
         {children}
       </div>
     </div>

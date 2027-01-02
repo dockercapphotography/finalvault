@@ -45,7 +45,7 @@ export default function PickEvent({ booth, setup, onClose }) {
         <select value={setup?.session || ''} disabled={!settings} onChange={e => pick('pickSession', sessions, e.target.value)} style={fieldStyle} data-testid="pick-session">
           <option value="">No codes</option>{sessions.map(s => <option key={s.id} value={s.id}>{s.name}{day(s)}</option>)}
         </select>
-        <span className="text-sm font-normal" style={muted}>The forms arrive in this session&rsquo;s submissions. <Link to="/sessions" style={{ color: 'var(--accent)' }}>Make a new session</Link></span>
+        <span className="text-sm font-normal" style={muted}>The forms arrive in this session&rsquo;s submissions. <Link to="/sessions" style={{ color: 'var(--accent-ink, var(--accent))' }}>Make a new session</Link></span>
       </label>
       {setup?.session && (
         <>
@@ -55,9 +55,9 @@ export default function PickEvent({ booth, setup, onClose }) {
           <Row label="Free photos per person"><Stepper value={setup.free} min={0} max={50} onChange={pickFree => change({ pickFree })} label="free photos" testId="pick-free" /></Row>
           <label className="flex flex-col gap-1.5 text-sm font-medium" style={{ color: 'var(--text)' }}>One more photo is sold as
             <select value={setup.extra || ''} onChange={e => change({ pickExtra: e.target.value || null })} style={fieldStyle} data-testid="pick-extra"><option value="">Not sold, all their picks are free</option>{extras.map(i => <option key={i.id} value={i.id}>{i.name}, {price(i.price)}</option>)}</select>
-            <span className="text-sm font-normal" style={muted}>{extras.length ? 'From your order page. A bundle of this item is used when that is cheaper.' : <>Add it to your <Link to="/tools/orders" style={{ color: 'var(--accent)' }}>order page</Link> first.</>}</span>
+            <span className="text-sm font-normal" style={muted}>{extras.length ? 'From your order page. A bundle of this item is used when that is cheaper.' : <>Add it to your <Link to="/tools/orders" style={{ color: 'var(--accent-ink, var(--accent))' }}>order page</Link> first.</>}</span>
           </label>
-          {setup.extra && info && !info.open && <p className="text-sm rounded-lg px-3 py-2.5" role="status" style={{ margin: 0, background: 'var(--warning-subtle)', border: '1px solid var(--warning)', color: 'var(--text)' }}>Your <Link to="/tools/orders" style={{ color: 'var(--accent)' }}>order page</Link> is off, so extra photos can&rsquo;t be bought.</p>}
+          {setup.extra && info && !info.open && <p className="text-sm rounded-lg px-3 py-2.5" role="status" style={{ margin: 0, background: 'var(--warning-subtle)', border: '1px solid var(--warning)', color: 'var(--text)' }}>Your <Link to="/tools/orders" style={{ color: 'var(--accent-ink, var(--accent))' }}>order page</Link> is off, so extra photos can&rsquo;t be bought.</p>}
         </>
       )}
     </div>

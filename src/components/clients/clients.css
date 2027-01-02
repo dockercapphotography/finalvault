@@ -1,4 +1,4 @@
-.fv-clients { --cl-owes: #b45309; }
+.fv-clients { --cl-owes: var(--ink-amber, #b45309); }
 .fv-client { background: none; border: none; border-top: 1px solid var(--border); color: var(--text); }
 .fv-client:hover { background: var(--surface-raised); }
 .fv-client-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) 80px 100px minmax(0, 0.9fr) 16px; gap: 16px; align-items: center; }

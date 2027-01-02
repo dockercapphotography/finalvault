@@ -945,7 +945,7 @@ function Group({ label, children }) {
 function Item({ children }) {
   return (
     <li className="text-xs flex items-start gap-1.5" style={{ color: 'var(--text-muted)' }}>
-      <span style={{ color: '#6366f1', flexShrink: 0 }}>·</span>
+      <span style={{ color: 'var(--ink-accent, #6366f1)', flexShrink: 0 }}>·</span>
       {children}
     </li>
   )

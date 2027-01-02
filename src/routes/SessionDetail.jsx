@@ -135,14 +135,14 @@ function TimeSelect({ label, value, onChange }) {
   const dropdown = open && createPortal(
     <div ref={dropdownRef} style={{ ...dropdownStyle, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, boxShadow: '0 8px 24px rgba(0,0,0,0.12)', overflowY: 'auto', maxHeight: 220 }}>
       <div data-selected={!value ? 'true' : 'false'} onClick={() => { onChange(''); setOpen(false) }}
-        style={{ padding: '8px 12px', fontSize: 13, cursor: 'pointer', color: !value ? '#6366f1' : 'var(--text-muted)', background: !value ? 'rgba(99,102,241,0.06)' : 'transparent' }}
+        style={{ padding: '8px 12px', fontSize: 13, cursor: 'pointer', color: !value ? 'var(--ink-accent, #6366f1)' : 'var(--text-muted)', background: !value ? 'rgba(var(--tint, 99,102,241),0.06)' : 'transparent' }}
         onMouseEnter={e => e.currentTarget.style.background = 'var(--surface-raised)'}
-        onMouseLeave={e => e.currentTarget.style.background = !value ? 'rgba(99,102,241,0.06)' : 'transparent'}>—</div>
+        onMouseLeave={e => e.currentTarget.style.background = !value ? 'rgba(var(--tint, 99,102,241),0.06)' : 'transparent'}>—</div>
       {options.map(o => (
         <div key={o.value} data-selected={o.value === value ? 'true' : 'false'} onClick={() => { onChange(o.value); setOpen(false) }}
-          style={{ padding: '8px 12px', fontSize: 13, cursor: 'pointer', color: o.value === value ? '#6366f1' : 'var(--text)', background: o.value === value ? 'rgba(99,102,241,0.06)' : 'transparent', fontWeight: o.value === value ? '500' : '400' }}
+          style={{ padding: '8px 12px', fontSize: 13, cursor: 'pointer', color: o.value === value ? 'var(--ink-accent, #6366f1)' : 'var(--text)', background: o.value === value ? 'rgba(var(--tint, 99,102,241),0.06)' : 'transparent', fontWeight: o.value === value ? '500' : '400' }}
           onMouseEnter={e => { if (o.value !== value) e.currentTarget.style.background = 'var(--surface-raised)' }}
-          onMouseLeave={e => { e.currentTarget.style.background = o.value === value ? 'rgba(99,102,241,0.06)' : 'transparent' }}>
+          onMouseLeave={e => { e.currentTarget.style.background = o.value === value ? 'rgba(var(--tint, 99,102,241),0.06)' : 'transparent' }}>
           {o.label}
         </div>
       ))}
@@ -181,7 +181,7 @@ function StatusBadge({ status, large }) {
   const cfg = getStatusConfig(status)
   return (
     <span className={`font-medium rounded-full ${large ? 'text-sm px-3 py-1' : 'text-xs px-2 py-0.5'}`}
-      style={{ background: cfg.color + '18', color: cfg.color }}>
+      style={{ background: `color-mix(in srgb, ${cfg.color} 9.4%, transparent)`, color: cfg.color }}>
       {cfg.label}
     </span>
   )
@@ -450,12 +450,12 @@ function ReviewCard({ session, review, onRequest, onCancelled, onChanged }) {
             <div className="flex items-center gap-1.5 shrink-0">
               <button onClick={copyLink}
                 className="text-xs px-2.5 py-1.5 rounded-lg"
-                style={{ background: copied ? 'rgba(16,185,129,0.1)' : 'var(--surface-raised)', border: 'none', cursor: 'pointer', color: copied ? '#10b981' : 'var(--text-muted)', transition: 'all 0.15s' }}>
+                style={{ background: copied ? 'rgba(var(--tint-green, 16,185,129),0.1)' : 'var(--surface-raised)', border: 'none', cursor: 'pointer', color: copied ? 'var(--ink-green, #10b981)' : 'var(--text-muted)', transition: 'all 0.15s' }}>
                 {copied ? '✓ Copied' : 'Copy link'}
               </button>
               <button onClick={onRequest}
                 className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg font-medium"
-                style={{ background: 'rgba(99,102,241,0.1)', color: '#6366f1', border: 'none', cursor: 'pointer' }}>
+                style={{ background: 'rgba(var(--tint, 99,102,241),0.1)', color: 'var(--ink-accent, #6366f1)', border: 'none', cursor: 'pointer' }}>
                 <Edit2 size={11} />Edit
               </button>
               <button onClick={() => { setConfirmCancel(true); setCancelError(null) }}
@@ -466,13 +466,13 @@ function ReviewCard({ session, review, onRequest, onCancelled, onChanged }) {
             </div>
           </div>
           {confirmCancel && (
-            <div className="flex items-center gap-2 mt-3 px-3 py-2 rounded-xl" style={{ background: 'var(--danger-subtle)', border: '1px solid var(--danger)' }}>
+            <div className="flex items-center gap-2 mt-3 px-3 py-2 rounded-xl" style={{ background: 'var(--danger-subtle)', border: '1px solid var(--line-red, var(--danger))' }}>
               <p className="text-xs flex-1 font-medium" style={{ color: 'var(--danger)' }}>
                 Cancel this request? The review link will stop working.
               </p>
               <button onClick={handleCancelRequest} disabled={cancelling}
                 className="text-xs font-medium px-2.5 py-1 rounded-lg"
-                style={{ background: 'var(--danger)', color: '#fff', border: 'none', cursor: 'pointer' }}>
+                style={{ background: 'var(--fill-danger, var(--danger))', color: '#fff', border: 'none', cursor: 'pointer' }}>
                 {cancelling ? 'Cancelling…' : 'Cancel request'}
               </button>
               <button onClick={() => setConfirmCancel(false)}
@@ -752,7 +752,7 @@ export default function SessionDetail() {
         <div className="px-4 py-3">
           <div className="flex items-center gap-3 mb-2">
             <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-              style={{ background: getStatusConfig(session.status).color + '18' }}>
+              style={{ background: `color-mix(in srgb, ${getStatusConfig(session.status).color} 9.4%, transparent)` }}>
               <SessionTypeIconDetail type={session.type} size={18} color={getStatusConfig(session.status).color} />
             </div>
             <h1 className="text-base font-semibold flex-1 min-w-0 leading-snug" style={{ color: 'var(--text)' }}>{session.name}</h1>
@@ -769,9 +769,9 @@ export default function SessionDetail() {
                 <button key={s.value} onClick={() => handleStatusChange(s.value)}
                   className="text-xs px-2.5 py-1 rounded-full font-medium"
                   style={{
-                    background: session.status === s.value ? s.color + '20' : 'var(--surface-raised)',
+                    background: session.status === s.value ? `color-mix(in srgb, ${s.color} 12.5%, transparent)` : 'var(--surface-raised)',
                     color: session.status === s.value ? s.color : 'var(--text-muted)',
-                    border: session.status === s.value ? `1px solid ${s.color}40` : '1px solid transparent',
+                    border: session.status === s.value ? `1px solid color-mix(in srgb, ${s.color} 25%, transparent)` : '1px solid transparent',
                     cursor: 'pointer', whiteSpace: 'nowrap',
                   }}>
                   {s.label}
@@ -814,7 +814,7 @@ export default function SessionDetail() {
               <span className="text-xs flex-shrink-0" style={{ color: 'var(--text-muted)', width: 64, display: 'flex', alignItems: 'center', gap: 4 }}>
                 <User size={11} />Client
               </span>
-              <span className="text-xs truncate" style={{ color: '#6366f1' }}>{clientName}</span>
+              <span className="text-xs truncate" style={{ color: 'var(--ink-accent, #6366f1)' }}>{clientName}</span>
               <ChevronRight size={11} style={{ color: 'var(--text-muted)', marginLeft: 'auto', flexShrink: 0 }} />
             </div>
           )}
@@ -824,7 +824,7 @@ export default function SessionDetail() {
                 <Users size={11} />Mode
               </span>
               <span className="text-xs px-2 py-0.5 rounded-full font-medium"
-                style={{ background: 'rgba(16,185,129,0.12)', color: '#10b981' }}>Walk-up</span>
+                style={{ background: 'rgba(var(--tint-green, 16,185,129),0.12)', color: 'var(--ink-green, #10b981)' }}>Walk-up</span>
             </div>
           )}
         </div>
@@ -870,7 +870,7 @@ export default function SessionDetail() {
         ))}
         {!linkingGallery && (
           <div className="px-5 py-3" style={{ borderBottom: '1px solid var(--border)' }}>
-            <button onClick={() => setLinkingGallery(true)} className="text-sm" style={{ color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+            <button onClick={() => setLinkingGallery(true)} className="text-sm" style={{ color: 'var(--accent-ink, var(--accent))', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
               + Link gallery
             </button>
           </div>
@@ -1032,7 +1032,7 @@ export default function SessionDetail() {
                     }
                   }}
                     className="text-xs px-2.5 py-1.5 rounded-lg"
-                    style={{ background: isCopied ? 'rgba(16,185,129,0.1)' : 'var(--surface-raised)', border: 'none', cursor: 'pointer', color: isCopied ? '#10b981' : 'var(--text-muted)', transition: 'all 0.15s' }}>
+                    style={{ background: isCopied ? 'rgba(var(--tint-green, 16,185,129),0.1)' : 'var(--surface-raised)', border: 'none', cursor: 'pointer', color: isCopied ? 'var(--ink-green, #10b981)' : 'var(--text-muted)', transition: 'all 0.15s' }}>
                     {isCopied ? '✓ Copied' : 'Copy link'}
                   </button>
                   <button onClick={() => handleRemoveQuestionnaire(qid)} disabled={qBusy} data-testid="session-questionnaire-remove"
@@ -1045,7 +1045,7 @@ export default function SessionDetail() {
                   {session.mode === 'private' && session.clients?.email && session.submit_token && (
                     <button onClick={() => handleSendQuestionnaire(qid)} disabled={!!sendingForm}
                       className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg font-medium"
-                      style={{ background: isSent ? 'rgba(16,185,129,0.1)' : 'rgba(99,102,241,0.1)', color: isSent ? '#10b981' : '#6366f1', border: 'none', cursor: 'pointer', transition: 'all 0.15s' }}>
+                      style={{ background: isSent ? 'rgba(var(--tint-green, 16,185,129),0.1)' : 'rgba(var(--tint, 99,102,241),0.1)', color: isSent ? 'var(--ink-green, #10b981)' : 'var(--ink-accent, #6366f1)', border: 'none', cursor: 'pointer', transition: 'all 0.15s' }}>
                       <Mail size={11} />
                       {isSent ? '✓ Sent!' : isSending ? 'Sending...' : 'Send'}
                     </button>
@@ -1083,7 +1083,7 @@ export default function SessionDetail() {
       {!event && submissions}
 
       {/* Danger zone */}
-      <div className="rounded-2xl px-5 py-4" style={{ border: '1px solid var(--danger)', background: 'var(--danger-subtle)' }}>
+      <div className="rounded-2xl px-5 py-4" style={{ border: '1px solid var(--line-red, var(--danger))', background: 'var(--danger-subtle)' }}>
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm font-medium" style={{ color: 'var(--danger)' }}>Delete session</p>
@@ -1092,14 +1092,14 @@ export default function SessionDetail() {
           {!confirmDelete ? (
             <button onClick={() => setConfirmDelete(true)}
               className="text-xs px-3 py-1.5 rounded-lg font-medium"
-              style={{ background: 'var(--danger)', color: '#fff', border: 'none', cursor: 'pointer' }}>
+              style={{ background: 'var(--fill-danger, var(--danger))', color: '#fff', border: 'none', cursor: 'pointer' }}>
               Delete
             </button>
           ) : (
             <div className="flex gap-2">
               <button onClick={handleDelete} disabled={deleting}
                 className="text-xs px-3 py-1.5 rounded-lg font-medium"
-                style={{ background: 'var(--danger)', color: '#fff', border: 'none', cursor: 'pointer' }}>
+                style={{ background: 'var(--fill-danger, var(--danger))', color: '#fff', border: 'none', cursor: 'pointer' }}>
                 {deleting ? 'Deleting...' : 'Confirm delete'}
               </button>
               <button onClick={() => setConfirmDelete(false)}

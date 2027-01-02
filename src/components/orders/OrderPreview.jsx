@@ -43,7 +43,7 @@ export default function OrderPreview({ page, rows, profile, marked, top }) {
       {scale > 0 && (
         <div className="relative shrink-0" style={{ width: (W + 2 * EDGE) * scale, height: (H + 2 * EDGE) * scale }} data-testid="order-preview">
           <div style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, boxSizing: 'content-box', border: `${EDGE}px solid #15171b`, borderRadius: 44, overflow: 'hidden', transform: `scale(${scale})`, transformOrigin: '0 0', boxShadow: '0 10px 34px rgba(0,0,0,0.25)' }}>
-            <div ref={screen} className="fv-order relative" style={{ height: '100%', overflowY: 'auto', scrollbarWidth: 'none', background: '#fff', color: TEXT, colorScheme: 'light' }}>
+            <div ref={screen} className="fv-order fv-light relative" style={{ height: '100%', overflowY: 'auto', scrollbarWidth: 'none', background: '#fff', color: TEXT, colorScheme: 'light' }}>
               <div className="flex flex-col" style={{ minHeight: '100%' }}>
                 <OrderMenu page={shown} cart={cart} onCart={setCart} marked={marked}>
                   {page.tips_on && !total

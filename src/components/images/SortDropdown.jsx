@@ -80,7 +80,7 @@ export default function SortDropdown({ value, onChange }) {
               onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
             >
               {option.label}
-              {option.id === value && <Check size={13} style={{ color: 'var(--accent)' }} />}
+              {option.id === value && <Check size={13} style={{ color: 'var(--accent-ink, var(--accent))' }} />}
             </button>
           ))}
         </div>

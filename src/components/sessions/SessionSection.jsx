@@ -43,7 +43,7 @@ export default function SessionSection({ id, icon: Icon, title, summary, badge, 
     <>
       {Icon && (
         <span className="flex items-center justify-center shrink-0 rounded-lg"
-          style={{ width: 32, height: 32, background: 'rgba(99,102,241,0.1)', color: 'var(--accent)' }}>
+          style={{ width: 32, height: 32, background: 'rgba(var(--tint, 99,102,241),0.1)', color: 'var(--accent-ink, var(--accent))' }}>
           <Icon size={16} />
         </span>
       )}
@@ -51,7 +51,7 @@ export default function SessionSection({ id, icon: Icon, title, summary, badge, 
         <span className="flex items-center gap-2">
           <h2 className="text-[15px] font-semibold" style={{ color: 'var(--text)', margin: 0 }}>{title}</h2>
           {badge && (
-            <span className="text-[11px] font-bold rounded-full px-1.5" style={{ background: '#fee2e2', color: '#b91c1c' }}>{badge}</span>
+            <span className="text-[11px] font-bold rounded-full px-1.5" style={{ background: 'var(--fill-red, #fee2e2)', color: 'var(--ink-red, #b91c1c)' }}>{badge}</span>
           )}
         </span>
         {summary && <span className="block text-xs mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>{summary}</span>}

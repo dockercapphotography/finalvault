@@ -85,7 +85,7 @@ function OpenAd({ editor, onReload }) {
           {!phone && <Download size={15} />}<span data-testid="ad-download-open">Download</span>
         </Button>
       )}>
-      <div className="flex-1 min-w-0 min-h-0 flex flex-col relative" style={{ background: 'var(--border-strong)' }}>
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col relative" style={{ background: 'var(--fill-stage, var(--border-strong))' }}>
         <div className="flex flex-wrap justify-center gap-2 px-3 pt-3 shrink-0">
           <Pills label="What you see" testId="ad-view" options={[['post', 'Post'], ['story', 'Story'], ['video', 'Video']]} value={editor.view} onChange={v => editor.setView(v)} />
           {editor.view === 'post' && <Pills label="Format" testId="ad-format" options={[['one', 'One image'], ['slides', 'Slides']]} value={editor.S.format} onChange={f => editor.setFormat(f)} />}

@@ -202,7 +202,7 @@ export default function ClientPicker({ clients = [], value = '', onChange, place
           onClick={() => handleSelect(null)}
           style={{
             width: '100%', padding: '9px 12px', textAlign: 'left',
-            background: !value ? 'rgba(99,102,241,0.08)' : 'transparent',
+            background: !value ? 'rgba(var(--tint, 99,102,241),0.08)' : 'transparent',
             border: 'none', cursor: 'pointer', fontSize: 13,
             color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 8,
           }}
@@ -228,7 +228,7 @@ export default function ClientPicker({ clients = [], value = '', onChange, place
               onClick={() => handleSelect(client)}
               style={{
                 width: '100%', padding: '8px 12px', textAlign: 'left',
-                background: isSelected ? 'rgba(99,102,241,0.08)' : 'transparent',
+                background: isSelected ? 'rgba(var(--tint, 99,102,241),0.08)' : 'transparent',
                 border: 'none', cursor: 'pointer',
                 display: 'flex', alignItems: 'center', gap: 8,
               }}
@@ -245,7 +245,7 @@ export default function ClientPicker({ clients = [], value = '', onChange, place
                 )}
               </span>
               {isSelected && (
-                <span style={{ color: '#6366f1', fontSize: 14, flexShrink: 0, fontWeight: 600 }}>✓</span>
+                <span style={{ color: 'var(--ink-accent, #6366f1)', fontSize: 14, flexShrink: 0, fontWeight: 600 }}>✓</span>
               )}
             </button>
           )

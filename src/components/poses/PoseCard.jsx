@@ -45,7 +45,7 @@ export default function PoseCard({ pose, previewUrl, previewFailed, active, sele
 
   const untagged = pose.tags.length === 0
   const suggestions = (pose.suggested_tags?.length || 0) + (pose.suggested_new_tags?.length || 0)
-  const outline = selected ? '3px solid #6366f1' : active ? '3px solid rgba(99,102,241,0.55)' : hovered ? '3px solid rgba(99,102,241,0.3)' : '3px solid transparent'
+  const outline = selected ? '3px solid #6366f1' : active ? '3px solid rgba(var(--tint, 99,102,241),0.55)' : hovered ? '3px solid rgba(var(--tint, 99,102,241),0.3)' : '3px solid transparent'
   const shownTags = pose.tags.slice(0, 3)
 
   return (
@@ -87,13 +87,13 @@ export default function PoseCard({ pose, previewUrl, previewFailed, active, sele
           )}
           {untagged && (
             <span className="absolute top-2 left-2 text-xs font-medium px-2 py-0.5 rounded-full"
-              style={{ background: 'var(--warning-subtle)', color: '#92400e', border: '1px solid #fcd34d' }}>
+              style={{ background: 'var(--warning-subtle)', color: 'var(--ink-amber, #92400e)', border: '1px solid var(--line-amber, #fcd34d)' }}>
               Untagged
             </span>
           )}
           {!untagged && suggestions > 0 && (
             <span className="absolute top-2 left-2 text-xs font-medium px-2 py-0.5 rounded-full"
-              style={{ background: '#eef2ff', color: '#4338ca', border: '1px solid #c7d2fe' }}>
+              style={{ background: 'var(--fill-indigo, #eef2ff)', color: 'var(--ink-indigo, #4338ca)', border: '1px solid var(--line-indigo, #c7d2fe)' }}>
               {suggestions} suggested
             </span>
           )}

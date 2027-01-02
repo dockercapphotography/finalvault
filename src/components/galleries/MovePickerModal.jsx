@@ -114,7 +114,7 @@ export default function MovePickerModal({
                 <button
                   onClick={() => handleNavigateTo(-1)}
                   className="text-xs flex items-center gap-1"
-                  style={{ color: navStack.length === 0 ? 'var(--text)' : '#6366f1', background: 'none', border: 'none', cursor: navStack.length === 0 ? 'default' : 'pointer', fontWeight: navStack.length === 0 ? 600 : 400 }}
+                  style={{ color: navStack.length === 0 ? 'var(--text)' : 'var(--ink-accent, #6366f1)', background: 'none', border: 'none', cursor: navStack.length === 0 ? 'default' : 'pointer', fontWeight: navStack.length === 0 ? 600 : 400 }}
                 >
                   <Home size={11} />{rootBreadcrumbLabel}
                 </button>
@@ -124,7 +124,7 @@ export default function MovePickerModal({
                     <button
                       onClick={() => handleNavigateTo(i)}
                       className="text-xs"
-                      style={{ color: i === navStack.length - 1 ? 'var(--text)' : '#6366f1', background: 'none', border: 'none', cursor: i === navStack.length - 1 ? 'default' : 'pointer', fontWeight: i === navStack.length - 1 ? 600 : 400, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                      style={{ color: i === navStack.length - 1 ? 'var(--text)' : 'var(--ink-accent, #6366f1)', background: 'none', border: 'none', cursor: i === navStack.length - 1 ? 'default' : 'pointer', fontWeight: i === navStack.length - 1 ? 600 : 400, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                     >
                       {crumb.name}
                     </button>

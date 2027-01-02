@@ -269,7 +269,7 @@ export default function Chat({ comments, canComment, onPost, placeholder, dark, 
           </button>
         </form>
       )}
-      {error && <p role="alert" style={{ fontSize: 12, color: '#ef4444', margin: 0 }}>{error}</p>}
+      {error && <p role="alert" style={{ fontSize: 12, color: 'var(--ink-red, #ef4444)', margin: 0 }}>{error}</p>}
     </div>
   )
 }

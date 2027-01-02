@@ -33,9 +33,9 @@ export default function SelectionBar({ count, total, onAll, onDone, actions }) {
   return createPortal(
     <>
       <div className="fixed top-0 left-0 right-0 z-40 flex items-center h-12" style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)', color: 'var(--text)' }} data-testid="selection-top">
-        <span className="flex-1 min-w-0">{count < total && <button type="button" onClick={onAll} className="h-12 px-4 text-base font-medium" style={{ ...plain, color: 'var(--accent)' }}>All</button>}</span>
+        <span className="flex-1 min-w-0">{count < total && <button type="button" onClick={onAll} className="h-12 px-4 text-base font-medium" style={{ ...plain, color: 'var(--accent-ink, var(--accent))' }}>All</button>}</span>
         <b className="text-base font-semibold" aria-live="polite">{count ? `${count} selected` : 'Select photos'}</b>
-        <span className="flex-1 min-w-0 text-right"><button type="button" onClick={onDone} className="h-12 px-4 text-base font-semibold" style={{ ...plain, color: 'var(--accent)' }}>Done</button></span>
+        <span className="flex-1 min-w-0 text-right"><button type="button" onClick={onDone} className="h-12 px-4 text-base font-semibold" style={{ ...plain, color: 'var(--accent-ink, var(--accent))' }}>Done</button></span>
       </div>
       <div role="toolbar" aria-label="Selected photos" data-testid="selection-bar" className="fixed bottom-0 left-0 right-0 z-40 flex"
         style={{ background: 'var(--surface)', borderTop: '1px solid var(--border)', height: `calc(60px + ${BOTTOM_INSET})`, paddingBottom: BOTTOM_INSET }}>

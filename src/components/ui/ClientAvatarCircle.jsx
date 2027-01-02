@@ -52,7 +52,7 @@ export default function ClientAvatarCircle({ client, size = 24, soft = false }) 
     return () => { cancelled = true }
   }, [client.avatar_r2_key])
 
-  const color = soft ? { bg: 'rgba(99,102,241,0.12)', color: '#4338ca' } : avatarColor(client.email || `${client.first_name} ${client.last_name}`)
+  const color = soft ? { bg: 'rgba(var(--tint, 99,102,241),0.12)', color: 'var(--ink-indigo, #4338ca)' } : avatarColor(client.email || `${client.first_name} ${client.last_name}`)
 
   if (url) {
     return (

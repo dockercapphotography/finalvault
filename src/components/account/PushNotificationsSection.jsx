@@ -224,7 +224,7 @@ export default function PushNotificationsSection({ photographerId, onSaveState }
         </>
       )}
 
-      {error && <p className="text-xs mt-2" style={{ color: 'var(--error, #e5484d)' }}>{error}</p>}
+      {error && <p className="text-xs mt-2" style={{ color: 'var(--error, var(--ink-red, #e5484d))' }}>{error}</p>}
 
       {isIOS() && !isInstalledStandalone() && (
         <div className="rounded-xl px-4 py-3 mt-3 flex items-start gap-2.5" style={{ background: 'var(--surface)' }}>

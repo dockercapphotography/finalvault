@@ -99,7 +99,7 @@ export default function WatermarkCard({ watermark, isActive, onSetActive, onUpda
         <div className="flex items-center gap-2">
           {isActive
             ? <span className="text-xs px-2 py-0.5 rounded-full font-medium"
-                style={{ background: 'rgba(99,102,241,0.1)', color: '#6366f1' }}>Active</span>
+                style={{ background: 'rgba(var(--tint, 99,102,241),0.1)', color: 'var(--ink-accent, #6366f1)' }}>Active</span>
             : <button onClick={() => onSetActive(watermark.id)}
                 className="text-xs flex items-center gap-1"
                 style={{ color: 'var(--text-muted)' }}
@@ -186,8 +186,8 @@ export default function WatermarkCard({ watermark, isActive, onSetActive, onUpda
                 className="text-xs py-1.5 px-2 rounded-lg transition-all"
                 style={{
                   border: position === p.id ? '1.5px solid #6366f1' : '1.5px solid var(--border)',
-                  background: position === p.id ? 'rgba(99,102,241,0.08)' : 'var(--bg-subtle)',
-                  color: position === p.id ? '#6366f1' : 'var(--text-muted)',
+                  background: position === p.id ? 'rgba(var(--tint, 99,102,241),0.08)' : 'var(--bg-subtle)',
+                  color: position === p.id ? 'var(--ink-accent, #6366f1)' : 'var(--text-muted)',
                   cursor: 'pointer',
                 }}>
                 {p.label}

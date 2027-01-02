@@ -181,7 +181,7 @@ export default function FolderCombobox({
       {canCreate && (
         <button type="button" disabled={busy} data-testid="folder-combobox-create"
           onMouseDown={e => e.preventDefault()} onClick={() => choose({ create: true })} onMouseEnter={() => setActive(shown.length)}
-          style={{ ...rowStyle(active === shown.length), color: '#6366f1', borderTop: shown.length > 0 ? '1px solid var(--border)' : 'none' }}>
+          style={{ ...rowStyle(active === shown.length), color: 'var(--ink-accent, #6366f1)', borderTop: shown.length > 0 ? '1px solid var(--border)' : 'none' }}>
           <FolderPlus size={12} style={{ flexShrink: 0 }} />
           <span className="truncate">Create folder “{q}”</span>
         </button>
@@ -201,7 +201,7 @@ export default function FolderCombobox({
           <span key={f.id} data-testid="folder-chip" style={{
             display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, padding: '2px 4px 2px 8px',
             minHeight: isPhone ? 28 : undefined,
-            borderRadius: 6, background: 'rgba(99,102,241,0.08)', border: '1px solid #c7d2fe', color: '#3730a3',
+            borderRadius: 6, background: 'rgba(var(--tint, 99,102,241),0.08)', border: '1px solid var(--line-indigo, #c7d2fe)', color: 'var(--ink-indigo, #3730a3)',
           }}>
             <Folder size={11} style={{ flexShrink: 0 }} />
             {f.name}
@@ -216,7 +216,7 @@ export default function FolderCombobox({
         ))}
         {selected.length > maxChips && (
           <button type="button" data-testid="folder-chips-toggle" onClick={e => { e.stopPropagation(); setShowAll(v => !v) }}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: '#6366f1', padding: '2px 4px' }}>
+            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: 'var(--ink-accent, #6366f1)', padding: '2px 4px' }}>
             {showAll ? 'Show fewer' : `+${selected.length - maxChips} more`}
           </button>
         )}

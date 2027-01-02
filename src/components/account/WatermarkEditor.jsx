@@ -101,7 +101,7 @@ export default function WatermarkEditor({ userId, watermark, active, samples, on
             <div role="group" aria-label="Position" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 48px)', gridAutoRows: 40, gap: 6 }}>
               {PLACES.map(([id, name, c, r]) => {
                 const on = w.position === id
-                return <button key={id} type="button" aria-label={name} title={name} aria-pressed={on} onClick={() => set({ position: id })} className="flex items-center justify-center rounded-lg" style={{ gridColumn: c, gridRow: r, border: on ? '2px solid var(--accent)' : '1px solid var(--border-strong)', background: on ? 'rgba(99,102,241,0.1)' : 'var(--surface)', cursor: 'pointer' }}><span style={{ width: 8, height: 8, borderRadius: '50%', background: on ? 'var(--accent)' : 'var(--text-muted)' }} /></button>
+                return <button key={id} type="button" aria-label={name} title={name} aria-pressed={on} onClick={() => set({ position: id })} className="flex items-center justify-center rounded-lg" style={{ gridColumn: c, gridRow: r, border: on ? '2px solid var(--accent)' : '1px solid var(--border-strong)', background: on ? 'rgba(var(--tint, 99,102,241),0.1)' : 'var(--surface)', cursor: 'pointer' }}><span style={{ width: 8, height: 8, borderRadius: '50%', background: on ? 'var(--accent)' : 'var(--text-muted)' }} /></button>
               })}
             </div>
           </div>

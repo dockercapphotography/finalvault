@@ -20,12 +20,12 @@ import { getFinancials, financialStatus, inDateFilter, DATE_PRESETS } from '../u
 // booth.
 
 const STATUS_OPTIONS = [
-  { value: 'draft', label: 'Draft', color: '#6b7280' },
-  { value: 'unpaid', label: 'Unpaid', color: '#ef4444' },
-  { value: 'partial', label: 'Partly paid', color: '#f97316' },
-  { value: 'overdue', label: 'Overdue', color: '#ef4444' },
-  { value: 'paid', label: 'Paid', color: '#10b981' },
-  { value: 'void', label: 'Void', color: '#6b7280' },
+  { value: 'draft', label: 'Draft', color: 'var(--ink-gray, #6b7280)' },
+  { value: 'unpaid', label: 'Unpaid', color: 'var(--ink-red, #ef4444)' },
+  { value: 'partial', label: 'Partly paid', color: 'var(--ink-orange, #f97316)' },
+  { value: 'overdue', label: 'Overdue', color: 'var(--ink-red, #ef4444)' },
+  { value: 'paid', label: 'Paid', color: 'var(--ink-green, #10b981)' },
+  { value: 'void', label: 'Void', color: 'var(--ink-gray, #6b7280)' },
 ]
 
 const SORT_OPTIONS = [
@@ -76,11 +76,11 @@ function InvoiceRow({ row, first, onOpen, onPay, paying }) {
 
   let rightDetail = null
   if (isVoid) rightDetail = <span style={{ color: 'var(--text-muted)' }}>Void</span>
-  else if (row.payment_status === 'paid') rightDetail = <span style={{ color: '#10b981' }}>Paid in full</span>
+  else if (row.payment_status === 'paid') rightDetail = <span style={{ color: 'var(--ink-green, #10b981)' }}>Paid in full</span>
   else if (row.status === 'draft') rightDetail = <span style={{ color: 'var(--text-muted)' }}>Not sent</span>
   else {
     rightDetail = (
-      <span style={{ color: row.is_overdue ? '#ef4444' : 'var(--text-muted)' }}>
+      <span style={{ color: row.is_overdue ? 'var(--ink-red, #ef4444)' : 'var(--text-muted)' }}>
         {formatMoney(row.balance_due)} due{row.next_due_date ? ` ${formatInvoiceDate(row.next_due_date, { month: 'short', day: 'numeric' })}` : ''}
       </span>
     )
@@ -95,7 +95,7 @@ function InvoiceRow({ row, first, onOpen, onPay, paying }) {
       className="flex-1 min-w-0 flex items-center gap-3 px-4 py-3.5 text-left"
       style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
       <div className="hidden sm:flex w-9 h-9 rounded-full items-center justify-center shrink-0"
-        style={{ background: st.color + '18', color: st.color }}>
+        style={{ background: `color-mix(in srgb, ${st.color} 9.4%, transparent)`, color: st.color }}>
         <Receipt size={16} />
       </div>
 
@@ -106,7 +106,7 @@ function InvoiceRow({ row, first, onOpen, onPay, paying }) {
           <span className="shrink-0"><Pill label={st.label} color={st.color} /></span>
           {showPaidPill && (
             <span className="shrink-0 hidden sm:inline">
-              <Pill label={row.payment_status === 'paid' ? 'Paid' : 'Partly paid'} color={row.payment_status === 'paid' ? '#10b981' : '#f97316'} />
+              <Pill label={row.payment_status === 'paid' ? 'Paid' : 'Partly paid'} color={row.payment_status === 'paid' ? 'var(--ink-green, #10b981)' : 'var(--ink-orange, #f97316)'} />
             </span>
           )}
         </div>
@@ -280,7 +280,7 @@ export default function Financials({ session }) {
       )}
 
       {error && (
-        <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--danger-subtle)', color: 'var(--danger)', border: '1px solid var(--danger)' }}>
+        <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--danger-subtle)', color: 'var(--danger)', border: '1px solid var(--line-red, var(--danger))' }}>
           Failed to load invoices: {error}
         </div>
       )}
@@ -300,13 +300,13 @@ export default function Financials({ session }) {
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" data-testid="financials-summary">
             <SummaryCard label={`Collected in ${summary.year}`} value={formatMoney(summary.collected)}
-              detail={plural(summary.collectedCount, 'payment')} tone="#10b981" testId="financials-collected"
+              detail={plural(summary.collectedCount, 'payment')} tone="var(--ink-green, #10b981)" testId="financials-collected"
               onClick={payments.length > 0 ? () => setShowExport(true) : undefined} />
             <SummaryCard label="Outstanding" value={formatMoney(summary.outstanding)}
               detail={plural(summary.openCount, 'sent invoice')} testId="financials-outstanding"
               onClick={() => toggleQuickFilter(['unpaid', 'partial'])} active={isQuick(['unpaid', 'partial'])} />
             <SummaryCard label="Overdue" value={formatMoney(summary.overdue)}
-              detail={plural(summary.overdueCount, 'invoice')} tone={summary.overdueCount ? '#ef4444' : undefined} testId="financials-overdue"
+              detail={plural(summary.overdueCount, 'invoice')} tone={summary.overdueCount ? 'var(--ink-red, #ef4444)' : undefined} testId="financials-overdue"
               onClick={() => toggleQuickFilter(['overdue'])} active={isQuick(['overdue'])} />
             <SummaryCard label="Drafts" value={String(summary.draftCount)}
               detail={summary.draftCount ? `${formatMoney(summary.drafts)} not sent yet` : 'Nothing waiting'} testId="financials-drafts"
@@ -317,7 +317,7 @@ export default function Financials({ session }) {
             <div className="py-12 text-center">
               <p className="text-sm" style={{ color: 'var(--text-muted)', margin: 0 }}>No invoices match these filters.</p>
               <button onClick={clearAll} className="text-sm mt-2"
-                style={{ color: '#6366f1', background: 'none', border: 'none', cursor: 'pointer' }}>
+                style={{ color: 'var(--ink-accent, #6366f1)', background: 'none', border: 'none', cursor: 'pointer' }}>
                 Clear filters
               </button>
             </div>

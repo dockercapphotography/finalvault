@@ -102,7 +102,7 @@ export default function GalleryPeople() {
         <div className="flex-1" style={{ minWidth: 240 }}>
           <h1 className="text-xl font-semibold" style={{ margin: 0 }}>{!delivery ? 'Send photos to the people in them' : sending ? 'Send to everyone' : 'Whose photos are these?'}</h1>
           {delivery && <p className="text-sm" data-testid="people-about" style={{ margin: '4px 0 0', color: 'var(--text-secondary)' }}>{about}. {count(images.length)}, {has} matched to {holders === 1 ? '1 person' : `${holders} people`}.{' '}
-            {!anySent && !busy && <button type="button" onClick={() => setChanging(!changing)} style={{ padding: 0, border: 'none', background: 'none', color: 'var(--accent)' }}>Change</button>}</p>}
+            {!anySent && !busy && <button type="button" onClick={() => setChanging(!changing)} style={{ padding: 0, border: 'none', background: 'none', color: 'var(--accent-ink, var(--accent))' }}>Change</button>}</p>}
         </div>
         {delivery && !changing && (sending
           ? <Button variant="secondary" onClick={() => go(null)} disabled={busy}>Back to the photos</Button>

@@ -8,17 +8,17 @@ import { formatDate } from '../../utils/formatters.js'
 import { getBellNotificationPreferences } from '../../utils/push.js'
 
 const ACTION_CONFIG = {
-  view:            { Icon: Eye,           color: '#6366f1', bg: '#6366f115' },
-  download_single: { Icon: Download,      color: '#0ea5e9', bg: '#0ea5e915' },
-  download_all:    { Icon: Package,       color: '#0ea5e9', bg: '#0ea5e915' },
-  favorite:        { Icon: Heart,         color: '#f43f5e', bg: '#f43f5e15' },
-  unfavorite:      { Icon: HeartOff,      color: '#94a3b8', bg: '#94a3b815' },
-  comment:         { Icon: MessageCircle, color: '#10b981', bg: '#10b98115' },
-  slot_claimed:    { Icon: CalendarCheck,  color: '#6366f1', bg: '#6366f115' },
-  testimonial_submitted: { Icon: MessageSquareQuote, color: '#d97706', bg: '#d9770615' },
-  shot_list_activity: { Icon: ListChecks, color: '#6366f1', bg: '#6366f115' },
-  order_placed:    { Icon: ShoppingBag,   color: '#6366f1', bg: '#6366f115' },
-  message:         { Icon: MessageSquare, color: '#6366f1', bg: '#6366f115' },
+  view:            { Icon: Eye,           color: 'var(--ink-accent, #6366f1)', bg: '#6366f115' },
+  download_single: { Icon: Download,      color: 'var(--ink-blue, #0ea5e9)', bg: '#0ea5e915' },
+  download_all:    { Icon: Package,       color: 'var(--ink-blue, #0ea5e9)', bg: '#0ea5e915' },
+  favorite:        { Icon: Heart,         color: 'var(--ink-rose, #f43f5e)', bg: '#f43f5e15' },
+  unfavorite:      { Icon: HeartOff,      color: 'var(--ink-faint, #94a3b8)', bg: '#94a3b815' },
+  comment:         { Icon: MessageCircle, color: 'var(--ink-green, #10b981)', bg: '#10b98115' },
+  slot_claimed:    { Icon: CalendarCheck,  color: 'var(--ink-accent, #6366f1)', bg: '#6366f115' },
+  testimonial_submitted: { Icon: MessageSquareQuote, color: 'var(--ink-amber, #d97706)', bg: '#d9770615' },
+  shot_list_activity: { Icon: ListChecks, color: 'var(--ink-accent, #6366f1)', bg: '#6366f115' },
+  order_placed:    { Icon: ShoppingBag,   color: 'var(--ink-accent, #6366f1)', bg: '#6366f115' },
+  message:         { Icon: MessageSquare, color: 'var(--ink-accent, #6366f1)', bg: '#6366f115' },
 }
 
 // notifications.type -> bell_notification_preferences column.
@@ -431,7 +431,7 @@ function NotificationPanel({ groups, loading, items, onClose, onNavigate, pendin
         {pendingContracts.length > 0 && (
           <div>
             <div className="px-4 py-2 text-xs font-semibold sticky top-0"
-              style={{ color: '#6366f1', background: 'rgba(99,102,241,0.06)', borderBottom: '1px solid var(--border)' }}>
+              style={{ color: 'var(--ink-accent, #6366f1)', background: 'rgba(var(--tint, 99,102,241),0.06)', borderBottom: '1px solid var(--border)' }}>
               Needs your signature
             </div>
             {pendingContracts.map(c => (
@@ -441,8 +441,8 @@ function NotificationPanel({ groups, loading, items, onClose, onNavigate, pendin
                 onMouseEnter={e => e.currentTarget.style.background = 'var(--surface-raised)'}
                 onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
                 <div className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center"
-                  style={{ background: 'rgba(99,102,241,0.12)' }}>
-                  <FileText size={14} style={{ color: '#6366f1' }} />
+                  style={{ background: 'rgba(var(--tint, 99,102,241),0.12)' }}>
+                  <FileText size={14} style={{ color: 'var(--ink-accent, #6366f1)' }} />
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm leading-snug" style={{ color: 'var(--text)' }}>

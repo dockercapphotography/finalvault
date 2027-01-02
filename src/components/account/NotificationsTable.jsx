@@ -155,7 +155,7 @@ export default function NotificationsTable({ user, onSaveState }) {
                 <div className="flex flex-wrap gap-2 mt-2">
                   {ways(row).map(([way, key, Icon, name]) => {
                     const on = isOn(way, key)
-                    return <button key={way} type="button" aria-pressed={on} aria-label={`${row[0]}: ${name}`} onClick={() => change(way, key, !on)} className="flex items-center gap-1.5 rounded-lg px-3 text-sm font-medium" style={{ height: 38, border: `1px solid ${on ? 'var(--accent)' : 'var(--border-strong)'}`, background: on ? 'rgba(99,102,241,0.1)' : 'var(--surface)', color: on ? '#4338ca' : 'var(--text-secondary)' }}><Icon size={15} />{name}</button>
+                    return <button key={way} type="button" aria-pressed={on} aria-label={`${row[0]}: ${name}`} onClick={() => change(way, key, !on)} className="flex items-center gap-1.5 rounded-lg px-3 text-sm font-medium" style={{ height: 38, border: `1px solid ${on ? 'var(--accent)' : 'var(--border-strong)'}`, background: on ? 'rgba(var(--tint, 99,102,241),0.1)' : 'var(--surface)', color: on ? 'var(--ink-indigo, #4338ca)' : 'var(--text-secondary)' }}><Icon size={15} />{name}</button>
                   })}
                 </div>
               </div>

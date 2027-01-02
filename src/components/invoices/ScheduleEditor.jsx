@@ -128,12 +128,12 @@ export default function ScheduleEditor({ rows, onChange, totalCents, enabled, on
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3" style={{ borderTop: '1px solid var(--border)' }}>
             {!disabled ? (
               <button type="button" onClick={() => onChange(addRow(rows))} data-testid="schedule-add"
-                className="flex items-center gap-1.5 text-sm font-medium" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: '#6366f1' }}>
+                className="flex items-center gap-1.5 text-sm font-medium" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--ink-accent, #6366f1)' }}>
                 <Plus size={14} />Add installment
               </button>
             ) : <span />}
             {problems.length === 0 ? (
-              <span className="flex items-center gap-1.5 text-sm" style={{ color: '#10b981' }}>
+              <span className="flex items-center gap-1.5 text-sm" style={{ color: 'var(--ink-green, #10b981)' }}>
                 <Check size={14} />Adds up to {formatCents(sum)}
               </span>
             ) : (

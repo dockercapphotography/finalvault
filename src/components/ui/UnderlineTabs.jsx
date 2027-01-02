@@ -7,7 +7,7 @@ export default function UnderlineTabs({ tabs, active, onChange, label }) {
         const on = t.id === active
         return (
           <button key={t.id} type="button" role="tab" aria-selected={on} onClick={() => onChange(t.id)} className="px-3 sm:px-4 py-2.5 text-sm font-medium whitespace-nowrap"
-            style={{ color: on ? '#6366f1' : 'var(--text-muted)', background: 'none', border: 'none', borderBottom: `2px solid ${on ? '#6366f1' : 'transparent'}`, cursor: 'pointer' }}>{t.label}</button>
+            style={{ color: on ? 'var(--ink-accent, #6366f1)' : 'var(--text-muted)', background: 'none', border: 'none', borderBottom: `2px solid ${on ? '#6366f1' : 'transparent'}`, cursor: 'pointer' }}>{t.label}</button>
         )
       })}
     </div>

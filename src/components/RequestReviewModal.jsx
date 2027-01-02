@@ -189,7 +189,7 @@ export default function RequestReviewModal({ client, session, existing, onClose,
 
           <div className="px-6 py-5 space-y-4 overflow-y-auto flex-1">
             {!client.email && (
-              <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--warning-subtle)', color: 'var(--warning)', border: '1px solid var(--warning)' }}>
+              <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--warning-subtle)', color: 'var(--warning)', border: '1px solid var(--line-amber, var(--warning))' }}>
                 This client has no email address. {isEdit ? 'Save changes and share the link another way.' : 'Use Copy link to send it another way.'}
               </div>
             )}

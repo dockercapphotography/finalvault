@@ -47,14 +47,14 @@ export default function GalleryCommentCards({ galleryId }) {
               </div>
             </div>
             <Link to={`/messages/gallery:${galleryId}`} data-testid="gallery-card-open-messages"
-              style={{ fontSize: 13.5, fontWeight: 600, color: '#6366f1', textDecoration: 'none', whiteSpace: 'nowrap' }}>Open in Messages</Link>
+              style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ink-accent, #6366f1)', textDecoration: 'none', whiteSpace: 'nowrap' }}>Open in Messages</Link>
           </div>
           <Chat testId="gallery-card-chat" itemTestId="gallery-card-message" comments={toChat(t.cs)} maxHeight={320}
             canComment placeholder={t.image ? 'Write a reply…' : 'Message about the whole gallery…'} studioName="You" avatarUrl={() => null}
             onPost={async text => { await addPhotographerReply(galleryId, t.key === 'gallery' ? null : t.key, text); await reload() }} />
         </section>
       ))}
-      {error && <p role="alert" style={{ margin: 0, fontSize: 12, color: '#ef4444' }}>{error}</p>}
+      {error && <p role="alert" style={{ margin: 0, fontSize: 12, color: 'var(--ink-red, #ef4444)' }}>{error}</p>}
     </div>
   )
 }

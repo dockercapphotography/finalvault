@@ -60,7 +60,7 @@ export default function SearchSelect({
               disabled={o.disabled}
               className="w-full flex items-center gap-3 px-4 py-2.5 text-left"
               style={{
-                background: value === o.id ? 'rgba(99,102,241,0.07)' : 'transparent',
+                background: value === o.id ? 'rgba(var(--tint, 99,102,241),0.07)' : 'transparent',
                 border: 'none',
                 borderBottom: i < filtered.length - 1 ? '1px solid var(--border)' : 'none',
                 cursor: o.disabled ? 'not-allowed' : 'pointer',
@@ -68,10 +68,10 @@ export default function SearchSelect({
                 display: 'flex',
               }}
               onMouseEnter={e => { if (!o.disabled && value !== o.id) e.currentTarget.style.background = 'var(--surface-raised)' }}
-              onMouseLeave={e => { e.currentTarget.style.background = value === o.id ? 'rgba(99,102,241,0.07)' : 'transparent' }}
+              onMouseLeave={e => { e.currentTarget.style.background = value === o.id ? 'rgba(var(--tint, 99,102,241),0.07)' : 'transparent' }}
             >
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium truncate" style={{ color: value === o.id ? '#6366f1' : 'var(--text)' }}>
+                <p className="text-sm font-medium truncate" style={{ color: value === o.id ? 'var(--ink-accent, #6366f1)' : 'var(--text)' }}>
                   {o.label}
                 </p>
                 {o.sublabel && (

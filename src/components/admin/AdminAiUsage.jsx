@@ -117,8 +117,8 @@ export default function AdminAiUsage() {
                 ? { background: 'rgba(217,119,6,0.08)', border: '1px solid rgba(217,119,6,0.35)' }
                 : { background: 'rgba(22,163,74,0.08)', border: '1px solid rgba(22,163,74,0.35)' }}>
               {daysOver
-                ? <AlertTriangle size={20} style={{ color: '#b45309', flexShrink: 0, marginTop: 1 }} />
-                : <CheckCircle2 size={20} style={{ color: '#15803d', flexShrink: 0, marginTop: 1 }} />}
+                ? <AlertTriangle size={20} style={{ color: 'var(--ink-amber, #b45309)', flexShrink: 0, marginTop: 1 }} />
+                : <CheckCircle2 size={20} style={{ color: 'var(--ink-green, #15803d)', flexShrink: 0, marginTop: 1 }} />}
               <div>
                 <p className="text-sm font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
                   {daysOver

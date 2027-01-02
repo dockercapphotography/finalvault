@@ -179,11 +179,11 @@ export default function TagInput({ value = [], onChange, allTags = [], placehold
         }}
       >
         {value.map(tag => {
-          const color = tagColors[tag] || '#6366f1'
+          const color = tagColors[tag] || 'var(--ink-accent, #6366f1)'
           return (
             <span key={tag} style={{
               display: 'inline-flex', alignItems: 'center', gap: 3,
-              background: color + '22', color: color,
+              background: `color-mix(in srgb, ${color} 13.3%, transparent)`, color: color,
               fontSize: 12, padding: '2px 8px', borderRadius: 20,
               border: `0.5px solid ${color}44`,
             }}>
@@ -248,7 +248,7 @@ export default function TagInput({ value = [], onChange, allTags = [], placehold
                   padding: '8px 12px', background: i === activeIndex ? 'var(--surface-raised)' : 'transparent',
                   border: 'none', borderBottom: i < dropdownItems.length - 1 ? '1px solid var(--border)' : 'none',
                   cursor: 'pointer', textAlign: 'left', fontSize: 13,
-                  color: isCreate ? '#6366f1' : 'var(--text)',
+                  color: isCreate ? 'var(--ink-accent, #6366f1)' : 'var(--text)',
                 }}>
                 {isCreate
                   ? <><span style={{ fontSize: 15, lineHeight: 1 }}>+</span> Create "{label}"</>
@@ -263,8 +263,8 @@ export default function TagInput({ value = [], onChange, allTags = [], placehold
       )}
       {!phoneSheet && similar && (
         <div data-testid="tag-similar" style={{
-          marginTop: 6, padding: '8px 10px', borderRadius: 8, border: '1px solid #c7d2fe',
-          background: 'rgba(99,102,241,0.08)', fontSize: 13, color: 'var(--text)',
+          marginTop: 6, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--line-indigo, #c7d2fe)',
+          background: 'rgba(var(--tint, 99,102,241),0.08)', fontSize: 13, color: 'var(--text)',
         }}>
           <p style={{ margin: '0 0 6px' }}>“{similar.tag}” looks like {similar.options.length === 1 ? 'a tag you already have' : 'tags you already have'}. Use {similar.options.length === 1 ? 'that one' : 'one of them'} instead?</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>

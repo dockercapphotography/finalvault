@@ -51,14 +51,14 @@ export default function LogPaymentModal({
                 return (
                   <button key={s.label} type="button" aria-pressed={on} onClick={() => setAmount(centsToInput(s.cents))}
                     className="text-xs font-medium px-2.5 rounded-full"
-                    style={{ height: 30, border: `1px solid ${on ? '#6366f1' : 'var(--border)'}`, background: on ? 'rgba(99,102,241,0.1)' : 'var(--surface)', color: on ? '#6366f1' : 'var(--text)', cursor: 'pointer' }}>
+                    style={{ height: 30, border: `1px solid ${on ? '#6366f1' : 'var(--border)'}`, background: on ? 'rgba(var(--tint, 99,102,241),0.1)' : 'var(--surface)', color: on ? 'var(--ink-accent, #6366f1)' : 'var(--text)', cursor: 'pointer' }}>
                     {s.label} · {formatCents(s.cents)}
                   </button>
                 )
               })}
             </div>
           )}
-          {over && <p className="text-xs mt-1.5" style={{ margin: '6px 0 0', color: '#d97706' }}>That's more than the {formatCents(balanceCents)} balance.</p>}
+          {over && <p className="text-xs mt-1.5" style={{ margin: '6px 0 0', color: 'var(--ink-amber, #d97706)' }}>That's more than the {formatCents(balanceCents)} balance.</p>}
         </div>
 
         <div className="grid grid-cols-2 gap-3">

@@ -8,7 +8,7 @@ export default function Button({
     primary:   { background: 'var(--accent)', color: 'var(--accent-fg)', border: 'none', cursor: disabled ? 'not-allowed' : 'pointer' },
     secondary: { background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border-strong)', cursor: disabled ? 'not-allowed' : 'pointer' },
     ghost:     { background: 'transparent', color: 'var(--text-secondary)', border: 'none', cursor: disabled ? 'not-allowed' : 'pointer' },
-    danger:    { background: 'var(--danger-subtle)', color: 'var(--danger)', border: '1px solid var(--danger)', cursor: disabled ? 'not-allowed' : 'pointer' },
+    danger:    { background: 'var(--danger-subtle)', color: 'var(--danger)', border: '1px solid var(--line-red, var(--danger))', cursor: disabled ? 'not-allowed' : 'pointer' },
   }
 
   const sizes = {

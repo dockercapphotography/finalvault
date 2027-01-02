@@ -834,9 +834,9 @@ export default function GalleryDetail() {
                       key={gc.client_id}
                       onClick={() => navigate(`/clients/${gc.client_id}`)}
                       className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-md"
-                      style={{ background: 'rgba(99,102,241,0.1)', color: '#6366f1', border: 'none', cursor: 'pointer' }}
-                      onMouseEnter={e => e.currentTarget.style.background = 'rgba(99,102,241,0.18)'}
-                      onMouseLeave={e => e.currentTarget.style.background = 'rgba(99,102,241,0.1)'}
+                      style={{ background: 'rgba(var(--tint, 99,102,241),0.1)', color: 'var(--ink-accent, #6366f1)', border: 'none', cursor: 'pointer' }}
+                      onMouseEnter={e => e.currentTarget.style.background = 'rgba(var(--tint, 99,102,241),0.18)'}
+                      onMouseLeave={e => e.currentTarget.style.background = 'rgba(var(--tint, 99,102,241),0.1)'}
                     >
                       <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                       {gc.clients.first_name} {gc.clients.last_name}
@@ -1039,7 +1039,7 @@ export default function GalleryDetail() {
                             onMouseEnter={e => e.currentTarget.style.background = 'var(--surface-raised)'}
                             onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
                             {label}
-                            {viewSize === val && <Check size={13} style={{ color: '#6366f1' }} />}
+                            {viewSize === val && <Check size={13} style={{ color: 'var(--ink-accent, #6366f1)' }} />}
                           </button>
                         ))}
                         <div className="px-3 py-2" style={{ borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
@@ -1081,7 +1081,7 @@ export default function GalleryDetail() {
           </div>
 
           {storageError && (
-            <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', color: '#ef4444' }}>
+            <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', color: 'var(--ink-red, #ef4444)' }}>
               <span className="font-medium">Storage limit reached. </span>{storageError.replace('Not enough storage. ', '')}
             </div>
           )}
@@ -1190,7 +1190,7 @@ export default function GalleryDetail() {
           style={{ background: 'rgba(0,0,0,0.4)' }}
           onClick={() => setConfirmDeleteSetId(null)}>
           <div className="rounded-2xl p-5 space-y-3 max-w-xs w-full"
-            style={{ background: 'var(--surface)', border: '1px solid var(--danger)' }}
+            style={{ background: 'var(--surface)', border: '1px solid var(--line-red, var(--danger))' }}
             onClick={e => e.stopPropagation()}>
             <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>
               Delete "{sets.find(s => s.id === confirmDeleteSetId)?.name}"?
@@ -1199,7 +1199,7 @@ export default function GalleryDetail() {
             <div className="flex gap-2 pt-1">
               <button onClick={() => handleDeleteSet(confirmDeleteSetId)}
                 className="text-sm px-4 py-2 rounded-xl font-medium"
-                style={{ background: 'var(--danger)', color: '#fff', cursor: 'pointer' }}>Delete</button>
+                style={{ background: 'var(--fill-danger, var(--danger))', color: '#fff', cursor: 'pointer' }}>Delete</button>
               <button onClick={() => setConfirmDeleteSetId(null)}
                 className="text-sm px-4 py-2 rounded-xl"
                 style={{ background: 'var(--surface-raised)', color: 'var(--text)', cursor: 'pointer' }}>Cancel</button>
@@ -1295,7 +1295,7 @@ export default function GalleryDetail() {
                   <p className="font-semibold text-sm" style={{ color: '#f0f0f0' }}>
                     We're preparing your download
                   </p>
-                  <p className="text-xs" style={{ color: '#9ca3af' }}>
+                  <p className="text-xs" style={{ color: 'var(--ink-faint, #9ca3af)' }}>
                     This gallery is large enough that we'll email you when it's ready. You can close this window.
                   </p>
                 </div>
@@ -1304,19 +1304,19 @@ export default function GalleryDetail() {
             <>
             <div className="flex flex-col items-center gap-3 pt-1">
               <div className="w-12 h-12 rounded-full flex items-center justify-center"
-                style={{ background: 'rgba(99,102,241,0.1)' }}>
+                style={{ background: 'rgba(var(--tint, 99,102,241),0.1)' }}>
                 {zipProgress.hires && zipProgress.current < zipProgress.total ? (
                   <div className="w-5 h-5 border-2 rounded-full animate-spin"
                     style={{ borderColor: '#6366f1', borderTopColor: 'transparent' }} />
                 ) : (
-                  <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6366f1" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--ink-accent, #6366f1)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 )}
               </div>
               <div className="text-center space-y-1">
                 <p className="font-semibold text-sm" style={{ color: '#f0f0f0' }}>
                   {zipProgress.current >= zipProgress.total ? 'Download ready!' : zipProgress.hires ? 'Preparing your download…' : 'Processing photos…'}
                 </p>
-                <p className="text-xs" style={{ color: '#9ca3af' }}>
+                <p className="text-xs" style={{ color: 'var(--ink-faint, #9ca3af)' }}>
                   {zipProgress.current >= zipProgress.total
                     ? 'Your ZIP file is downloading now.'
                     : zipProgress.hires
@@ -1331,13 +1331,13 @@ export default function GalleryDetail() {
                   <div className="h-full rounded-full transition-all duration-300"
                     style={{ width: `${zipProgress.total > 0 ? Math.round((zipProgress.current / zipProgress.total) * 100) : 0}%`, background: '#6366f1' }} />
                 </div>
-                <div className="flex justify-between text-xs" style={{ color: '#6b7280' }}>
+                <div className="flex justify-between text-xs" style={{ color: 'var(--ink-gray, #6b7280)' }}>
                   <span>{zipProgress.current} of {zipProgress.total} photos</span>
                   <span>{zipProgress.total > 0 ? Math.round((zipProgress.current / zipProgress.total) * 100) : 0}%</span>
                 </div>
               </div>
             )}
-            <p className="text-xs text-center" style={{ color: '#4b5563' }}>Please keep this window open until complete.</p>
+            <p className="text-xs text-center" style={{ color: 'var(--ink-gray, #4b5563)' }}>Please keep this window open until complete.</p>
             </>
             )}
           </div>
@@ -1390,7 +1390,7 @@ export default function GalleryDetail() {
           {galleryFiltersSubScreen === 'sort' && (
             <>
               <div style={{ display: 'flex', alignItems: 'center', padding: '4px 20px 12px', borderBottom: '0.5px solid var(--border)', flexShrink: 0 }}>
-                <button onClick={() => setGalleryFiltersSubScreen(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6366f1', display: 'flex', alignItems: 'center', gap: 2, fontSize: 14, padding: 0, marginRight: 'auto' }}>
+                <button onClick={() => setGalleryFiltersSubScreen(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink-accent, #6366f1)', display: 'flex', alignItems: 'center', gap: 2, fontSize: 14, padding: 0, marginRight: 'auto' }}>
                   <ChevronLeft size={16} /> Back
                 </button>
                 <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--text)', position: 'absolute', left: '50%', transform: 'translateX(-50%)' }}>Sort</span>
@@ -1400,7 +1400,7 @@ export default function GalleryDetail() {
                   style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '13px 20px', borderBottom: '0.5px solid var(--border)', cursor: 'pointer', background: 'none', width: '100%', textAlign: 'left' }}
                   onClick={() => { handleSortChange(val); setGalleryFiltersSubScreen(null) }}>
                   <span style={{ fontSize: 15, color: 'var(--text)' }}>{label}</span>
-                  {sortBy === val && <Check size={14} style={{ color: '#6366f1' }} />}
+                  {sortBy === val && <Check size={14} style={{ color: 'var(--ink-accent, #6366f1)' }} />}
                 </button>
               ))}
             </>
@@ -1408,7 +1408,7 @@ export default function GalleryDetail() {
           {galleryFiltersSubScreen === 'grid' && (
             <>
               <div style={{ display: 'flex', alignItems: 'center', padding: '4px 20px 12px', borderBottom: '0.5px solid var(--border)', flexShrink: 0 }}>
-                <button onClick={() => setGalleryFiltersSubScreen(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6366f1', display: 'flex', alignItems: 'center', gap: 2, fontSize: 14, padding: 0, marginRight: 'auto' }}>
+                <button onClick={() => setGalleryFiltersSubScreen(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink-accent, #6366f1)', display: 'flex', alignItems: 'center', gap: 2, fontSize: 14, padding: 0, marginRight: 'auto' }}>
                   <ChevronLeft size={16} /> Back
                 </button>
                 <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--text)', position: 'absolute', left: '50%', transform: 'translateX(-50%)' }}>Grid size</span>
@@ -1418,7 +1418,7 @@ export default function GalleryDetail() {
                   style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '13px 20px', borderBottom: '0.5px solid var(--border)', cursor: 'pointer', background: 'none', width: '100%', textAlign: 'left' }}
                   onClick={() => { setViewSize(val); setGalleryFiltersSubScreen(null) }}>
                   <span style={{ fontSize: 15, color: 'var(--text)' }}>{label}</span>
-                  {viewSize === val && <Check size={14} style={{ color: '#6366f1' }} />}
+                  {viewSize === val && <Check size={14} style={{ color: 'var(--ink-accent, #6366f1)' }} />}
                 </button>
               ))}
             </>

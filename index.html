@@ -9,6 +9,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0f172a" />
     <title>FinalVault</title>
+    <script>
+      // Dark before the first paint, so the page doesn't flash white. The same rule as src/utils/theme.js.
+      try {
+        var t = localStorage.getItem('fv-theme'), p = location.pathname
+        if ((t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)) &&
+          /^\/($|(galleries|messages|pose-library|pose-pin-reset|bookmarked|account|admin|clients|contracts|sessions|financials|invoices|tools|website)(\/|$))/.test(p) && !/^\/(tools\/booth\/screen|website\/preview)/.test(p)) {
+          document.documentElement.dataset.theme = 'dark'
+          document.documentElement.style.background = '#16181c'
+        }
+      } catch (e) { /* storage blocked */ }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!-- Geist is the app-wide font (index.css); Montserrat is the login wordmark. -->

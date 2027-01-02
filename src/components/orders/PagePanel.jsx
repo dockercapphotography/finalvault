@@ -39,7 +39,7 @@ export default function PagePanel({ page, profile, userId, onPage, onOldPhoto, o
             <Button size="sm" variant="secondary" onClick={() => QRCode.toDataURL(url, { width: 1600, margin: 2, errorCorrectionLevel: 'M' }).then(d => fetch(d)).then(r => r.blob()).then(b => saveBlob(b, 'order_code.png'))}><Download size={14} />Download code</Button>
           </div>
         </div>
-        <a href={url} target="_blank" rel="noreferrer" className="text-sm font-medium" style={{ color: 'var(--accent)', overflowWrap: 'anywhere' }} data-testid="order-url">{url.replace(/^https?:\/\//, '')}</a>
+        <a href={url} target="_blank" rel="noreferrer" className="text-sm font-medium" style={{ color: 'var(--accent-ink, var(--accent))', overflowWrap: 'anywhere' }} data-testid="order-url">{url.replace(/^https?:\/\//, '')}</a>
         <p className="text-xs" style={muted}>This code never changes. You can change items, prices and events without printing it again.</p>
       </PanelSection>
       <PanelSection title="Top of the page">
@@ -49,7 +49,7 @@ export default function PagePanel({ page, profile, userId, onPage, onOldPhoto, o
       <PanelSection title="Ways to pay">
         {ready.map(m => <Toggle key={m.id} label={methodLabel(m.id)} checked={page.methods.includes(m.id)} disabled={on.length === 1 && on[0].id === m.id}
           onChange={yes => onPage({ methods: yes ? [...page.methods, m.id] : page.methods.filter(x => x !== m.id) })} />)}
-        <p className="text-xs" style={muted}>To add more, save your payment links in <Link to="/account?tab=payment" style={{ color: 'var(--accent)' }}>Account, Invoicing</Link>.</p>
+        <p className="text-xs" style={muted}>To add more, save your payment links in <Link to="/account?tab=payment" style={{ color: 'var(--accent-ink, var(--accent))' }}>Account, Invoicing</Link>.</p>
         {venmo && <p className="text-xs rounded-lg px-3 py-2.5" style={{ margin: 0, background: 'var(--surface-raised)', color: 'var(--text)' }}>Your Venmo link can&rsquo;t carry the amount, so customers type it themselves. A link like https://venmo.com/YourUsername fills it in.</p>}
       </PanelSection>
       <PanelSection title="Tips">

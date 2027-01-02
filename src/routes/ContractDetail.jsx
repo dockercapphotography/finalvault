@@ -245,7 +245,7 @@ export default function ContractDetail() {
         <ArrowLeft size={16} />Back
       </button>
       <div className="px-4 py-3 rounded-xl text-sm"
-        style={{ background: 'var(--danger-subtle)', color: 'var(--danger)', border: '1px solid var(--danger)' }}>
+        style={{ background: 'var(--danger-subtle)', color: 'var(--danger)', border: '1px solid var(--line-red, var(--danger))' }}>
         {error || 'Contract not found.'}
       </div>
     </div>
@@ -282,7 +282,7 @@ export default function ContractDetail() {
           </div>
           <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
             {contract.client_id
-              ? <Link to={`/clients/${contract.client_id}`} style={{ color: '#6366f1', textDecoration: 'none' }}>{clientName}</Link>
+              ? <Link to={`/clients/${contract.client_id}`} style={{ color: 'var(--ink-accent, #6366f1)', textDecoration: 'none' }}>{clientName}</Link>
               : clientName}
             {contract.galleries?.title && ` · ${contract.galleries.title}`}
             {contract.sent_at && ` · Sent ${formatDate(contract.sent_at)}`}
@@ -292,10 +292,10 @@ export default function ContractDetail() {
 
       {/* Counter-sign banner */}
       {needsCounterSign && (
-        <div className="rounded-2xl overflow-hidden" style={{ border: '2px solid #6366f1', background: 'rgba(99,102,241,0.05)' }}>
-          <div className="px-5 py-4" style={{ borderBottom: '1px solid rgba(99,102,241,0.2)' }}>
+        <div className="rounded-2xl overflow-hidden" style={{ border: '2px solid #6366f1', background: 'rgba(var(--tint, 99,102,241),0.05)' }}>
+          <div className="px-5 py-4" style={{ borderBottom: '1px solid rgba(var(--tint, 99,102,241),0.2)' }}>
             <div className="flex items-center gap-2 mb-1">
-              <AlertCircle size={16} style={{ color: '#6366f1' }} />
+              <AlertCircle size={16} style={{ color: 'var(--ink-accent, #6366f1)' }} />
               <h3 className="font-semibold text-sm" style={{ color: 'var(--text)' }}>Your counter-signature is needed</h3>
             </div>
             <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
@@ -352,7 +352,7 @@ export default function ContractDetail() {
 
       {/* Fully signed confirmation */}
       {isFullySigned && (
-        <div className="px-5 py-4 rounded-2xl" style={{ background: 'var(--success-subtle)', border: '1px solid var(--success)' }}>
+        <div className="px-5 py-4 rounded-2xl" style={{ background: 'var(--success-subtle)', border: '1px solid var(--line-green, var(--success))' }}>
           <div className="flex items-center gap-2 mb-2">
             <CheckCircle size={16} style={{ color: 'var(--success)' }} />
             <p className="font-semibold text-sm" style={{ color: 'var(--success)' }}>Fully signed</p>
@@ -490,7 +490,7 @@ export default function ContractDetail() {
                 </div>
               ) : (
                 <div className="flex items-center gap-3 px-4 py-3 rounded-xl"
-                  style={{ background: 'var(--danger-subtle)', border: '1px solid var(--danger)' }}>
+                  style={{ background: 'var(--danger-subtle)', border: '1px solid var(--line-red, var(--danger))' }}>
                   <p className="text-sm flex-1 font-medium" style={{ color: 'var(--danger)' }}>
                     Delete this contract? This cannot be undone.
                   </p>

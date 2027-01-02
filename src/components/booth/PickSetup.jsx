@@ -8,7 +8,7 @@ const note = { margin: 0, color: 'var(--text-secondary)' }
 const Box = ({ title, children }) => (
   <div className="flex-1 min-h-0 overflow-y-auto flex p-4">
     <div className="m-auto w-full rounded-2xl p-6 md:p-9 flex flex-col gap-4" style={{ maxWidth: 600, background: 'var(--surface)', border: '1px solid var(--border)' }} data-testid="pick-setup">
-      <Aperture size={32} strokeWidth={1.5} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+      <Aperture size={32} strokeWidth={1.5} style={{ color: 'var(--accent-ink, var(--accent))' }} aria-hidden="true" />
       <h2 className="text-xl font-semibold" style={{ margin: 0, color: 'var(--text)' }}>{title}</h2>
       {children}
     </div>

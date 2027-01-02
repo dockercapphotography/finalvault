@@ -282,7 +282,7 @@ export default function CustomDomainSection({ photographerId }) {
             </div>
             <button
               onClick={() => setConfirmingRemove(true)}
-              style={{ fontSize: 13, fontWeight: 500, padding: '8px 14px', borderRadius: 8, border: '1px solid var(--danger)', background: 'var(--danger-subtle)', color: 'var(--danger)', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}>
+              style={{ fontSize: 13, fontWeight: 500, padding: '8px 14px', borderRadius: 8, border: '1px solid var(--line-red, var(--danger))', background: 'var(--danger-subtle)', color: 'var(--danger)', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}>
               Remove domain
             </button>
           </div>
@@ -338,13 +338,13 @@ export default function CustomDomainSection({ photographerId }) {
               )}
               <button
                 onClick={() => setConfirmingRemove(true)}
-                style={{ fontSize: 13, fontWeight: 500, padding: '8px 14px', borderRadius: 8, border: '1px solid var(--danger)', background: 'var(--danger-subtle)', color: 'var(--danger)', cursor: 'pointer' }}>
+                style={{ fontSize: 13, fontWeight: 500, padding: '8px 14px', borderRadius: 8, border: '1px solid var(--line-red, var(--danger))', background: 'var(--danger-subtle)', color: 'var(--danger)', cursor: 'pointer' }}>
                 Remove domain
               </button>
             </div>
 
             {confirmingRemove && (
-              <div className="mt-3 px-3.5 py-3 rounded-lg" style={{ background: 'var(--danger-subtle)', border: '1px solid var(--danger)' }}>
+              <div className="mt-3 px-3.5 py-3 rounded-lg" style={{ background: 'var(--danger-subtle)', border: '1px solid var(--line-red, var(--danger))' }}>
                 <p className="text-xs mb-2.5" style={{ color: 'var(--danger)' }}>
                   Remove this domain? Client-facing links will switch back to final-vault.app.
                 </p>
@@ -352,7 +352,7 @@ export default function CustomDomainSection({ photographerId }) {
                   <button
                     onClick={handleRemove}
                     disabled={removing}
-                    style={{ fontSize: 12, fontWeight: 500, padding: '6px 12px', borderRadius: 6, border: 'none', background: 'var(--danger)', color: '#fff', cursor: removing ? 'default' : 'pointer', opacity: removing ? 0.6 : 1 }}>
+                    style={{ fontSize: 12, fontWeight: 500, padding: '6px 12px', borderRadius: 6, border: 'none', background: 'var(--fill-danger, var(--danger))', color: '#fff', cursor: removing ? 'default' : 'pointer', opacity: removing ? 0.6 : 1 }}>
                     {removing ? 'Removing\u2026' : 'Remove domain'}
                   </button>
                   <button
@@ -410,7 +410,7 @@ function RegistrarInstructions({ registrar, domain, copiedField, onCopy }) {
               {field.copy && (
                 <button
                   onClick={() => onCopy(fieldId, value)}
-                  style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, padding: '4px 8px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface)', color: copiedField === fieldId ? 'var(--success)' : 'var(--accent)', cursor: 'pointer' }}>
+                  style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, padding: '4px 8px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface)', color: copiedField === fieldId ? 'var(--success)' : 'var(--accent-ink, var(--accent))', cursor: 'pointer' }}>
                   {copiedField === fieldId ? <Check size={12} /> : <Copy size={12} />}
                   {copiedField === fieldId ? 'Copied' : 'Copy'}
                 </button>
@@ -427,7 +427,7 @@ function RegistrarInstructions({ registrar, domain, copiedField, onCopy }) {
 function AttentionBanner({ messages, domain }) {
   const { title, body } = translateVerificationErrors(messages, domain)
   return (
-    <div className="rounded-lg mb-3.5" style={{ background: 'var(--danger-subtle)', border: '1px solid var(--danger)', padding: '14px 16px' }}>
+    <div className="rounded-lg mb-3.5" style={{ background: 'var(--danger-subtle)', border: '1px solid var(--line-red, var(--danger))', padding: '14px 16px' }}>
       <p className="text-sm font-medium mb-1.5" style={{ color: 'var(--danger)' }}>{title}</p>
       <p className="text-xs" style={{ color: 'var(--danger)', lineHeight: 1.5 }}>{body}</p>
     </div>

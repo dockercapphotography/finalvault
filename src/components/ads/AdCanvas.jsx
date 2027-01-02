@@ -153,13 +153,13 @@ function Page({ editor, version, page, index, active, k, over }) {
       {over}
       {pts && (
         <svg className="absolute inset-0 overflow-visible" width={W * k} height={H * k} style={{ pointerEvents: 'none' }} data-testid="ad-selection">
-          {lines?.x !== undefined && <line x1={lines.x * k} x2={lines.x * k} y1={0} y2={H * k} stroke="#6366f1" strokeWidth="1.5" />}
-          {lines?.y !== undefined && <line y1={lines.y * k} y2={lines.y * k} x1={0} x2={W * k} stroke="#6366f1" strokeWidth="1.5" />}
+          {lines?.x !== undefined && <line x1={lines.x * k} x2={lines.x * k} y1={0} y2={H * k} stroke="var(--ink-accent, #6366f1)" strokeWidth="1.5" />}
+          {lines?.y !== undefined && <line y1={lines.y * k} y2={lines.y * k} x1={0} x2={W * k} stroke="var(--ink-accent, #6366f1)" strokeWidth="1.5" />}
           <polygon points={pts.map(p => p.join()).join(' ')} fill="none" stroke="#fff" strokeWidth="4" strokeOpacity="0.8" />
-          <polygon points={pts.map(p => p.join()).join(' ')} fill="none" stroke="#6366f1" strokeWidth="2" />
+          <polygon points={pts.map(p => p.join()).join(' ')} fill="none" stroke="var(--ink-accent, #6366f1)" strokeWidth="2" />
           {!isPhoto && pts.map(([x, y], i) => (
             <g key={i} style={{ pointerEvents: 'auto', cursor: i % 2 ? 'nesw-resize' : 'nwse-resize' }}>
-              <circle cx={x} cy={y} r="16" fill="transparent" data-grip={i} /><circle cx={x} cy={y} r="6" fill="#fff" stroke="#6366f1" strokeWidth="2" style={{ pointerEvents: 'none' }} />
+              <circle cx={x} cy={y} r="16" fill="transparent" data-grip={i} /><circle cx={x} cy={y} r="6" fill="#fff" stroke="var(--ink-accent, #6366f1)" strokeWidth="2" style={{ pointerEvents: 'none' }} />
             </g>
           ))}
         </svg>
@@ -183,7 +183,7 @@ function Video({ editor, version, k, ig, paused }) {
         {ig === 'story' && <><StoryOver {...over} /><StoryReply width={width} top={height} /></>}
         {ig === 'reel' && <><ReelOver {...over} /><Tabs dark account={editor.account} width={width} top={height} /></>}
       </div>
-      <div className="flex items-center gap-3 rounded-full" style={{ width: 300, maxWidth: '90vw', height: 40, padding: '0 16px 0 8px', background: '#111827', color: '#fff' }}>
+      <div className="flex items-center gap-3 rounded-full" style={{ width: 300, maxWidth: '90vw', height: 40, padding: '0 16px 0 8px', background: 'var(--fill-pop, #111827)', color: '#fff' }}>
         <button type="button" aria-label={playing ? 'Pause' : 'Play'} onClick={() => setPlaying(!playing)} className="flex items-center justify-center shrink-0" style={{ width: 32, height: 32, padding: 0, border: 'none', background: 'none', color: 'inherit' }}>{playing ? <Pause size={17} /> : <Play size={17} />}</button>
         <input type="range" aria-label="Time" min={0} max={length} step={0.01} value={Math.min(now, length)} onChange={e => seek(Number(e.target.value))} className="flex-1 min-w-0" style={{ accentColor: '#fff', height: 20 }} />
         <span className="text-xs" style={{ fontVariantNumeric: 'tabular-nums' }}>{now.toFixed(1)} / {length.toFixed(1)} s</span>
@@ -197,7 +197,7 @@ function Steps({ editor, scene: { motion, count, at } }) {
   const go = by => () => editor.setStep((at + by + count) % count), look = { width: 32, height: 32, padding: 0, border: 'none', background: 'none', color: 'inherit' }
   const label = motion === 'swap' ? `Photo ${at + 1} of ${count}` : at ? `Photo ${at} of ${count - 1}` : 'The whole ad'
   return (
-    <div className="flex items-center justify-between rounded-full text-sm" data-testid="ad-steps" style={{ width: 220, height: 40, padding: '0 6px', background: '#111827', color: '#fff' }}>
+    <div className="flex items-center justify-between rounded-full text-sm" data-testid="ad-steps" style={{ width: 220, height: 40, padding: '0 6px', background: 'var(--fill-pop, #111827)', color: '#fff' }}>
       <button type="button" aria-label="Previous" onClick={go(-1)} className="flex items-center justify-center" style={look}><ChevronLeft size={18} /></button>
       <span aria-live="polite">{label}</span>
       <button type="button" aria-label="Next" onClick={go(1)} className="flex items-center justify-center" style={look}><ChevronRight size={18} /></button>

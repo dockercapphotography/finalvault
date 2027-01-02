@@ -103,8 +103,8 @@ export default function PoseDetail({
       {/* Rotation not saved yet */}
       {rotationTurns !== 0 && (
         <div className="flex items-center justify-between gap-2 px-4 py-2" data-testid="pose-rotate-bar"
-          style={{ background: 'rgba(99,102,241,0.06)', borderBottom: '1px solid #c7d2fe' }}>
-          <span className="text-xs" style={{ color: '#3730a3' }}>
+          style={{ background: 'rgba(var(--tint, 99,102,241),0.06)', borderBottom: '1px solid var(--line-indigo, #c7d2fe)' }}>
+          <span className="text-xs" style={{ color: 'var(--ink-indigo, #3730a3)' }}>
             {rotationSaving ? 'Saving the rotated image…' : `Turned ${rotationTurns === 3 ? '90° left' : rotationTurns === 1 ? '90° right' : '180°'}`}
           </span>
           {!rotationSaving && (
@@ -154,7 +154,7 @@ export default function PoseDetail({
             {aiAllowed && !pose.archived_at && (
               <button type="button" onClick={onSuggestTags} disabled={suggesting} data-testid="pose-suggest-tags"
                 className="flex items-center gap-1.5 text-xs font-medium px-2 rounded-md disabled:opacity-70"
-                style={{ minHeight: 28, border: '1px solid #c7d2fe', background: 'var(--surface)', color: '#3730a3', cursor: suggesting ? 'default' : 'pointer' }}>
+                style={{ minHeight: 28, border: '1px solid var(--line-indigo, #c7d2fe)', background: 'var(--surface)', color: 'var(--ink-indigo, #3730a3)', cursor: suggesting ? 'default' : 'pointer' }}>
                 {suggesting ? (
                   <>
                     <span className="w-3 h-3 border-2 border-t-transparent rounded-full animate-spin"
@@ -172,14 +172,14 @@ export default function PoseDetail({
 
         {/* Suggested tags (from the AI; applied only when accepted) */}
         {hasSuggestions && (
-          <div className="rounded-xl p-3 space-y-2.5" style={{ border: '1px solid #c7d2fe', background: 'rgba(99,102,241,0.05)' }}>
+          <div className="rounded-xl p-3 space-y-2.5" style={{ border: '1px solid var(--line-indigo, #c7d2fe)', background: 'rgba(var(--tint, 99,102,241),0.05)' }}>
             <div className="flex items-center justify-between gap-2">
-              <p className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: '#3730a3', margin: 0 }}>
+              <p className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: 'var(--ink-indigo, #3730a3)', margin: 0 }}>
                 <Sparkles size={13} />Suggestions
               </p>
               <div className="flex gap-1.5">
                 <button type="button" onClick={() => onDismissSuggested(null)}
-                  className="text-xs px-2 rounded-md" style={{ minHeight: 28, border: '1px solid #c7d2fe', background: 'var(--surface)', color: '#3730a3', cursor: 'pointer' }}>
+                  className="text-xs px-2 rounded-md" style={{ minHeight: 28, border: '1px solid var(--line-indigo, #c7d2fe)', background: 'var(--surface)', color: 'var(--ink-indigo, #3730a3)', cursor: 'pointer' }}>
                   Dismiss
                 </button>
                 <button type="button" onClick={onAcceptAll}
@@ -192,10 +192,10 @@ export default function PoseDetail({
               <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>Name:</span>
                 <span className="inline-flex items-center gap-0.5 text-xs rounded-full"
-                  style={{ padding: '2px 2px 2px 9px', border: '1px dashed #818cf8', background: 'var(--surface)', color: '#3730a3' }}>
+                  style={{ padding: '2px 2px 2px 9px', border: '1px dashed #818cf8', background: 'var(--surface)', color: 'var(--ink-indigo, #3730a3)' }}>
                   {titleIdea}
                   <button type="button" onClick={onAcceptTitle} aria-label={`Use name ${titleIdea}`}
-                    style={{ width: 24, height: 24, background: 'none', border: 'none', cursor: 'pointer', color: '#4338ca', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                    style={{ width: 24, height: 24, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink-indigo, #4338ca)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                     <Check size={12} />
                   </button>
                   <button type="button" onClick={onDismissTitle} aria-label={`Dismiss name ${titleIdea}`}
@@ -210,9 +210,9 @@ export default function PoseDetail({
                 <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>Description:</span>
                 <div className="flex items-start gap-0.5 rounded-lg"
                   style={{ padding: '4px 2px 4px 10px', border: '1px dashed #818cf8', background: 'var(--surface)' }}>
-                  <p className="flex-1 text-xs" style={{ color: '#3730a3', margin: '3px 0', lineHeight: 1.5 }}>{descIdea}</p>
+                  <p className="flex-1 text-xs" style={{ color: 'var(--ink-indigo, #3730a3)', margin: '3px 0', lineHeight: 1.5 }}>{descIdea}</p>
                   <button type="button" onClick={onAcceptDescription} aria-label="Use description"
-                    style={{ width: 24, height: 24, background: 'none', border: 'none', cursor: 'pointer', color: '#4338ca', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    style={{ width: 24, height: 24, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink-indigo, #4338ca)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                     <Check size={12} />
                   </button>
                   <button type="button" onClick={onDismissDescription} aria-label="Dismiss description"
@@ -226,10 +226,10 @@ export default function PoseDetail({
               <div className="flex flex-wrap gap-1.5">
                 {suggested.map(t => (
                   <span key={t} className="inline-flex items-center gap-0.5 text-xs rounded-full"
-                    style={{ padding: '2px 2px 2px 9px', border: '1px dashed #818cf8', background: 'var(--surface)', color: '#3730a3' }}>
+                    style={{ padding: '2px 2px 2px 9px', border: '1px dashed #818cf8', background: 'var(--surface)', color: 'var(--ink-indigo, #3730a3)' }}>
                     {t}
                     <button type="button" onClick={() => onAcceptSuggested([t])} aria-label={`Add ${t}`}
-                      style={{ width: 24, height: 24, background: 'none', border: 'none', cursor: 'pointer', color: '#4338ca', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                      style={{ width: 24, height: 24, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink-indigo, #4338ca)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                       <Check size={12} />
                     </button>
                     <button type="button" onClick={() => onDismissSuggested(t)} aria-label={`Dismiss ${t}`}
@@ -252,7 +252,7 @@ export default function PoseDetail({
                         in {pose.suggested_new_tag_groups?.[t] || 'Other'}
                       </span>
                       <button type="button" onClick={() => acceptNewTag(t)} aria-label={`Add ${t}`}
-                        style={{ width: 24, height: 24, background: 'none', border: 'none', cursor: 'pointer', color: '#4338ca', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                        style={{ width: 24, height: 24, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink-indigo, #4338ca)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                         <Check size={12} />
                       </button>
                       <button type="button" onClick={() => onDismissSuggested(t)} aria-label={`Dismiss ${t}`}
@@ -264,7 +264,7 @@ export default function PoseDetail({
                 </div>
                 {similar && suggestedNew.includes(similar.tag) && (
                   <div data-testid="suggested-tag-similar" className="rounded-lg space-y-2"
-                    style={{ padding: '8px 10px', border: '1px solid #c7d2fe', background: 'rgba(99,102,241,0.08)' }}>
+                    style={{ padding: '8px 10px', border: '1px solid var(--line-indigo, #c7d2fe)', background: 'rgba(var(--tint, 99,102,241),0.08)' }}>
                     <p className="text-xs" style={{ color: 'var(--text)', margin: 0 }}>
                       “{similar.tag}” looks like {similar.options.length === 1 ? 'a tag you already have' : 'tags you already have'}. Use {similar.options.length === 1 ? 'that one' : 'one of them'} instead?
                     </p>
@@ -299,7 +299,7 @@ export default function PoseDetail({
           <div className="flex items-center justify-between gap-2">
             <SectionLabel>Description</SectionLabel>
             <button type="button" onClick={onEditDescription} className="text-xs font-medium"
-              style={{ minHeight: 28, background: 'none', border: 'none', cursor: 'pointer', color: '#6366f1' }}>
+              style={{ minHeight: 28, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink-accent, #6366f1)' }}>
               {pose.ai_description ? 'Edit' : 'Add'}
             </button>
           </div>
@@ -322,7 +322,7 @@ export default function PoseDetail({
                 </button>
                 <button type="button" onClick={onDelete} disabled={busy}
                   className="flex items-center gap-1.5 text-sm px-3 rounded-lg disabled:opacity-40"
-                  style={{ minHeight: 36, border: '1px solid var(--danger)', background: 'var(--danger-subtle)', color: 'var(--danger)', cursor: 'pointer' }}>
+                  style={{ minHeight: 36, border: '1px solid var(--line-red, var(--danger))', background: 'var(--danger-subtle)', color: 'var(--danger)', cursor: 'pointer' }}>
                   <Trash2 size={14} />Delete permanently
                 </button>
               </>

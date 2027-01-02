@@ -265,7 +265,7 @@ export default function PortalMenu({ trigger, items, triggerClassName, triggerSt
                   onClick={handleConfirm}
                   className="flex-1 py-2.5 rounded-xl text-sm font-medium"
                   style={{
-                    background: confirmingItem.danger ? 'var(--danger)' : 'var(--text)',
+                    background: confirmingItem.danger ? 'var(--fill-danger, var(--danger))' : 'var(--fill-pop, var(--text))',
                     color: '#fff', border: 'none', cursor: 'pointer',
                   }}>
                   {confirmData.confirmLabel || 'Confirm'}
@@ -298,7 +298,7 @@ export default function PortalMenu({ trigger, items, triggerClassName, triggerSt
                 >
                   {item.icon && <span className="flex items-center justify-center" style={{ width: 18 }}>{item.icon}</span>}
                   <span className="flex-1 text-[15px]" style={{ fontWeight: item.selected ? 600 : 500 }}>{item.label}</span>
-                  {item.selected && <Check size={18} style={{ color: 'var(--accent)' }} />}
+                  {item.selected && <Check size={18} style={{ color: 'var(--accent-ink, var(--accent))' }} />}
                 </button>
               ))}
             </div>
@@ -384,7 +384,7 @@ export default function PortalMenu({ trigger, items, triggerClassName, triggerSt
                   <button
                     onClick={handleConfirm}
                     className="flex-1 py-2 rounded-lg text-xs font-medium"
-                    style={{ background: confirmingItem.danger ? 'var(--danger)' : 'var(--text)', color: '#fff', border: 'none', cursor: 'pointer' }}>
+                    style={{ background: confirmingItem.danger ? 'var(--fill-danger, var(--danger))' : 'var(--fill-pop, var(--text))', color: '#fff', border: 'none', cursor: 'pointer' }}>
                     {confirmData.confirmLabel || 'Confirm'}
                   </button>
                   <button

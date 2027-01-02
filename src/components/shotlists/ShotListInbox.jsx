@@ -47,9 +47,9 @@ export default function ShotListInbox({ list, items, nameOf, previewOf, onChange
         return (
           <button key={r.key} type="button" onClick={() => setOpenKey(r.key)} data-testid="shot-list-conversation" aria-pressed={active}
             className="flex items-center gap-3 w-full text-left rounded-xl px-2.5 py-2"
-            style={{ background: active ? 'rgba(99,102,241,0.1)' : 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text)' }}>
+            style={{ background: active ? 'rgba(var(--tint, 99,102,241),0.1)' : 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text)' }}>
             <span className="flex items-center justify-center rounded-lg overflow-hidden shrink-0"
-              style={{ width: 40, height: 48, background: r.item ? 'var(--surface-raised)' : 'rgba(99,102,241,0.1)', color: 'var(--accent)' }}>
+              style={{ width: 40, height: 48, background: r.item ? 'var(--surface-raised)' : 'rgba(var(--tint, 99,102,241),0.1)', color: 'var(--accent-ink, var(--accent))' }}>
               {!r.item ? <ListChecks size={17} />
                 : preview?.url ? <img src={preview.url} alt="" className="w-full h-full" style={{ objectFit: 'cover' }} />
                 : preview?.failed ? <ImageOff size={15} style={{ color: 'var(--text-muted)' }} /> : null}

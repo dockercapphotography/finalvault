@@ -513,15 +513,15 @@ export function patternAmounts(pattern, totalCents) {
 // ── Status display ───────────────────────────────────────────────────
 
 export const INVOICE_STATUS_STYLES = {
-  draft: { label: 'Draft', color: '#6b7280' },
-  sent: { label: 'Sent', color: '#6366f1' },
-  void: { label: 'Void', color: '#6b7280' },
+  draft: { label: 'Draft', color: 'var(--ink-gray, #6b7280)' },
+  sent: { label: 'Sent', color: 'var(--ink-accent, #6366f1)' },
+  void: { label: 'Void', color: 'var(--ink-gray, #6b7280)' },
 }
 
 export const PAYMENT_STATUS_STYLES = {
-  unpaid: { label: 'Unpaid', color: '#ef4444' },
-  partial: { label: 'Partial', color: '#f97316' },
-  paid: { label: 'Paid', color: '#10b981' },
+  unpaid: { label: 'Unpaid', color: 'var(--ink-red, #ef4444)' },
+  partial: { label: 'Partial', color: 'var(--ink-orange, #f97316)' },
+  paid: { label: 'Paid', color: 'var(--ink-green, #10b981)' },
 }
 
 export function formatInvoiceDate(isoDate, opts = { month: 'short', day: 'numeric', year: 'numeric' }) {

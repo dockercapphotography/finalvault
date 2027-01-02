@@ -25,7 +25,7 @@ export default function SessionTitleCard({ session, dateString, clientName, onSt
       style={{ background: 'var(--surface)', border: '1px solid var(--border)', padding: '20px 22px' }}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1" style={{ minWidth: 240 }}>
-          <p className="text-[11px] font-bold uppercase" style={{ margin: 0, letterSpacing: '0.08em', color: 'var(--accent)' }}>
+          <p className="text-[11px] font-bold uppercase" style={{ margin: 0, letterSpacing: '0.08em', color: 'var(--accent-ink, var(--accent))' }}>
             {[session.type, kind].filter(Boolean).join(' · ')}
           </p>
           <h1 className="font-semibold" style={{ margin: '4px 0 0', fontSize: 24, lineHeight: 1.25, color: 'var(--text)' }}>{session.name}</h1>
@@ -33,7 +33,7 @@ export default function SessionTitleCard({ session, dateString, clientName, onSt
             {dateString && <span className="inline-flex items-center gap-1.5"><CalendarDays size={14} />{dateString}</span>}
             {session.location && <span className="inline-flex items-center gap-1.5"><MapPin size={14} />{session.location}</span>}
             {clientName && (
-              <Link to={`/clients/${session.client_id}`} className="inline-flex items-center gap-1.5" style={{ color: 'var(--accent)', textDecoration: 'none' }}>
+              <Link to={`/clients/${session.client_id}`} className="inline-flex items-center gap-1.5" style={{ color: 'var(--accent-ink, var(--accent))', textDecoration: 'none' }}>
                 <User size={14} />{clientName}
               </Link>
             )}
@@ -45,7 +45,7 @@ export default function SessionTitleCard({ session, dateString, clientName, onSt
             trigger={
               <button type="button" data-testid="session-status-menu" aria-label={`Status: ${status.label}`}
                 className="inline-flex items-center gap-2 text-sm font-semibold rounded-lg px-3"
-                style={{ height: 36, background: status.color + '18', color: status.color, border: `1px solid ${status.color}40`, cursor: 'pointer' }}>
+                style={{ height: 36, background: `color-mix(in srgb, ${status.color} 9.4%, transparent)`, color: status.color, border: `1px solid color-mix(in srgb, ${status.color} 25%, transparent)`, cursor: 'pointer' }}>
                 <span style={{ width: 7, height: 7, borderRadius: 999, background: status.color }} />
                 {status.label}
                 <ChevronDown size={14} />
@@ -79,7 +79,7 @@ export default function SessionTitleCard({ session, dateString, clientName, onSt
               style={{ height: 30, background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)', cursor: 'pointer' }}>
               {s.label}
               {s.count != null && <span style={{ color: 'var(--text-muted)' }}>{s.count}</span>}
-              {s.badge && <span className="text-[11px] font-bold rounded-full px-1.5" style={{ background: '#fee2e2', color: '#b91c1c' }}>{s.badge}</span>}
+              {s.badge && <span className="text-[11px] font-bold rounded-full px-1.5" style={{ background: 'var(--fill-red, #fee2e2)', color: 'var(--ink-red, #b91c1c)' }}>{s.badge}</span>}
             </button>
           ))}
         </nav>

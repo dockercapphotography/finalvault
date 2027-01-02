@@ -12,7 +12,7 @@ export default function PortalCard({ client, link, onCopy, onChat, password, onT
     <section className="rounded-2xl overflow-hidden text-sm" data-testid="client-portal" style={{ border: line, background: 'var(--surface)', color: 'var(--text)' }}>
       <div className="flex items-center gap-1 pl-4 md:pl-5 pr-2 py-2.5" style={{ minHeight: 56 }}>
         <h2 className="text-[15px] font-semibold flex-1" style={{ margin: 0 }}>Client portal</h2>
-        <button type="button" onClick={onCopy} data-testid="portal-copy" className="inline-flex items-center gap-1.5 px-3 font-medium rounded-lg" style={{ minHeight: 40, color: 'var(--accent)', background: 'none', border: 'none' }}>{link.url ? <><Copy size={15} />Copy link</> : <><Link2 size={15} />Create the link</>}</button>
+        <button type="button" onClick={onCopy} data-testid="portal-copy" className="inline-flex items-center gap-1.5 px-3 font-medium rounded-lg" style={{ minHeight: 40, color: 'var(--accent-ink, var(--accent))', background: 'none', border: 'none' }}>{link.url ? <><Copy size={15} />Copy link</> : <><Link2 size={15} />Create the link</>}</button>
         {link.url && <PortalMenu mobileList width={190} triggerLabel="More for the portal link" triggerClassName="flex items-center justify-center rounded-lg" triggerStyle={{ width: 36, height: 40, cursor: 'pointer', color: 'var(--text-secondary)' }} trigger={<MoreHorizontal size={17} />}
           items={[{ label: 'Make a new link', icon: <RefreshCw size={14} />, danger: true, confirm: { title: 'Make a new link?', message: 'The link they have now stops working right away.', confirmLabel: 'Make it', onConfirm: renew } }]} />}
       </div>

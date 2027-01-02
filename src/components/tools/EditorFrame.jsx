@@ -59,7 +59,7 @@ function Message({ editor, what, phone }) {
       style={{
         bottom: `calc(12px + ${BOTTOM_INSET})`, right: 12, padding: '4px 4px 4px 14px',
         ...(phone ? { left: 12 } : { width: 296 }),
-        background: m.bad ? '#92400e' : '#111827', color: '#fff',
+        background: m.bad ? '#92400e' : 'var(--fill-pop, #111827)', color: '#fff',
       }}>
       <span className="flex-1 min-w-0" style={{ padding: '6px 0' }}>{m.text}</span>
       {m.undo && <button type="button" onClick={m.undo} className="font-semibold underline shrink-0" style={{ background: 'none', border: 'none', padding: '8px 4px', color: 'inherit' }}>Undo</button>}

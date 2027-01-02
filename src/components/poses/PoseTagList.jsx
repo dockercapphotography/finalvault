@@ -50,7 +50,7 @@ function TagRow({ tag, count, onEdit, onDelete, onShowPoses }) {
       </button>
       {count > 0 ? (
         <button type="button" onClick={onShowPoses} className="text-sm shrink-0"
-          style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6366f1', padding: '8px 4px' }}>
+          style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink-accent, #6366f1)', padding: '8px 4px' }}>
           {plural(count, 'pose')}
         </button>
       ) : (
@@ -250,7 +250,7 @@ export default function PoseTagList({
             <div style={{ borderTop: g.tags.length ? '1px solid var(--border)' : 'none' }}>
               <button type="button" onClick={() => setNewTagGroup(g)} data-testid="pose-tag-add"
                 className="flex items-center gap-1.5 px-4 text-sm font-medium"
-                style={{ minHeight: 44, background: 'none', border: 'none', cursor: 'pointer', color: '#6366f1' }}>
+                style={{ minHeight: 44, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink-accent, #6366f1)' }}>
                 <Plus size={14} />Add tag
               </button>
             </div>

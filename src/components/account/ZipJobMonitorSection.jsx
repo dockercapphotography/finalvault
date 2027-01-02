@@ -30,16 +30,16 @@ import { useMediaQuery } from '../../hooks/useMediaQuery.js'
 // expire_stale_zip_jobs) -- rows themselves are never deleted, so row
 // count still only goes up over time.
 const JOB_STATUS_STYLE = {
-  queued: { bg: '#f3f4f6', fg: '#374151', label: 'Queued' },
-  processing: { bg: '#dbeafe', fg: '#1d4ed8', label: 'Processing' },
-  ready: { bg: '#d1fae5', fg: '#047857', label: 'Ready' },
-  failed: { bg: '#fee2e2', fg: '#b91c1c', label: 'Failed' },
-  expired: { bg: '#f3f4f6', fg: '#6b7280', label: 'Expired' },
+  queued: { bg: 'var(--fill-raised, #f3f4f6)', fg: 'var(--ink-strong, #374151)', label: 'Queued' },
+  processing: { bg: 'var(--fill-blue, #dbeafe)', fg: 'var(--ink-blue, #1d4ed8)', label: 'Processing' },
+  ready: { bg: 'var(--fill-green, #d1fae5)', fg: 'var(--ink-green, #047857)', label: 'Ready' },
+  failed: { bg: 'var(--fill-red, #fee2e2)', fg: 'var(--ink-red, #b91c1c)', label: 'Failed' },
+  expired: { bg: 'var(--fill-raised, #f3f4f6)', fg: 'var(--ink-gray, #6b7280)', label: 'Expired' },
 }
 
 function SourceBadge({ isDedup }) {
   return isDedup
-    ? <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap" style={{ background: '#ede9fe', color: '#6d28d9' }}>Cache hit</span>
+    ? <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap" style={{ background: 'var(--fill-indigo, #ede9fe)', color: 'var(--ink-violet, #6d28d9)' }}>Cache hit</span>
     : <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Workflow</span>
 }
 
@@ -358,7 +358,7 @@ export default function ZipJobMonitorSection() {
 
         {failedWithMessage.length > 0 && (
           <div className="mt-4 flex items-start gap-2">
-            <AlertTriangle size={14} style={{ color: '#f59e0b', flexShrink: 0, marginTop: 2 }} />
+            <AlertTriangle size={14} style={{ color: 'var(--ink-amber, #f59e0b)', flexShrink: 0, marginTop: 2 }} />
             <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
               {failedWithMessage.map(j => (
                 <p key={j.id} className="mb-1">

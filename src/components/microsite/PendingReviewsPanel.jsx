@@ -176,7 +176,7 @@ export default function PendingReviewsPanel({ reviews, blocked = false, embedded
 
   return (
     <div data-testid="pending-reviews" className={embedded ? '' : 'rounded-xl overflow-hidden'}
-      style={embedded ? undefined : { border: '1px solid #C7CDF5', background: '#F5F6FF' }}>
+      style={embedded ? undefined : { border: '1px solid var(--line-indigo, #C7CDF5)', background: 'var(--fill-indigo, #F5F6FF)' }}>
       {!embedded && (
       <div className="flex items-center justify-between gap-3 px-4 py-2.5">
         <p className="text-sm font-semibold flex items-center gap-2" style={{ color: 'var(--text)' }}>
@@ -200,7 +200,7 @@ export default function PendingReviewsPanel({ reviews, blocked = false, embedded
             style={{ borderTop: embedded ? 'none' : '1px solid #DDE1FA', background: 'var(--surface)' }}>
             {isEditing ? (
               <div className="space-y-2">
-                <div className="text-xs font-semibold uppercase" style={{ color: '#6366f1', letterSpacing: '0.04em' }}>
+                <div className="text-xs font-semibold uppercase" style={{ color: 'var(--ink-accent, #6366f1)', letterSpacing: '0.04em' }}>
                   Editing review from {r.name}
                 </div>
                 <Input label="Quote" value={d.quote} onChange={v => updateDraft(r, { quote: v })} type="textarea" placeholder="What the client said" />
@@ -219,7 +219,7 @@ export default function PendingReviewsPanel({ reviews, blocked = false, embedded
                   <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
                     Edited from what {r.name} sent.{' '}
                     <button onClick={() => setDrafts(prev => ({ ...prev, [r.id]: pendingDraft(r) }))}
-                      style={{ background: 'none', border: 'none', padding: 0, color: '#6366f1', cursor: 'pointer', fontSize: 12 }}>
+                      style={{ background: 'none', border: 'none', padding: 0, color: 'var(--ink-accent, #6366f1)', cursor: 'pointer', fontSize: 12 }}>
                       Restore original
                     </button>
                   </p>
@@ -246,15 +246,15 @@ export default function PendingReviewsPanel({ reviews, blocked = false, embedded
                   </p>
                   <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
                     &mdash; {d.name}{d.session_type ? ` · ${d.session_type}` : ''}
-                    {session?.id && <> · <Link to={`/sessions/${session.id}`} style={{ color: '#6366f1', textDecoration: 'none' }}>{session.name}</Link></>}
+                    {session?.id && <> · <Link to={`/sessions/${session.id}`} style={{ color: 'var(--ink-accent, #6366f1)', textDecoration: 'none' }}>{session.name}</Link></>}
                     {' · '}{fmt(r.submitted_at)}
                     {edited && ' · Edited'}
                   </p>
                   {confirmRejectId === r.id ? (
-                    <div className="flex items-center gap-2 mt-2 px-3 py-2 rounded-xl" style={{ background: 'var(--danger-subtle)', border: '1px solid var(--danger)' }}>
+                    <div className="flex items-center gap-2 mt-2 px-3 py-2 rounded-xl" style={{ background: 'var(--danger-subtle)', border: '1px solid var(--line-red, var(--danger))' }}>
                       <p className="text-xs flex-1 font-medium" style={{ color: 'var(--danger)' }}>Reject this review? It won't be shown, and {r.name} won't be notified.</p>
                       <button onClick={() => reject(r)} disabled={isBusy} className="text-xs font-medium px-2.5 py-1 rounded-lg"
-                        style={{ background: 'var(--danger)', color: '#fff', border: 'none', cursor: 'pointer' }}>
+                        style={{ background: 'var(--fill-danger, var(--danger))', color: '#fff', border: 'none', cursor: 'pointer' }}>
                         {isBusy ? 'Rejecting…' : 'Reject'}
                       </button>
                       <button onClick={() => setConfirmRejectId(null)} className="text-xs font-medium px-2.5 py-1 rounded-lg"
@@ -265,7 +265,7 @@ export default function PendingReviewsPanel({ reviews, blocked = false, embedded
                   ) : (
                     <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                       <button onClick={() => approve(r)} disabled={!canApprove} className={softBtn}
-                        style={{ background: 'rgba(16,185,129,0.1)', color: '#10b981', border: 'none', cursor: canApprove ? 'pointer' : 'not-allowed', opacity: canApprove ? 1 : 0.45 }}>
+                        style={{ background: 'rgba(var(--tint-green, 16,185,129),0.1)', color: 'var(--ink-green, #10b981)', border: 'none', cursor: canApprove ? 'pointer' : 'not-allowed', opacity: canApprove ? 1 : 0.45 }}>
                         <Check size={12} />{isBusy ? 'Approving…' : 'Approve'}
                       </button>
                       <button onClick={() => setEditingId(r.id)} disabled={blocked} className={softBtn}
@@ -287,7 +287,7 @@ export default function PendingReviewsPanel({ reviews, blocked = false, embedded
       })}
 
       {blocked && (
-        <div className="flex items-center gap-2 px-4 py-2 text-xs" style={{ background: 'var(--warning-subtle)', color: '#92400e', borderTop: '1px solid rgba(245,158,11,0.25)' }}>
+        <div className="flex items-center gap-2 px-4 py-2 text-xs" style={{ background: 'var(--warning-subtle)', color: 'var(--ink-amber, #92400e)', borderTop: '1px solid rgba(245,158,11,0.25)' }}>
           You have unsaved changes on this page. Save them before approving or editing reviews.
         </div>
       )}

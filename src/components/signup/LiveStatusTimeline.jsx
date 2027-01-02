@@ -216,7 +216,7 @@ export default function LiveStatusTimeline({
               cursor: isRegisterable || slot.claimed_at ? 'pointer' : 'default',
             }}>
             <div className="flex-1 min-w-0 px-3 flex flex-col justify-center" style={{
-              background: slot.claimed_at ? '#6366f1' : '#EEEDFE',
+              background: slot.claimed_at ? '#6366f1' : 'var(--fill-indigo, #EEEDFE)',
               border: slot.claimed_at ? 'none' : '1px dashed var(--border-strong)',
             }}>
               {showTwoLines ? (

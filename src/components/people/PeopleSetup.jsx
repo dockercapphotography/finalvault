@@ -48,14 +48,14 @@ export default function PeopleSetup({ gallery, photos, start, changing, onDone, 
         </select>
       </label>
       {session && forms && (days.length === 0
-        ? <p className="text-sm" style={{ margin: 0, color: 'var(--text-secondary)' }}>Nobody has filled out this session&rsquo;s form yet. <Link to={`/sessions/${session}`} style={{ color: 'var(--accent)' }}>Open the session</Link></p>
+        ? <p className="text-sm" style={{ margin: 0, color: 'var(--text-secondary)' }}>Nobody has filled out this session&rsquo;s form yet. <Link to={`/sessions/${session}`} style={{ color: 'var(--accent-ink, var(--accent))' }}>Open the session</Link></p>
         : <label className="flex flex-col gap-1.5 text-sm font-medium">Day
           <select value={chosen} onChange={e => setDay(e.target.value)} style={fieldStyle} data-testid="people-day">
             <option value="">{days.length > 1 ? 'Every day' : 'All of them'}, {count(forms.length, 'form')}</option>
             {days.map(([d, n]) => <option key={d} value={d}>{dayName(d, true)}, {count(n, 'form')}</option>)}
           </select>
         </label>)}
-      {!changing && photos > 0 && <p className="text-sm rounded-lg px-3 py-2.5" style={{ margin: 0, lineHeight: 1.5, background: 'var(--warning-subtle)', border: '1px solid var(--warning)' }}><b>This changes what the gallery&rsquo;s normal link shows.</b> Photos without a person, and photos with someone under 18, are hidden there.</p>}
+      {!changing && photos > 0 && <p className="text-sm rounded-lg px-3 py-2.5" style={{ margin: 0, lineHeight: 1.5, background: 'var(--warning-subtle)', border: '1px solid var(--line-amber, var(--warning))' }}><b>This changes what the gallery&rsquo;s normal link shows.</b> Photos without a person, and photos with someone under 18, are hidden there.</p>}
       {error && <p role="alert" className="text-sm" style={{ margin: 0, color: 'var(--danger)' }}>{error}</p>}
       <div className="flex gap-2">
         <Button onClick={go} disabled={busy || !forms?.length}><span data-testid="people-start">{busy ? 'Matching…' : changing ? 'Use this' : 'Match the photos'}</span></Button>

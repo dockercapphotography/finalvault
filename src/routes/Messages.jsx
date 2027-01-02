@@ -66,10 +66,10 @@ function pillStyle(on) {
 
 const SOURCE_LABEL = { portal: 'Portal', website: 'Website', shot_list: 'Shot list', gallery: 'Gallery' }
 const SOURCE_STYLE = {
-  portal: { background: 'rgba(99,102,241,0.12)', color: '#4f46e5' },
-  website: { background: 'rgba(16,185,129,0.12)', color: '#047857' },
-  shot_list: { background: 'rgba(245,158,11,0.14)', color: '#b45309' },
-  gallery: { background: 'rgba(14,165,233,0.14)', color: '#0369a1' },
+  portal: { background: 'rgba(var(--tint, 99,102,241),0.12)', color: 'var(--ink-indigo, #4f46e5)' },
+  website: { background: 'rgba(var(--tint-green, 16,185,129),0.12)', color: 'var(--ink-green, #047857)' },
+  shot_list: { background: 'rgba(245,158,11,0.14)', color: 'var(--ink-amber, #b45309)' },
+  gallery: { background: 'rgba(14,165,233,0.14)', color: 'var(--ink-blue, #0369a1)' },
 }
 
 function whenLabel(iso) {
@@ -101,7 +101,7 @@ function ConversationRow({ c, selected, onOpen }) {
       style={{
         display: 'flex', gap: 12, width: '100%', textAlign: 'left', padding: '13px 16px', cursor: 'pointer',
         border: 'none', borderBottom: '1px solid var(--border)', fontFamily: 'inherit', color: 'var(--text)',
-        background: selected ? 'rgba(99,102,241,0.08)' : 'var(--surface)',
+        background: selected ? 'rgba(var(--tint, 99,102,241),0.08)' : 'var(--surface)',
       }}>
       {c.client ? <ClientAvatarCircle client={c.client} size={40} />
         : c.source === 'gallery' ? <GalleryCoverAvatar name={name} coverKey={c.cover_r2_key} size={40} />
@@ -260,7 +260,7 @@ function Thread({ conv, isMobile, onBack, onChanged }) {
                 {' \u00b7 '}
                 {m.hidden && (
                   <>
-                    <span data-testid="chat-hidden-label" style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '1px 6px', borderRadius: 999, background: 'rgba(245, 158, 11, 0.16)', color: '#b45309' }}>Hidden from client</span>
+                    <span data-testid="chat-hidden-label" style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '1px 6px', borderRadius: 999, background: 'rgba(245, 158, 11, 0.16)', color: 'var(--ink-amber, #b45309)' }}>Hidden from client</span>
                     {' \u00b7 '}
                   </>
                 )}
@@ -280,7 +280,7 @@ function Thread({ conv, isMobile, onBack, onChanged }) {
           <span>Message hidden. {name.split(' ')[0]} can no longer see it.</span>
           <span style={{ display: 'inline-flex', gap: 14, flexShrink: 0 }}>
             <button type="button" onClick={() => handleUnhide({ id: notice })} data-testid="messages-undo-hide"
-              style={{ background: 'none', border: 'none', color: '#6366f1', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, padding: 0 }}>
+              style={{ background: 'none', border: 'none', color: 'var(--ink-accent, #6366f1)', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, padding: 0 }}>
               Undo
             </button>
             <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss"
@@ -294,12 +294,12 @@ function Thread({ conv, isMobile, onBack, onChanged }) {
         <div data-testid="messages-closed-bar" style={{ padding: '12px 16px', borderTop: '1px solid var(--border)', background: 'var(--surface-raised)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, color: 'var(--text-muted)', flexShrink: 0 }}>
           <span>Locked. {name.split(' ')[0]} can read this but not reply.</span>
           <button type="button" onClick={toggleClosed} disabled={busy}
-            style={{ background: 'none', border: 'none', color: '#6366f1', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13 }}>
+            style={{ background: 'none', border: 'none', color: 'var(--ink-accent, #6366f1)', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13 }}>
             Unlock
           </button>
         </div>
       )}
-      {error && <p role="alert" style={{ margin: 0, padding: '8px 16px', fontSize: 12, color: '#ef4444', flexShrink: 0 }}>{error}</p>}
+      {error && <p role="alert" style={{ margin: 0, padding: '8px 16px', fontSize: 12, color: 'var(--ink-red, #ef4444)', flexShrink: 0 }}>{error}</p>}
       {confirmClose && (
         <Modal title="Lock this chat?" onClose={() => setConfirmClose(false)} size="sm">
           <p data-testid="messages-close-confirm" style={{ margin: '0 0 16px', fontSize: 14, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
@@ -477,7 +477,7 @@ export default function Messages() {
               ) : (
                 shown.map(c => <ConversationRow key={c.id} c={c} selected={c.id === id} onOpen={open} />)
               )}
-              {error && <p role="alert" style={{ margin: 0, padding: 16, fontSize: 12, color: '#ef4444' }}>{error}</p>}
+              {error && <p role="alert" style={{ margin: 0, padding: 16, fontSize: 12, color: 'var(--ink-red, #ef4444)' }}>{error}</p>}
             </div>
           </div>
         )}
@@ -490,7 +490,7 @@ export default function Messages() {
                 : <Thread key={selected.id} conv={selected} isMobile={singleColumn} onBack={() => navigate('/messages')} onChanged={load} />
             ) : id && convos ? (
               <p data-testid="messages-not-found" style={{ margin: 0, padding: 24, fontSize: 14, color: 'var(--text-muted)' }}>
-                This conversation isn’t available. <Link to="/messages" style={{ color: '#6366f1' }}>Back to messages</Link>
+                This conversation isn’t available. <Link to="/messages" style={{ color: 'var(--ink-accent, #6366f1)' }}>Back to messages</Link>
               </p>
             ) : (
               <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: 14 }}>

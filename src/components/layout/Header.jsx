@@ -92,7 +92,7 @@ export default function Header({ session }) {
         <button type="button" onClick={() => setNewUi(!newUi)} aria-pressed={newUi} data-testid="new-ui-toggle"
           title={newUi ? 'Showing the new layout. Click for the current one.' : 'Try the new layout'}
           className="flex items-center gap-1.5 text-xs font-medium rounded-full px-2.5 mr-1"
-          style={{ height: 28, cursor: 'pointer', border: `1px solid ${newUi ? 'var(--accent)' : 'var(--border)'}`, background: newUi ? 'rgba(99,102,241,0.1)' : 'transparent', color: newUi ? 'var(--accent)' : 'var(--text-secondary)' }}>
+          style={{ height: 28, cursor: 'pointer', border: `1px solid ${newUi ? 'var(--accent)' : 'var(--border)'}`, background: newUi ? 'rgba(var(--tint, 99,102,241),0.1)' : 'transparent', color: newUi ? 'var(--accent-ink, var(--accent))' : 'var(--text-secondary)' }}>
           <Sparkles size={12} />New UI
         </button>
         <div className="md:hidden">
@@ -142,7 +142,7 @@ export default function Header({ session }) {
                     <button
                       onClick={handleSignOut}
                       className="flex-1 py-1.5 rounded-lg text-xs font-medium"
-                      style={{ background: 'var(--danger)', color: '#fff', cursor: 'pointer', border: 'none' }}>
+                      style={{ background: 'var(--fill-danger, var(--danger))', color: '#fff', cursor: 'pointer', border: 'none' }}>
                       Sign out
                     </button>
                     <button

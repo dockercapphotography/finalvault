@@ -72,7 +72,7 @@ export default function Submissions({ session, questionnaires = [], clients = []
     const c = contact(s), head = names.length > 1 && (i === 0 || place(shown[i - 1]) !== place(s))
     const who = (
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2"><span className="text-sm font-semibold truncate">{c.name || c.email || c.other}</span>{s.under_18 && chip('rgba(245,158,11,0.15)', 'Under 18')}{s.client_id && chip('rgba(16,185,129,0.12)', 'Client', '#047857')}</span>
+        <span className="flex items-center gap-2"><span className="text-sm font-semibold truncate">{c.name || c.email || c.other}</span>{s.under_18 && chip('rgba(245,158,11,0.15)', 'Under 18')}{s.client_id && chip('rgba(var(--tint-green, 16,185,129),0.12)', 'Client', 'var(--ink-green, #047857)')}</span>
         {c.name && c.email && <span className="block text-sm truncate" style={muted}>{c.email}</span>}
       </span>
     )

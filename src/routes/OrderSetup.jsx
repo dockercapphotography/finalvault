@@ -111,7 +111,7 @@ export default function OrderSetup({ session }) {
     ...(others.length ? [
       ...data.events.map(e => ({
         key: e.id, label: e.name, selected: e.id === current?.id, testId: 'event-option',
-        icon: phone ? undefined : <Check size={14} style={{ color: 'var(--accent)', visibility: e.id === current?.id ? 'visible' : 'hidden' }} />,
+        icon: phone ? undefined : <Check size={14} style={{ color: 'var(--accent-ink, var(--accent))', visibility: e.id === current?.id ? 'visible' : 'hidden' }} />,
         onClick: () => { if (e.id !== current?.id) switchEvent(e.id) },
       })),
       { type: 'divider' },
@@ -166,7 +166,7 @@ export default function OrderSetup({ session }) {
         </>
       ) : (
         <div className="flex-1 min-h-0 flex">
-          <div className="flex-1 min-w-0 flex flex-col items-center gap-5 p-5" style={{ background: 'var(--border-strong)' }}>
+          <div className="flex-1 min-w-0 flex flex-col items-center gap-5 p-5" style={{ background: 'var(--fill-stage, var(--border-strong))' }}>
             <div className="shrink-0" style={{ width: 290 }}><Segmented label="Preview" value={view} onChange={setView} options={[['phone', 'Customer’s phone'], ['sign', 'Sign']]} /></div>
             {view === 'sign' ? sign : <OrderPreview page={shownPage} rows={shownRows} profile={data.profile} marked={editing} top={tab === 'page'} />}
             {view === 'phone' && !page.is_open && <p className="text-sm shrink-0" style={{ margin: 0, color: 'var(--text)' }}>Customers see this once you turn on Taking orders.</p>}

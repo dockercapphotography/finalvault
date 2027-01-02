@@ -21,7 +21,7 @@ import {
 const EMPTY_FORM = { name: '', description: '', price: '', unit: '', taxable: true }
 
 const BADGE = {
-  taxable: { label: 'Taxable', background: 'rgba(99,102,241,0.1)', color: '#6366f1' },
+  taxable: { label: 'Taxable', background: 'rgba(var(--tint, 99,102,241),0.1)', color: 'var(--ink-accent, #6366f1)' },
   nonTaxable: { label: 'Non-taxable', background: 'var(--surface-raised)', color: 'var(--text-muted)' },
   archived: { label: 'Archived', background: 'var(--surface-raised)', color: 'var(--text-muted)' },
 }
@@ -179,9 +179,9 @@ export default function InvoiceCatalogSection({ onSaveState, onCatalogChange }) 
 
                 {confirmDeleteId === item.id && (
                   <div className="px-5 py-4" style={{ background: 'var(--surface)', borderTop: '1px solid var(--border)' }}>
-                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: 'var(--danger-subtle)', border: '1px solid var(--danger)' }}>
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: 'var(--danger-subtle)', border: '1px solid var(--line-red, var(--danger))' }}>
                       <p className="text-xs flex-1 font-medium" style={{ color: 'var(--danger)' }}>Delete "{item.name}"?</p>
-                      <button onClick={() => handleDelete(item)} className="text-xs px-2.5 py-1 rounded-lg font-medium" style={{ background: 'var(--danger)', color: '#fff', cursor: 'pointer', border: 'none' }}>Delete</button>
+                      <button onClick={() => handleDelete(item)} className="text-xs px-2.5 py-1 rounded-lg font-medium" style={{ background: 'var(--fill-danger, var(--danger))', color: '#fff', cursor: 'pointer', border: 'none' }}>Delete</button>
                       <button onClick={() => setConfirmDeleteId(null)} className="text-xs px-2.5 py-1 rounded-lg font-medium" style={{ background: 'var(--surface-raised)', color: 'var(--text)', cursor: 'pointer', border: 'none' }}>Cancel</button>
                     </div>
                   </div>
@@ -204,7 +204,7 @@ export default function InvoiceCatalogSection({ onSaveState, onCatalogChange }) 
         {loaded && archivedCount > 0 && (
           <div className="px-5 py-3" style={{ background: 'var(--surface)' }}>
             <button onClick={() => setShowArchived(s => !s)} data-testid="catalog-toggle-archived"
-              className="text-xs font-medium" style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, color: 'var(--accent, #6366f1)' }}>
+              className="text-xs font-medium" style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, color: 'var(--accent, var(--ink-accent, #6366f1))' }}>
               {showArchived ? 'Hide archived' : `Show archived (${archivedCount})`}
             </button>
           </div>

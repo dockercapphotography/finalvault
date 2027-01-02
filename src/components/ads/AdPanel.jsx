@@ -71,7 +71,7 @@ function Selected({ editor, el, onPick, onFix }) {
     <div data-testid="ad-selected">
       <div className="sticky top-0 z-10 flex items-center justify-between" style={{ height: 52, padding: '0 8px 0 20px', background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
         <h2 className="text-sm font-semibold" style={{ margin: 0, color: 'var(--text)' }}>{name}</h2>
-        <button type="button" onClick={() => editor.select(null)} className="text-sm font-medium" style={{ background: 'none', border: 'none', padding: '8px 12px', color: 'var(--accent)' }}>Done</button>
+        <button type="button" onClick={() => editor.select(null)} className="text-sm font-medium" style={{ background: 'none', border: 'none', padding: '8px 12px', color: 'var(--accent-ink, var(--accent))' }}>Done</button>
       </div>
 
       {(word || offer || el.extra || handleOf || el.key === 'offers') && (
@@ -315,7 +315,7 @@ function Style({ editor, version }) {
         <div className="grid grid-cols-2 gap-2.5">
           {Object.entries(STYLES).map(([id, s]) => (
             <button key={id} type="button" aria-pressed={S.style === id} onClick={() => editor.setStyle(id)} data-testid={`ad-style-${id}`} className="flex flex-col items-center gap-2 rounded-xl text-xs font-medium"
-              style={{ padding: '8px 4px 9px', background: S.style === id ? 'rgba(99,102,241,0.08)' : 'var(--surface)', border: `1px solid ${S.style === id ? 'var(--accent)' : 'var(--border)'}`, boxShadow: S.style === id ? '0 0 0 1px var(--accent)' : 'none', color: 'var(--text)' }}>
+              style={{ padding: '8px 4px 9px', background: S.style === id ? 'rgba(var(--tint, 99,102,241),0.08)' : 'var(--surface)', border: `1px solid ${S.style === id ? 'var(--accent)' : 'var(--border)'}`, boxShadow: S.style === id ? '0 0 0 1px var(--accent)' : 'none', color: 'var(--text)' }}>
               <AdThumb editor={editor} version={version} page={page} size={size} style={id} width={size === 'post' ? 118 : 90} />{s.name}
             </button>
           ))}
@@ -364,7 +364,7 @@ function VideoTab({ editor }) {
       <PanelSection title="How it moves">
         {Object.entries(MOTIONS).map(([id, label]) => (
           <button key={id} type="button" aria-pressed={v.motion === id} onClick={() => editor.setMotion({ motion: id })} data-testid={`ad-motion-${id}`} className="text-left rounded-xl"
-            style={{ padding: '10px 14px', background: v.motion === id ? 'rgba(99,102,241,0.08)' : 'var(--surface)', border: `1px solid ${v.motion === id ? 'var(--accent)' : 'var(--border)'}`, boxShadow: v.motion === id ? '0 0 0 1px var(--accent)' : 'none', color: 'var(--text)' }}>
+            style={{ padding: '10px 14px', background: v.motion === id ? 'rgba(var(--tint, 99,102,241),0.08)' : 'var(--surface)', border: `1px solid ${v.motion === id ? 'var(--accent)' : 'var(--border)'}`, boxShadow: v.motion === id ? '0 0 0 1px var(--accent)' : 'none', color: 'var(--text)' }}>
             <span className="block text-sm font-medium">{label}</span><span className="block text-xs" style={{ color: 'var(--text-secondary)' }}>{ABOUT[id]}</span>
           </button>
         ))}

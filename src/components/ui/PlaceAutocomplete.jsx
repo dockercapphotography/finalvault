@@ -67,14 +67,14 @@ function ensureStyleInjected() {
       background: var(--surface-raised);
     }
     gmp-place-autocomplete::part(prediction-item-selected) {
-      background: rgba(99,102,241,0.06);
+      background: rgba(var(--tint, 99,102,241),0.06);
     }
     gmp-place-autocomplete::part(prediction-item-main-text) {
       font-weight: 600;
       color: var(--text);
     }
     gmp-place-autocomplete::part(prediction-item-icon) {
-      color: #6366f1;
+      color: var(--ink-accent, #6366f1);
     }
   `
   document.head.appendChild(style)

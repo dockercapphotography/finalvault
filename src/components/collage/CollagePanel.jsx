@@ -54,7 +54,7 @@ function SizePicker({ editor }) {
     return (
       <button key={label} type="button" aria-pressed={on} onClick={onClick} title={dashed ? 'Custom size' : `${w} × ${h} px`}
         className="fv-ghost flex flex-col items-center justify-end gap-1.5 rounded-lg text-xs"
-        style={{ height: 64, padding: '6px 0', background: 'none', border: 'none', color: on ? 'var(--accent)' : 'var(--text-secondary)', fontWeight: on ? 600 : 400 }}>
+        style={{ height: 64, padding: '6px 0', background: 'none', border: 'none', color: on ? 'var(--accent-ink, var(--accent))' : 'var(--text-secondary)', fontWeight: on ? 600 : 400 }}>
         <span className="flex-1 flex items-center">
           <span style={{ width: Math.round(w * k), height: Math.round(h * k), border: `2px ${dashed ? 'dashed' : 'solid'} currentColor`, borderRadius: 3, boxSizing: 'border-box' }} />
         </span>
@@ -294,7 +294,7 @@ function LogoTab({ editor }) {
   if (!collage.logo) {
     return (
       <PanelSection last>
-        <p style={note}>Your logo from Account shows up here. Add one in <Link to="/account" style={{ color: 'var(--accent)' }}>Account</Link> and it will be ready for every collage.</p>
+        <p style={note}>Your logo from Account shows up here. Add one in <Link to="/account" style={{ color: 'var(--accent-ink, var(--accent))' }}>Account</Link> and it will be ready for every collage.</p>
       </PanelSection>
     )
   }
@@ -377,7 +377,7 @@ function PhotoSettings({ editor, onPickFor }) {
         <RangeRow label="Zoom" id="p-zoom" min={0} max={1000} value={(1000 * Math.log(cell.z / low)) / Math.log(MAX_ZOOM / low)}
           format={() => `${Math.round(cell.z * 100)}%`} onChange={v => editor.edit(() => col.zoomTo(cell, low * Math.pow(MAX_ZOOM / low, v / 1000)), `zoom${editor.sel}`)} />
         {print && <Button variant="secondary" onClick={() => editor.setFraming(!editor.framing)}><span data-testid="collage-framing">{editor.framing ? 'Done moving the photo' : 'Move the photo inside'}</span></Button>}
-        {pic.cv && enlarged > 1.05 && <p style={{ ...note, color: '#92400e' }}>Enlarged to {Math.round(enlarged * 100)}% of its real pixels, so it may look soft.</p>}
+        {pic.cv && enlarged > 1.05 && <p style={{ ...note, color: 'var(--ink-amber, #92400e)' }}>Enlarged to {Math.round(enlarged * 100)}% of its real pixels, so it may look soft.</p>}
         <p className="truncate" style={note} title={pic.name}>{pic.galleryTitle ? `From ${pic.galleryTitle}` : 'Uploaded'}, {pic.name}</p>
       </PanelSection>
       {print ? null : col.isSplit ? (
@@ -431,7 +431,7 @@ export default function CollagePanel({ editor, onPickFor }) {
       <>
         <div className="sticky top-0 z-10 flex items-center justify-between shrink-0" style={{ height: 52, padding: '0 8px 0 20px', background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
           <h2 className="text-sm font-semibold" style={{ margin: 0, color: 'var(--text)' }}>{editor.cell.d ? 'Print' : editor.cell.p ? 'Photo' : 'Empty cell'}</h2>
-          <Button variant="ghost" onClick={() => editor.clearSelection()}><span style={{ color: 'var(--accent)' }}>Done</span></Button>
+          <Button variant="ghost" onClick={() => editor.clearSelection()}><span style={{ color: 'var(--accent-ink, var(--accent))' }}>Done</span></Button>
         </div>
         <PhotoSettings editor={editor} onPickFor={onPickFor} />
       </>

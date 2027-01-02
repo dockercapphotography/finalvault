@@ -153,7 +153,7 @@ export default function RescheduleModal({ slot, allSlots, shootTypes, timezone, 
                   style={{
                     border: 'none',
                     borderTop: i > 0 ? '1px solid var(--border)' : 'none',
-                    background: selected ? 'rgba(99,102,241,0.08)' : 'var(--surface)',
+                    background: selected ? 'rgba(var(--tint, 99,102,241),0.08)' : 'var(--surface)',
                     cursor: 'pointer',
                   }}>
                   <div className="min-w-0">
@@ -162,7 +162,7 @@ export default function RescheduleModal({ slot, allSlots, shootTypes, timezone, 
                     </p>
                     <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{st?.name || 'Unknown'}</p>
                   </div>
-                  {selected && <Check size={16} style={{ color: '#6366f1', flexShrink: 0 }} />}
+                  {selected && <Check size={16} style={{ color: 'var(--ink-accent, #6366f1)', flexShrink: 0 }} />}
                 </button>
               )
             })}

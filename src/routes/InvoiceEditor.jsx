@@ -197,7 +197,7 @@ export default function InvoiceEditor() {
     return (
       <div className="max-w-2xl py-16 text-center">
         <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>{loadError}</p>
-        <button type="button" onClick={() => navigate(-1)} className="text-sm mt-2" style={{ color: '#6366f1', background: 'none', border: 'none', cursor: 'pointer' }}>Go back</button>
+        <button type="button" onClick={() => navigate(-1)} className="text-sm mt-2" style={{ color: 'var(--ink-accent, #6366f1)', background: 'none', border: 'none', cursor: 'pointer' }}>Go back</button>
       </div>
     )
   }
@@ -521,8 +521,8 @@ export default function InvoiceEditor() {
 
       {payments.length > 0 && !isVoid && (
         <div role="status" className="flex items-start gap-2.5 px-4 py-3 rounded-xl text-sm"
-          style={{ background: 'rgba(99,102,241,0.06)', border: '1px solid rgba(99,102,241,0.2)', color: 'var(--text)' }} data-testid="invoice-locked-banner">
-          <Lock size={16} style={{ flexShrink: 0, marginTop: 2, color: '#6366f1' }} />
+          style={{ background: 'rgba(var(--tint, 99,102,241),0.06)', border: '1px solid rgba(var(--tint, 99,102,241),0.2)', color: 'var(--text)' }} data-testid="invoice-locked-banner">
+          <Lock size={16} style={{ flexShrink: 0, marginTop: 2, color: 'var(--ink-accent, #6366f1)' }} />
           <span>A payment has been logged, so the client, session, line items, tax and discount are locked. To change them, void this invoice and duplicate it as a new draft. The due date, Pay with and notes can still change.</span>
         </div>
       )}
@@ -535,7 +535,7 @@ export default function InvoiceEditor() {
       )}
 
       {errors.length > 0 && (
-        <div role="alert" className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--danger-subtle)', border: '1px solid var(--danger)', color: 'var(--danger)' }} data-testid="invoice-errors">
+        <div role="alert" className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--danger-subtle)', border: '1px solid var(--line-red, var(--danger))', color: 'var(--danger)' }} data-testid="invoice-errors">
           {errors.length === 1 ? errors[0] : (
             <ul style={{ margin: 0, paddingLeft: 18 }}>{errors.map(e => <li key={e}>{e}</li>)}</ul>
           )}
@@ -686,7 +686,7 @@ export default function InvoiceEditor() {
                 {payments.map((p, i) => (
                   <div key={p.id} data-testid="payment-row" style={{ borderTop: i > 0 ? '1px solid var(--border)' : 'none' }}>
                     <div className="flex items-center gap-3 px-5 py-3">
-                      <span className="flex items-center justify-center shrink-0 rounded-full" style={{ width: 32, height: 32, background: 'rgba(16,185,129,0.1)', color: '#10b981' }}><Check size={15} /></span>
+                      <span className="flex items-center justify-center shrink-0 rounded-full" style={{ width: 32, height: 32, background: 'rgba(var(--tint-green, 16,185,129),0.1)', color: 'var(--ink-green, #10b981)' }}><Check size={15} /></span>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium" style={{ margin: 0, color: 'var(--text)' }}>{formatCents(Math.round(Number(p.amount) * 100))}{p.method ? ` · ${platformLabel(p.method)}` : ''}</p>
                         <p className="text-xs truncate" style={{ margin: '2px 0 0', color: 'var(--text-muted)' }}>{formatInvoiceDate(p.paid_date)}{p.note ? ` · ${p.note}` : ''}</p>
@@ -702,11 +702,11 @@ export default function InvoiceEditor() {
                     </div>
                     {confirmDeletePaymentId === p.id && (
                       <div className="px-5 pb-3">
-                        <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: 'var(--danger-subtle)', border: '1px solid var(--danger)' }}>
+                        <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: 'var(--danger-subtle)', border: '1px solid var(--line-red, var(--danger))' }}>
                           <p className="text-xs flex-1 font-medium" style={{ margin: 0, color: 'var(--danger)' }}>
                             Delete this payment?{payments.length === 1 ? ' The invoice will unlock.' : ''}
                           </p>
-                          <button type="button" onClick={() => handleDeletePayment(p.id)} className="text-xs px-2.5 py-1 rounded-lg font-medium" style={{ background: 'var(--danger)', color: '#fff', border: 'none', cursor: 'pointer' }}>Delete</button>
+                          <button type="button" onClick={() => handleDeletePayment(p.id)} className="text-xs px-2.5 py-1 rounded-lg font-medium" style={{ background: 'var(--fill-danger, var(--danger))', color: '#fff', border: 'none', cursor: 'pointer' }}>Delete</button>
                           <button type="button" onClick={() => setConfirmDeletePaymentId(null)} className="text-xs px-2.5 py-1 rounded-lg font-medium" style={{ background: 'var(--surface-raised)', color: 'var(--text)', border: 'none', cursor: 'pointer' }}>Cancel</button>
                         </div>
                       </div>

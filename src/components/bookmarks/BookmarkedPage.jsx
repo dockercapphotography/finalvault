@@ -148,7 +148,7 @@ export default function BookmarkedPage() {
     <div className="space-y-5" data-testid="bookmarked-page">
       <PageHeader title="Bookmarked"
         tabs={<UnderlineTabs label="Bookmarked" active={tab} onChange={change} tabs={[{ id: 'photos', label: data ? `Photos ${photos.length}` : 'Photos' }, { id: 'galleries', label: data ? `Galleries ${galleries.length}` : 'Galleries' }]} />}
-        mobileMenu={tab === 'photos' && photos.length > 0 ? <button type="button" onClick={() => setSelecting(true)} className="h-11 px-2 text-base font-medium" style={{ background: 'none', border: 'none', color: 'var(--accent)', visibility: picking ? 'hidden' : undefined }}>Select</button> : undefined}
+        mobileMenu={tab === 'photos' && photos.length > 0 ? <button type="button" onClick={() => setSelecting(true)} className="h-11 px-2 text-base font-medium" style={{ background: 'none', border: 'none', color: 'var(--accent-ink, var(--accent))', visibility: picking ? 'hidden' : undefined }}>Select</button> : undefined}
         search={list.length ? { value: query, onChange: setQuery, placeholder: tab === 'photos' ? 'Search photos and galleries' : 'Search galleries and clients' } : undefined}
         filterSections={list.length ? [
           ...(tab === 'photos' && places.length > 1 ? [{ key: 'gallery', label: 'Gallery', type: 'select', value: from, onChange: setFrom, options: places.map(([value, label]) => ({ value, label })) }] : []),
@@ -167,7 +167,7 @@ export default function BookmarkedPage() {
           ) : !found.length ? (
             <div className="py-12 text-center text-sm" style={muted}>
               <p style={{ margin: '0 0 8px' }}>Nothing matches your search.</p>
-              <button type="button" onClick={() => { setQuery(''); setFrom(null) }} className="font-medium" style={{ color: 'var(--accent)', background: 'none', border: 'none' }}>Clear filters</button>
+              <button type="button" onClick={() => { setQuery(''); setFrom(null) }} className="font-medium" style={{ color: 'var(--accent-ink, var(--accent))', background: 'none', border: 'none' }}>Clear filters</button>
             </div>
           ) : tab === 'photos' ? (
             <div className={`fv-marks ${picking ? 'picking' : ''}`}>

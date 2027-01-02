@@ -8,7 +8,7 @@
  * styles shape: { [status]: { bg, fg, label } }
  */
 export default function StatusBadge({ status, styles, fallbackLabel }) {
-  const s = styles[status] || { bg: '#f3f4f6', fg: '#374151', label: fallbackLabel || status }
+  const s = styles[status] || { bg: 'var(--fill-raised, #f3f4f6)', fg: 'var(--ink-strong, #374151)', label: fallbackLabel || status }
   return (
     <span
       className="inline-block px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap"

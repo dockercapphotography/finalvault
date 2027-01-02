@@ -11,20 +11,20 @@ function KanbanColumn({ column, items, renderCard }) {
   return (
     <div style={{ flex: 1, minWidth: 160, display: 'flex', flexDirection: 'column', gap: 0 }}>
       <div className="flex items-center justify-between px-3 py-2.5 rounded-xl mb-2"
-        style={{ background: column.color + '15', border: `1px solid ${column.color}30` }}>
+        style={{ background: `color-mix(in srgb, ${column.color} 8.2%, transparent)`, border: `1px solid color-mix(in srgb, ${column.color} 18.8%, transparent)` }}>
         <div className="flex items-center gap-2">
           <div className="w-2 h-2 rounded-full" style={{ background: column.color }} />
           <span className="text-xs font-semibold" style={{ color: column.color }}>{column.label}</span>
         </div>
         <span className="text-xs font-medium px-1.5 py-0.5 rounded-full"
-          style={{ background: column.color + '20', color: column.color }}>
+          style={{ background: `color-mix(in srgb, ${column.color} 12.5%, transparent)`, color: column.color }}>
           {items.length}
         </span>
       </div>
       <div ref={setNodeRef} style={{
         flex: 1, minHeight: 120, borderRadius: 12, padding: '6px',
-        background: isOver ? column.color + '08' : 'transparent',
-        border: isOver ? `2px dashed ${column.color}40` : '2px dashed transparent',
+        background: isOver ? `color-mix(in srgb, ${column.color} 3.1%, transparent)` : 'transparent',
+        border: isOver ? `2px dashed color-mix(in srgb, ${column.color} 25%, transparent)` : '2px dashed transparent',
         transition: 'background 0.15s, border 0.15s',
         display: 'flex', flexDirection: 'column', gap: 8,
       }}>

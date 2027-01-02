@@ -52,7 +52,7 @@ export default function ShotListPoseDetail({
   if (newUi) {
     const favs = (
       <div className="flex items-center gap-2 flex-wrap text-xs" data-testid="shot-list-pose-favorites">
-        <Heart size={14} style={{ color: '#f43f5e', flexShrink: 0 }} fill={favoritedBy.length ? '#f43f5e' : 'none'} />
+        <Heart size={14} style={{ color: 'var(--ink-rose, #f43f5e)', flexShrink: 0 }} fill={favoritedBy.length ? 'var(--ink-rose, #f43f5e)' : 'none'} />
         {favoritedBy.length === 0 ? (
           <span style={{ color: 'var(--text-muted)' }}>No favorites yet</span>
         ) : (
@@ -62,14 +62,14 @@ export default function ShotListPoseDetail({
     )
     const note = (
       <div className="flex items-start gap-2 text-xs rounded-lg px-3 py-2" style={{ background: item.note ? 'rgba(245,158,11,0.1)' : 'var(--surface-raised)' }}>
-        <StickyNote size={13} style={{ color: item.note ? '#b45309' : 'var(--text-muted)', marginTop: 1, flexShrink: 0 }} />
+        <StickyNote size={13} style={{ color: item.note ? 'var(--ink-amber, #b45309)' : 'var(--text-muted)', marginTop: 1, flexShrink: 0 }} />
         {item.note ? (
           <p className="flex-1" style={{ color: 'var(--text)', margin: 0 }} data-testid="shot-list-pose-note">
             {item.note}{' '}
-            <button type="button" onClick={handleEditNote} className="text-xs" style={{ color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>Edit</button>
+            <button type="button" onClick={handleEditNote} className="text-xs" style={{ color: 'var(--accent-ink, var(--accent))', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>Edit</button>
           </p>
         ) : (
-          <button type="button" onClick={handleEditNote} className="text-xs" style={{ color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>Add a note for this pose</button>
+          <button type="button" onClick={handleEditNote} className="text-xs" style={{ color: 'var(--accent-ink, var(--accent))', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>Add a note for this pose</button>
         )}
       </div>
     )
@@ -167,7 +167,7 @@ export default function ShotListPoseDetail({
 
       <div className="py-4 space-y-4">
         <div className="flex items-center gap-2 flex-wrap text-xs" data-testid="shot-list-pose-favorites">
-          <Heart size={14} style={{ color: '#f43f5e' }} fill={favoritedBy.length ? '#f43f5e' : 'none'} />
+          <Heart size={14} style={{ color: 'var(--ink-rose, #f43f5e)' }} fill={favoritedBy.length ? 'var(--ink-rose, #f43f5e)' : 'none'} />
           {favoritedBy.length === 0 ? (
             <span style={{ color: 'var(--text-muted)' }}>No favorites yet</span>
           ) : (
@@ -177,7 +177,7 @@ export default function ShotListPoseDetail({
                 <span key={`${n}-${i}`} className="inline-flex items-center gap-1.5 rounded-full pl-0.5 pr-2.5 py-0.5"
                   style={{ background: 'var(--surface-raised)', color: 'var(--text)' }}>
                   <span className="flex items-center justify-center rounded-full text-[10px] font-bold"
-                    style={{ width: 20, height: 20, background: i % 2 ? '#c7d2fe' : '#fecdd3', color: '#111827' }}>
+                    style={{ width: 20, height: 20, background: i % 2 ? '#c7d2fe' : '#fecdd3', color: 'var(--ink-strong, #111827)' }}>
                     {n.trim().charAt(0).toUpperCase() || '?'}
                   </span>
                   {n}
@@ -192,10 +192,10 @@ export default function ShotListPoseDetail({
           {item.note ? (
             <p className="flex-1" style={{ color: 'var(--text)' }} data-testid="shot-list-pose-note">
               {item.note}{' '}
-              <button type="button" onClick={handleEditNote} className="text-xs" style={{ color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>Edit</button>
+              <button type="button" onClick={handleEditNote} className="text-xs" style={{ color: 'var(--accent-ink, var(--accent))', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>Edit</button>
             </p>
           ) : (
-            <button type="button" onClick={handleEditNote} className="text-xs" style={{ color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>Add a note for this pose</button>
+            <button type="button" onClick={handleEditNote} className="text-xs" style={{ color: 'var(--accent-ink, var(--accent))', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>Add a note for this pose</button>
           )}
         </div>
 

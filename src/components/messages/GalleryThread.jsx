@@ -33,7 +33,7 @@ function PhotoRow({ t, active, token, onClick }) {
   return (
     <button type="button" onClick={onClick} data-testid="gallery-thread-row" aria-current={active ? 'true' : undefined}
       style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '11px 14px', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--text)',
-        border: 'none', borderBottom: '1px solid var(--border)', background: active ? 'rgba(99,102,241,0.08)' : 'var(--surface)' }}>
+        border: 'none', borderBottom: '1px solid var(--border)', background: active ? 'rgba(var(--tint, 99,102,241),0.08)' : 'var(--surface)' }}>
       <GalleryPhotoThumb image={t.image} token={token} />
       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
         <span style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
@@ -192,7 +192,7 @@ export default function GalleryThread({ conv, isMobile, onBack, onChanged }) {
           <div style={{ flex: 1, minWidth: 0, minHeight: 0 }}>{open ? chat : list}</div>
         )}
       </div>
-      {error && <p role="alert" style={{ margin: 0, padding: '8px 16px', fontSize: 12, color: '#ef4444', flexShrink: 0 }}>{error}</p>}
+      {error && <p role="alert" style={{ margin: 0, padding: '8px 16px', fontSize: 12, color: 'var(--ink-red, #ef4444)', flexShrink: 0 }}>{error}</p>}
     </div>
   )
 }

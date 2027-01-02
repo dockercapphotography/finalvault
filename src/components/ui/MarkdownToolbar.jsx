@@ -89,8 +89,8 @@ const MarkdownToolbar = forwardRef(function MarkdownToolbar({ value, onChange, p
           onClick={() => setPreview(p => !p)}
           className="flex items-center gap-1 text-xs px-2 py-1 rounded"
           style={{
-            background: preview ? 'rgba(99,102,241,0.1)' : 'none',
-            color: preview ? '#6366f1' : 'var(--text-muted)',
+            background: preview ? 'rgba(var(--tint, 99,102,241),0.1)' : 'none',
+            color: preview ? 'var(--ink-accent, #6366f1)' : 'var(--text-muted)',
             border: 'none', cursor: 'pointer',
           }}>
           {preview ? <Pencil size={11} /> : <Eye size={11} />}

@@ -165,7 +165,7 @@ export default function GalleryCard({ gallery, coverUrl, onCopyLink, isBookmarke
                   onClick={handleDelete}
                   disabled={deleting}
                   className="flex-1 py-1.5 rounded-lg text-xs font-medium"
-                  style={{ background: 'var(--danger)', color: '#fff', border: 'none', cursor: deleting ? 'not-allowed' : 'pointer', opacity: deleting ? 0.6 : 1 }}>
+                  style={{ background: 'var(--fill-danger, var(--danger))', color: '#fff', border: 'none', cursor: deleting ? 'not-allowed' : 'pointer', opacity: deleting ? 0.6 : 1 }}>
                   {deleting ? 'Deleting…' : 'Delete'}
                 </button>
                 <button
@@ -233,7 +233,7 @@ export default function GalleryCard({ gallery, coverUrl, onCopyLink, isBookmarke
             <div onClick={e => e.stopPropagation()} className="space-y-2">
               <p className="text-xs leading-snug" style={{ color: 'var(--text)' }}>Delete <span className="font-semibold">"{gallery.title}"</span>? This cannot be undone.</p>
               <div className="flex gap-2">
-                <button onClick={handleDelete} disabled={deleting} className="flex-1 py-1.5 rounded-lg text-xs font-medium" style={{ background: 'var(--danger)', color: '#fff', border: 'none', cursor: deleting ? 'not-allowed' : 'pointer', opacity: deleting ? 0.6 : 1 }}>{deleting ? 'Deleting…' : 'Delete'}</button>
+                <button onClick={handleDelete} disabled={deleting} className="flex-1 py-1.5 rounded-lg text-xs font-medium" style={{ background: 'var(--fill-danger, var(--danger))', color: '#fff', border: 'none', cursor: deleting ? 'not-allowed' : 'pointer', opacity: deleting ? 0.6 : 1 }}>{deleting ? 'Deleting…' : 'Delete'}</button>
                 <button onClick={e => { e.stopPropagation(); setConfirmDelete(false) }} disabled={deleting} className="flex-1 py-1.5 rounded-lg text-xs" style={{ background: 'var(--surface-raised)', color: 'var(--text-muted)', border: '1px solid var(--border)', cursor: 'pointer' }}>Cancel</button>
               </div>
             </div>

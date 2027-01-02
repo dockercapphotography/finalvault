@@ -46,7 +46,7 @@ export default function TemplateManager({ templates: initial, onClose }) {
     return (
       <div className="p-6 space-y-4">
         <div className="flex items-center gap-2">
-          <button onClick={() => setEditing(null)} className="text-sm" style={{ color: '#6366f1', cursor: 'pointer' }}>← Back</button>
+          <button onClick={() => setEditing(null)} className="text-sm" style={{ color: 'var(--ink-accent, #6366f1)', cursor: 'pointer' }}>← Back</button>
           <h4 className="font-medium text-sm" style={{ color: 'var(--text)' }}>{editing?.id ? 'Edit Template' : 'New Template'}</h4>
         </div>
         {[
@@ -79,7 +79,7 @@ export default function TemplateManager({ templates: initial, onClose }) {
   return (
     <div className="p-6 space-y-4">
       <div className="flex items-center justify-between">
-        <button onClick={onClose} className="text-sm" style={{ color: '#6366f1', cursor: 'pointer' }}>← Back to email</button>
+        <button onClick={onClose} className="text-sm" style={{ color: 'var(--ink-accent, #6366f1)', cursor: 'pointer' }}>← Back to email</button>
         <button onClick={startNew}
           className="flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-lg"
           style={{ background: '#6366f1', color: '#fff', cursor: 'pointer' }}>

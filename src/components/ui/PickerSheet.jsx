@@ -32,8 +32,8 @@ export default function PickerSheet({
           {chips.map(ch => (
             <span key={ch.key} data-testid="picker-sheet-chip" style={{
               display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 13, minHeight: 30, padding: '2px 4px 2px 10px',
-              borderRadius: ch.variant === 'tag' ? 20 : 6, background: 'rgba(99,102,241,0.08)',
-              border: '1px solid #c7d2fe', color: '#3730a3',
+              borderRadius: ch.variant === 'tag' ? 20 : 6, background: 'rgba(var(--tint, 99,102,241),0.08)',
+              border: '1px solid var(--line-indigo, #c7d2fe)', color: 'var(--ink-indigo, #3730a3)',
             }}>
               {ch.icon && <ch.icon size={12} style={{ flexShrink: 0 }} />}
               {ch.label}
@@ -60,9 +60,9 @@ export default function PickerSheet({
               style={{
                 width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '13px 8px', textAlign: 'left',
                 background: 'transparent', border: 'none', borderBottom: '1px solid var(--border)', cursor: 'pointer',
-                fontSize: 14, color: r.accent ? '#6366f1' : 'var(--text)',
+                fontSize: 14, color: r.accent ? 'var(--ink-accent, #6366f1)' : 'var(--text)',
               }}>
-              {r.icon && <r.icon size={15} style={{ color: r.accent ? '#6366f1' : 'var(--text-muted)', flexShrink: 0 }} />}
+              {r.icon && <r.icon size={15} style={{ color: r.accent ? 'var(--ink-accent, #6366f1)' : 'var(--text-muted)', flexShrink: 0 }} />}
               <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.label}</span>
             </button>
           ))}

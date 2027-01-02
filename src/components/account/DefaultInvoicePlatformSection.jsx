@@ -62,7 +62,7 @@ export default function DefaultInvoicePlatformSection({ links, platforms, onSave
               {savedButEmpty && <option value={savedButEmpty.id}>{savedButEmpty.label} (no link)</option>}
             </select>
             {savedButEmpty && (
-              <p className="text-xs" style={{ color: 'var(--warning, #d97706)' }}>
+              <p className="text-xs" style={{ color: 'var(--warning, var(--ink-amber, #d97706))' }}>
                 Your {savedButEmpty.label} link is empty, so clients won't get a Pay button. Add the link above or pick another platform.
               </p>
             )}

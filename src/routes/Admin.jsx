@@ -312,7 +312,7 @@ export default function Admin() {
     <div className="max-w-5xl space-y-6">
       <div>
         <h1 className="text-xl font-semibold flex items-center gap-2" style={{ color: 'var(--text)' }}>
-          <Shield size={20} style={{ color: '#6366f1' }} />
+          <Shield size={20} style={{ color: 'var(--ink-accent, #6366f1)' }} />
           Admin Panel
         </h1>
         <p className="text-sm mt-0.5" style={{ color: 'var(--text-muted)' }}>
@@ -410,8 +410,8 @@ export default function Admin() {
                       title={p.id === selfId ? 'You cannot change your own admin access' : undefined}
                       className="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium"
                       style={{
-                        background: p.is_admin ? 'rgba(99,102,241,0.12)' : 'var(--surface-raised)',
-                        color: p.is_admin ? '#6366f1' : 'var(--text-muted)',
+                        background: p.is_admin ? 'rgba(var(--tint, 99,102,241),0.12)' : 'var(--surface-raised)',
+                        color: p.is_admin ? 'var(--ink-accent, #6366f1)' : 'var(--text-muted)',
                         cursor: p.id === selfId ? 'default' : 'pointer', border: 'none',
                       }}>
                       {p.is_admin ? <><Check size={11} /> Admin</> : 'Not admin'}
@@ -458,7 +458,7 @@ export default function Admin() {
                     <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
                       AI tag suggestions
                       {aiSwitch[p.id] && !tier?.allow_premium_features && (
-                        <span style={{ color: '#b45309' }}> · on, but their plan isn't premium, so it won't run</span>
+                        <span style={{ color: 'var(--ink-amber, #b45309)' }}> · on, but their plan isn't premium, so it won't run</span>
                       )}
                     </p>
                     <button
@@ -468,8 +468,8 @@ export default function Admin() {
                       aria-label={`AI tag suggestions for ${p.display_name || 'this user'}`}
                       className="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium"
                       style={{
-                        background: aiSwitch[p.id] ? 'rgba(99,102,241,0.12)' : 'var(--surface-raised)',
-                        color: aiSwitch[p.id] ? '#6366f1' : 'var(--text-muted)',
+                        background: aiSwitch[p.id] ? 'rgba(var(--tint, 99,102,241),0.12)' : 'var(--surface-raised)',
+                        color: aiSwitch[p.id] ? 'var(--ink-accent, #6366f1)' : 'var(--text-muted)',
                         cursor: 'pointer', border: 'none',
                       }}>
                       {aiSwitch[p.id] ? <><Check size={11} /> On</> : 'Off'}

@@ -139,7 +139,7 @@ function CustomizeMenu({ picked, onBack, onSaved }) {
               <Icon size={18} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
               <span className="flex-1 min-w-0 truncate" style={{ fontSize: 15, color: 'var(--text-secondary)', marginLeft: 8 }}>{label}</span>
               <button type="button" onClick={() => setDraft([...draft, key])} disabled={full}
-                style={{ ...iconButton(full), color: full ? 'var(--border-strong)' : 'var(--accent)' }}
+                style={{ ...iconButton(full), color: full ? 'var(--border-strong)' : 'var(--accent-ink, var(--accent))' }}
                 aria-label={`Add ${label} to the bar`} data-testid={`mobile-nav-add-${key}`}>
                 <PlusCircle size={18} />
               </button>

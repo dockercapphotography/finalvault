@@ -114,12 +114,12 @@ export default function ClientMessagesCard({ client, onToast }) {
   return (
     <div className="rounded-2xl overflow-hidden" style={{ border: '1px solid var(--border)' }} data-testid="client-messages-card">
       <div className="px-5 py-4 flex items-center gap-3" style={{ borderBottom: '1px solid var(--border)', background: 'var(--bg-subtle)' }}>
-        <MessageSquare size={16} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+        <MessageSquare size={16} style={{ color: 'var(--accent-ink, var(--accent))', flexShrink: 0 }} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <h3 className="font-medium text-sm" style={{ color: 'var(--text)', margin: 0 }}>Messages</h3>
             {unread > 0 && (
-              <span className="text-[11px] font-bold rounded-full px-1.5" style={{ background: '#fee2e2', color: '#b91c1c' }}>{unread} new</span>
+              <span className="text-[11px] font-bold rounded-full px-1.5" style={{ background: 'var(--fill-red, #fee2e2)', color: 'var(--ink-red, #b91c1c)' }}>{unread} new</span>
             )}
           </div>
           <p className="text-xs mt-0.5 truncate" data-testid="client-messages-summary" style={{ color: 'var(--text-muted)', margin: 0 }}>{summary}</p>

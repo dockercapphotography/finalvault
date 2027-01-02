@@ -42,7 +42,7 @@ function SaveIndicator({ state }) {
   const { text, color, bg, border, icon } = config[state]
   return (
     <div className="fixed bottom-6 right-6 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg z-50"
-      style={{ background: bg, color, border: `1px solid ${border}40` }}>
+      style={{ background: bg, color }}>
       {icon && <CheckCircle size={14} />}
       {text}
     </div>
@@ -516,7 +516,7 @@ export default function GallerySettings() {
                 <div className="flex flex-wrap gap-2 mb-3">
                   {galleryTags.map(tag => (
                     <span key={tag.id} className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium"
-                      style={{ background: (tag.color || '#6366f1') + '22', color: tag.color || '#6366f1', border: `1px solid ${tag.color || '#6366f1'}44` }}>
+                      style={{ background: (tag.color || '#6366f1') + '22', color: tag.color || 'var(--ink-accent, #6366f1)', border: `1px solid ${tag.color || '#6366f1'}44` }}>
                       <span style={{ width: 6, height: 6, borderRadius: '50%', background: tag.color || '#6366f1', display: 'inline-block', flexShrink: 0 }} />
                       {tag.name}
                       <button onClick={() => handleRemoveTag(tag.id)}
@@ -575,7 +575,7 @@ export default function GallerySettings() {
                     {tagInput.trim() && !allTags.find(t => t.name === tagInput.trim().toLowerCase()) && (
                       <button onMouseDown={() => handleCreateTag(tagInput.trim())}
                         className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-left"
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6366f1', borderTop: tagSuggestions.length > 0 ? '1px solid var(--border)' : 'none' }}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink-accent, #6366f1)', borderTop: tagSuggestions.length > 0 ? '1px solid var(--border)' : 'none' }}
                         onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-subtle)'}
                         onMouseLeave={e => e.currentTarget.style.background = 'none'}>
                         <Plus size={12} />
@@ -716,7 +716,7 @@ export default function GallerySettings() {
                   style={{
                     cursor: 'pointer',
                     border: themeColor === t.id ? '2px solid #6366f1' : '2px solid var(--border)',
-                    background: themeColor === t.id ? 'rgba(99,102,241,0.05)' : 'var(--bg-subtle)',
+                    background: themeColor === t.id ? 'rgba(var(--tint, 99,102,241),0.05)' : 'var(--bg-subtle)',
                   }}>
                   <div className="flex gap-1.5">
                     <div className="w-4 h-4 rounded-full border" style={{ background: t.bg, borderColor: 'var(--border)' }} />
@@ -737,7 +737,7 @@ export default function GallerySettings() {
                   {[{ id: 'medium', label: 'Regular', desc: '5 per row' }, { id: 'large', label: 'Large', desc: '4 per row' }].map(g => (
                     <button key={g.id} onClick={() => { setGridSize(g.id); save({ gridSize: g.id }) }}
                       className="p-3 rounded-xl text-left transition-all"
-                      style={{ cursor: 'pointer', border: gridSize === g.id ? '2px solid #6366f1' : '2px solid var(--border)', background: gridSize === g.id ? 'rgba(99,102,241,0.05)' : 'var(--bg-subtle)' }}>
+                      style={{ cursor: 'pointer', border: gridSize === g.id ? '2px solid #6366f1' : '2px solid var(--border)', background: gridSize === g.id ? 'rgba(var(--tint, 99,102,241),0.05)' : 'var(--bg-subtle)' }}>
                       <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>{g.label}</p>
                       <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{g.desc}</p>
                     </button>
@@ -750,7 +750,7 @@ export default function GallerySettings() {
                   {[{ id: 'tight', label: 'Tight', desc: 'Minimal gaps' }, { id: 'large', label: 'Spacious', desc: 'Larger gaps' }].map(g => (
                     <button key={g.id} onClick={() => { setGridSpacing(g.id); save({ gridSpacing: g.id }) }}
                       className="p-3 rounded-xl text-left transition-all"
-                      style={{ cursor: 'pointer', border: gridSpacing === g.id ? '2px solid #6366f1' : '2px solid var(--border)', background: gridSpacing === g.id ? 'rgba(99,102,241,0.05)' : 'var(--bg-subtle)' }}>
+                      style={{ cursor: 'pointer', border: gridSpacing === g.id ? '2px solid #6366f1' : '2px solid var(--border)', background: gridSpacing === g.id ? 'rgba(var(--tint, 99,102,241),0.05)' : 'var(--bg-subtle)' }}>
                       <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>{g.label}</p>
                       <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{g.desc}</p>
                     </button>
@@ -823,7 +823,7 @@ export default function GallerySettings() {
               </div>
             ) : (
               <div className="p-4 rounded-xl space-y-3"
-                style={{ background: 'var(--danger-subtle)', border: '1px solid var(--danger)' }}>
+                style={{ background: 'var(--danger-subtle)', border: '1px solid var(--line-red, var(--danger))' }}>
                 <p className="text-sm font-medium" style={{ color: 'var(--danger)' }}>
                   Are you sure? This will permanently delete &ldquo;{gallery.title}&rdquo; and all its images.
                 </p>

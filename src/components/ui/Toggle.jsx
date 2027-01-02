@@ -17,7 +17,7 @@ export default function Toggle({ checked, onChange, label, description, testId, 
         <div
           className="absolute top-0.5 w-3 h-3 rounded-full transition-transform"
           style={{
-            background: checked ? 'var(--accent-fg)' : 'var(--surface)',
+            background: checked ? 'var(--accent-fg)' : 'var(--knob, var(--surface))',
             left: checked ? '17px' : '2px',
             boxShadow: '0 1px 3px rgba(0,0,0,0.2)'
           }}

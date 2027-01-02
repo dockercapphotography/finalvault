@@ -81,7 +81,7 @@ export default function PoseUploadModal({ folders, initialFolderIds = [], initia
           onDragLeave={() => setDragOver(false)}
           disabled={running}
           className="w-full flex flex-col items-center gap-1 rounded-xl p-5"
-          style={{ border: `2px dashed ${dragOver ? '#6366f1' : '#c7d2fe'}`, background: 'rgba(99,102,241,0.04)', color: '#3730a3', cursor: 'pointer' }}>
+          style={{ border: `2px dashed ${dragOver ? '#6366f1' : 'var(--line-indigo, #c7d2fe)'}`, background: 'rgba(var(--tint, 99,102,241),0.04)', color: 'var(--ink-indigo, #3730a3)', cursor: 'pointer' }}>
           <Upload size={20} />
           <span className="text-sm font-medium">Drop photos or a whole folder here, or choose files</span>
           <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>JPEG, PNG or WebP. Each is resized to 1200 px and saved as WebP before it uploads.</span>

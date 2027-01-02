@@ -20,7 +20,7 @@ export default function TemplateGroup({ kind, title, empty, loaded, templates, l
     <section className="rounded-2xl overflow-hidden" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }} data-testid={`templates-${kind}`}>
       <div className="flex items-center gap-3 pl-5 pr-2.5" style={{ minHeight: 56 }}>
         <h3 className="flex-1 min-w-0 font-semibold" style={{ margin: 0, fontSize: 15, color: 'var(--text)' }}>{title}</h3>
-        <button type="button" onClick={onNew} data-testid={testId ? `${testId}-new` : undefined} aria-label={`New template: ${title}`} className="fv-ghost flex items-center gap-1.5 h-10 px-3 rounded-lg text-sm font-medium" style={{ background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer' }}><Plus size={16} />New</button>
+        <button type="button" onClick={onNew} data-testid={testId ? `${testId}-new` : undefined} aria-label={`New template: ${title}`} className="fv-ghost flex items-center gap-1.5 h-10 px-3 rounded-lg text-sm font-medium" style={{ background: 'none', border: 'none', color: 'var(--accent-ink, var(--accent))', cursor: 'pointer' }}><Plus size={16} />New</button>
       </div>
       {loaded && !templates.length && <p className="text-sm px-5 py-3.5" style={{ ...gray, margin: 0, borderTop: '1px solid var(--border)' }}>{empty}</p>}
       {templates.map(t => {
@@ -32,9 +32,9 @@ export default function TemplateGroup({ kind, title, empty, loaded, templates, l
               <span className="flex-1 min-w-0">
                 <span className="flex items-baseline gap-2 min-w-0"><b className="font-semibold truncate">{t.name}</b>{extra && <span className="shrink-0" style={gray}>{extra(t)}</span>}</span>
                 <span className="block truncate" style={gray}>{line(t)}</span>
-                {warn?.(t)?.map(w => <span key={w} className="block" style={{ color: '#b45309' }} data-testid="contract-template-retired-variable">{w}</span>)}
+                {warn?.(t)?.map(w => <span key={w} className="block" style={{ color: 'var(--ink-amber, #b45309)' }} data-testid="contract-template-retired-variable">{w}</span>)}
               </span>
-              {isDefault && <span className="shrink-0 text-[13px] font-medium px-2 py-0.5 rounded-md" style={{ background: 'rgba(99,102,241,0.1)', color: '#4f46e5' }}>Default</span>}
+              {isDefault && <span className="shrink-0 text-[13px] font-medium px-2 py-0.5 rounded-md" style={{ background: 'rgba(var(--tint, 99,102,241),0.1)', color: 'var(--ink-indigo, #4f46e5)' }}>Default</span>}
             </button>
             <PortalMenu trigger={<MoreHorizontal size={17} />} triggerLabel={`Options for ${t.name}`} triggerClassName="w-10 h-10 rounded-lg flex items-center justify-center shrink-0" triggerStyle={{ background: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}
               items={[

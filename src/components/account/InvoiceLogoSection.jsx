@@ -44,11 +44,11 @@ function toPng(src, grow = false) {
 function LogoPreview({ logoKey, name }) {
   // Always on white: this is how it prints.
   return (
-    <div className="flex items-center justify-center rounded-lg" style={{ background: '#ffffff', border: '1px solid #e5e7eb', height: 72, padding: 10 }}>
+    <div className="flex items-center justify-center rounded-lg" style={{ background: '#ffffff', border: '1px solid var(--line-gray, #e5e7eb)', height: 72, padding: 10 }}>
       {logoKey ? (
         <img src={logoUrl(logoKey)} alt="" style={{ maxHeight: 52, maxWidth: '100%', objectFit: 'contain' }} />
       ) : (
-        <span style={{ fontFamily: 'Helvetica, Arial, sans-serif', fontWeight: 700, fontSize: 18, color: '#111827' }}>{name || 'Your business name'}</span>
+        <span style={{ fontFamily: 'Helvetica, Arial, sans-serif', fontWeight: 700, fontSize: 18, color: 'var(--ink-strong, #111827)' }}>{name || 'Your business name'}</span>
       )}
     </div>
   )
@@ -57,7 +57,7 @@ function LogoPreview({ logoKey, name }) {
 function Option({ checked, onSelect, title, hint, testId, children }) {
   return (
     <label className="block rounded-xl p-3 cursor-pointer" data-testid={testId}
-      style={{ border: `1px solid ${checked ? 'var(--accent)' : 'var(--border)'}`, background: checked ? 'rgba(99,102,241,0.04)' : 'var(--surface)' }}>
+      style={{ border: `1px solid ${checked ? 'var(--accent)' : 'var(--border)'}`, background: checked ? 'rgba(var(--tint, 99,102,241),0.04)' : 'var(--surface)' }}>
       <div className="flex items-start gap-2.5">
         <input type="radio" checked={checked} onChange={onSelect} style={{ marginTop: 3 }} />
         <div className="flex-1 min-w-0 space-y-2">

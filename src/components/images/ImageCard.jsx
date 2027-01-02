@@ -164,7 +164,7 @@ export default function ImageCard({
     : isCover
     ? '3px solid #f59e0b'
     : hovered
-    ? '3px solid rgba(99,102,241,0.4)'
+    ? '3px solid rgba(var(--tint, 99,102,241),0.4)'
     : '3px solid transparent'
 
   return (

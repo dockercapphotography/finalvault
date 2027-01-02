@@ -102,15 +102,15 @@ const rowStyle = {
 }
 const rowLabelStyle = { fontSize: 15, color: 'var(--text)' }
 const rowValStyle = active => ({
-  fontSize: 14, color: active ? '#6366f1' : 'var(--text-muted)',
+  fontSize: 14, color: active ? 'var(--ink-accent, #6366f1)' : 'var(--text-muted)',
   display: 'flex', alignItems: 'center', gap: 4,
 })
 
 function triggerButtonStyle(active) {
   return {
-    background: active ? 'rgba(99,102,241,0.1)' : 'var(--surface)',
+    background: active ? 'rgba(var(--tint, 99,102,241),0.1)' : 'var(--surface)',
     border: `1px solid ${active ? '#6366f1' : 'var(--border)'}`,
-    color: active ? '#6366f1' : 'var(--text)',
+    color: active ? 'var(--ink-accent, #6366f1)' : 'var(--text)',
     cursor: 'pointer',
   }
 }
@@ -230,7 +230,7 @@ function DesktopMultiSelect({ section, selectStyle }) {
           {value.length > 0 && (
             <button onClick={() => section.onChange([])}
               className="w-full text-left"
-              style={{ fontSize: 12, color: '#6366f1', background: 'none', border: 'none', borderTop: '1px solid var(--border)', cursor: 'pointer', padding: '7px 10px' }}>
+              style={{ fontSize: 12, color: 'var(--ink-accent, #6366f1)', background: 'none', border: 'none', borderTop: '1px solid var(--border)', cursor: 'pointer', padding: '7px 10px' }}>
               Clear {section.label.toLowerCase()}
             </button>
           )}
@@ -304,12 +304,12 @@ export default function FilterSortControl({ sections, onClearAll, panelWidth = 2
     return (
       <div className="flex items-center" style={{ padding: '4px 20px 12px', borderBottom: '1px solid var(--border)' }}>
         <button onClick={() => setSubScreen(null)}
-          style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6366f1', display: 'flex', alignItems: 'center', gap: 2, fontSize: 14, padding: 0, marginRight: 'auto' }}>
+          style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink-accent, #6366f1)', display: 'flex', alignItems: 'center', gap: 2, fontSize: 14, padding: 0, marginRight: 'auto' }}>
           <ChevronLeft size={16} />Back
         </button>
         <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)', position: 'absolute', left: '50%', transform: 'translateX(-50%)' }}>{title}</span>
         {onClear && (
-          <button onClick={onClear} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6366f1', fontSize: 13, padding: 0, marginLeft: 'auto' }}>Clear</button>
+          <button onClick={onClear} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink-accent, #6366f1)', fontSize: 13, padding: 0, marginLeft: 'auto' }}>Clear</button>
         )}
       </div>
     )
@@ -323,16 +323,16 @@ export default function FilterSortControl({ sections, onClearAll, panelWidth = 2
           <div style={{ padding: '8px 0' }}>
             {section.type === 'select' && (
               <button onClick={() => { section.onChange(null); setSubScreen(null) }}
-                style={{ ...rowStyle, color: section.value == null ? '#6366f1' : 'var(--text)' }}>
+                style={{ ...rowStyle, color: section.value == null ? 'var(--ink-accent, #6366f1)' : 'var(--text)' }}>
                 <span style={rowLabelStyle}>{section.placeholder || 'Any'}</span>
-                {section.value == null && <Check size={14} style={{ color: '#6366f1' }} />}
+                {section.value == null && <Check size={14} style={{ color: 'var(--ink-accent, #6366f1)' }} />}
               </button>
             )}
             {(section.options || []).map(o => (
               <button key={o.value} onClick={() => { section.onChange(o.value); setSubScreen(null) }}
-                style={{ ...rowStyle, color: section.value === o.value ? '#6366f1' : 'var(--text)' }}>
+                style={{ ...rowStyle, color: section.value === o.value ? 'var(--ink-accent, #6366f1)' : 'var(--text)' }}>
                 <span style={rowLabelStyle}>{o.label}</span>
-                {section.value === o.value && <Check size={14} style={{ color: '#6366f1' }} />}
+                {section.value === o.value && <Check size={14} style={{ color: 'var(--ink-accent, #6366f1)' }} />}
               </button>
             ))}
           </div>
@@ -387,24 +387,24 @@ export default function FilterSortControl({ sections, onClearAll, panelWidth = 2
           <SubScreenHeader title={section.label} />
           <div style={{ padding: '8px 0' }}>
             <button onClick={() => { section.onChange(null); setSubScreen(null) }}
-              style={{ ...rowStyle, color: value == null ? '#6366f1' : 'var(--text)' }}>
+              style={{ ...rowStyle, color: value == null ? 'var(--ink-accent, #6366f1)' : 'var(--text)' }}>
               <span style={rowLabelStyle}>{section.placeholder || 'Any'}</span>
-              {value == null && <Check size={14} style={{ color: '#6366f1' }} />}
+              {value == null && <Check size={14} style={{ color: 'var(--ink-accent, #6366f1)' }} />}
             </button>
             {(section.presets || []).map(p => {
               const selected = value?.type === 'preset' && value.value === p.value
               return (
                 <button key={p.value} onClick={() => { section.onChange({ type: 'preset', value: p.value }); setSubScreen(null) }}
-                  style={{ ...rowStyle, color: selected ? '#6366f1' : 'var(--text)' }}>
+                  style={{ ...rowStyle, color: selected ? 'var(--ink-accent, #6366f1)' : 'var(--text)' }}>
                   <span style={rowLabelStyle}>{p.label}</span>
-                  {selected && <Check size={14} style={{ color: '#6366f1' }} />}
+                  {selected && <Check size={14} style={{ color: 'var(--ink-accent, #6366f1)' }} />}
                 </button>
               )
             })}
             <button onClick={() => setSubScreen(`${section.key}:range`)}
-              style={{ ...rowStyle, borderBottom: 'none', color: value?.type === 'range' ? '#6366f1' : 'var(--text)' }}>
+              style={{ ...rowStyle, borderBottom: 'none', color: value?.type === 'range' ? 'var(--ink-accent, #6366f1)' : 'var(--text)' }}>
               <span style={rowLabelStyle}>Custom range</span>
-              {value?.type === 'range' ? <Check size={14} style={{ color: '#6366f1' }} /> : <ChevronRight size={14} style={{ color: 'var(--text-muted)' }} />}
+              {value?.type === 'range' ? <Check size={14} style={{ color: 'var(--ink-accent, #6366f1)' }} /> : <ChevronRight size={14} style={{ color: 'var(--text-muted)' }} />}
             </button>
           </div>
         </>
@@ -535,7 +535,7 @@ export default function FilterSortControl({ sections, onClearAll, panelWidth = 2
           {sections.map(renderDesktopSection)}
           {hasActiveFilters && (
             <button onClick={handleClearAll} className="text-xs w-full text-left"
-              style={{ color: '#6366f1', background: 'none', border: 'none', cursor: 'pointer' }}>
+              style={{ color: 'var(--ink-accent, #6366f1)', background: 'none', border: 'none', cursor: 'pointer' }}>
               Clear all
             </button>
           )}
@@ -550,7 +550,7 @@ export default function FilterSortControl({ sections, onClearAll, panelWidth = 2
             <div className="flex items-center justify-between" style={{ padding: '4px 20px 14px' }}>
               <p style={{ fontSize: 16, fontWeight: 600, color: 'var(--text)', margin: 0 }}>Filters &amp; sort</p>
               {hasActiveFilters && (
-                <button onClick={handleClearAll} style={{ fontSize: 13, color: '#6366f1', background: 'none', border: 'none', cursor: 'pointer' }}>Clear all</button>
+                <button onClick={handleClearAll} style={{ fontSize: 13, color: 'var(--ink-accent, #6366f1)', background: 'none', border: 'none', cursor: 'pointer' }}>Clear all</button>
               )}
             </div>
             {extra && <div style={{ padding: '0 20px 14px' }}>{extra}</div>}

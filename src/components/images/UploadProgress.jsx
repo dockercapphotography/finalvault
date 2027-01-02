@@ -45,8 +45,7 @@ export default function UploadProgress({ items }) {
       </div>
 
       {/* Per-file list */}
-      <div className="divide-y max-h-64 overflow-y-auto"
-        style={{ '--tw-divide-opacity': 1, borderColor: 'var(--border)' }}>
+      <div className="divide-y divide-[var(--border)] max-h-64 overflow-y-auto">
         {items.map((item, i) => (
           <div key={i} className="flex items-center gap-3 px-4 py-2.5">
             <div className="shrink-0">

@@ -21,7 +21,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 const CONTRACT_STATUS_BADGE = {
   draft:                 { label: 'Draft',            bg: 'var(--surface-raised)',  color: 'var(--text-muted)' },
   sent:                  { label: 'Awaiting Signature', bg: 'var(--warning-subtle)', color: 'var(--warning)' },
-  pending_photographer:  { label: 'Needs Counter-Sign', bg: '#fef3c7',               color: '#d97706' },
+  pending_photographer:  { label: 'Needs Counter-Sign', bg: 'var(--fill-amber, #fef3c7)',               color: 'var(--ink-amber, #d97706)' },
   signed:                { label: 'Signed',            bg: 'var(--success-subtle)', color: 'var(--success)' },
   void:                  { label: 'Void',              bg: 'var(--danger-subtle)',  color: 'var(--danger)' },
 }
@@ -408,7 +408,7 @@ export default function Clients() {
 
       {/* Error */}
       {!loading && error && (
-        <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--danger-subtle)', color: 'var(--danger)', border: '1px solid var(--danger)' }}>
+        <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--danger-subtle)', color: 'var(--danger)', border: '1px solid var(--line-red, var(--danger))' }}>
           Failed to load clients: {error}
         </div>
       )}
@@ -432,7 +432,7 @@ export default function Clients() {
         <div className="py-12 text-center">
           <p className="text-sm" style={{ color: 'var(--text-muted)' }}>No clients match your search.</p>
           <button onClick={() => { setSearch(''); setTagFilter('') }}
-            className="text-sm mt-2" style={{ color: '#6366f1', background: 'none', border: 'none', cursor: 'pointer' }}>
+            className="text-sm mt-2" style={{ color: 'var(--ink-accent, #6366f1)', background: 'none', border: 'none', cursor: 'pointer' }}>
             Clear filters
           </button>
         </div>

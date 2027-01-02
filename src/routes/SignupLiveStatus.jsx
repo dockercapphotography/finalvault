@@ -85,19 +85,19 @@ function ProgressStat({ claimed, total }) {
   const pct = total > 0 ? Math.round((claimed / total) * 100) : 0
   const open = total - claimed
   return (
-    <div className="rounded-2xl px-4 py-3.5 mb-4 flex items-center justify-between" style={{ background: 'rgba(99,102,241,0.1)' }}>
+    <div className="rounded-2xl px-4 py-3.5 mb-4 flex items-center justify-between" style={{ background: 'rgba(var(--tint, 99,102,241),0.1)' }}>
       <div>
-        <p className="m-0" style={{ fontSize: 22, fontWeight: 500, color: '#26215C' }}>
-          {claimed}<span style={{ fontSize: 14, fontWeight: 400, color: '#534AB7' }}> / {total} claimed</span>
+        <p className="m-0" style={{ fontSize: 22, fontWeight: 500, color: 'var(--ink-strong, #26215C)' }}>
+          {claimed}<span style={{ fontSize: 14, fontWeight: 400, color: 'var(--ink-indigo, #534AB7)' }}> / {total} claimed</span>
         </p>
-        <p className="text-xs mt-0.5" style={{ color: '#534AB7' }}>
+        <p className="text-xs mt-0.5" style={{ color: 'var(--ink-indigo, #534AB7)' }}>
           {total === 0 ? 'No slots yet' : open === 0 ? 'Fully booked' : `${open} slot${open === 1 ? '' : 's'} still open`}
         </p>
       </div>
       <div className="rounded-full flex items-center justify-center flex-shrink-0"
-        style={{ width: 44, height: 44, background: `conic-gradient(#6366f1 0% ${pct}%, #CECBF6 ${pct}% 100%)` }}>
-        <div className="rounded-full flex items-center justify-center" style={{ width: 32, height: 32, background: '#EEEDFE' }}>
-          <span style={{ fontSize: 11, fontWeight: 500, color: '#3C3489' }}>{pct}%</span>
+        style={{ width: 44, height: 44, background: `conic-gradient(#6366f1 0% ${pct}%, var(--fill-line, #CECBF6) ${pct}% 100%)` }}>
+        <div className="rounded-full flex items-center justify-center" style={{ width: 32, height: 32, background: 'var(--fill-indigo, #EEEDFE)' }}>
+          <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--ink-indigo, #3C3489)' }}>{pct}%</span>
         </div>
       </div>
     </div>
@@ -122,7 +122,7 @@ function NowCard({ activeSlot, nextSlot, shootTypes, now, timezone }) {
 
       {activeSlot ? (
         <div>
-          <p className="text-xs font-medium" style={{ color: activeSlot.claimed_at ? '#6366f1' : 'var(--text-muted)' }}>Happening now</p>
+          <p className="text-xs font-medium" style={{ color: activeSlot.claimed_at ? 'var(--ink-accent, #6366f1)' : 'var(--text-muted)' }}>Happening now</p>
           <p className="text-sm font-semibold mt-0.5" style={{ color: 'var(--text)' }}>
             {activeSlot.claimed_at ? activeSlot.client_name : 'Open slot'}
           </p>
@@ -370,8 +370,8 @@ function SlotActionsFields({ slot, onUnclaimed, onNoteSaved, onReschedule, compa
         <button onClick={() => onReschedule(slot)}
           className="w-full flex items-center gap-2.5"
           style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, padding: '10px 14px', cursor: 'pointer' }}>
-          <div className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center" style={{ background: 'rgba(99,102,241,0.1)' }}>
-            <CalendarClock size={16} style={{ color: '#6366f1' }} />
+          <div className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center" style={{ background: 'rgba(var(--tint, 99,102,241),0.1)' }}>
+            <CalendarClock size={16} style={{ color: 'var(--ink-accent, #6366f1)' }} />
           </div>
           <span className="text-sm font-medium flex-1 text-left" style={{ color: 'var(--text)' }}>Reschedule</span>
           <ChevronRight size={16} style={{ color: 'var(--text-muted)' }} />
@@ -393,7 +393,7 @@ function SlotActionsFields({ slot, onUnclaimed, onNoteSaved, onReschedule, compa
         {noShowStep === 'idle' && (
           <button onClick={() => setNoShowStep('confirm')}
             className="text-xs font-medium w-full"
-            style={{ color: 'var(--danger)', background: 'var(--surface)', border: '1px solid var(--danger)', borderRadius: 8, padding: '8px 12px', cursor: 'pointer' }}>
+            style={{ color: 'var(--danger)', background: 'var(--surface)', border: '1px solid var(--line-red, var(--danger))', borderRadius: 8, padding: '8px 12px', cursor: 'pointer' }}>
             Mark as no-show
           </button>
         )}
@@ -406,7 +406,7 @@ function SlotActionsFields({ slot, onUnclaimed, onNoteSaved, onReschedule, compa
             <div className="flex items-center gap-2">
               <button onClick={handleConfirmNoShow}
                 className="text-xs font-medium px-2.5 py-1.5 rounded-lg"
-                style={{ background: 'var(--danger)', color: '#fff', border: 'none', cursor: 'pointer' }}>
+                style={{ background: 'var(--fill-danger, var(--danger))', color: '#fff', border: 'none', cursor: 'pointer' }}>
                 Confirm
               </button>
               <button onClick={() => setNoShowStep('idle')}
@@ -435,7 +435,7 @@ function SlotActionsFields({ slot, onUnclaimed, onNoteSaved, onReschedule, compa
             <div className="flex items-center gap-2">
               <button onClick={finalizeNoShow}
                 className="text-xs font-medium px-2.5 py-1.5 rounded-lg"
-                style={{ background: 'var(--danger)', color: '#fff', border: 'none', cursor: 'pointer' }}>
+                style={{ background: 'var(--fill-danger, var(--danger))', color: '#fff', border: 'none', cursor: 'pointer' }}>
                 Delete anyway
               </button>
               <button onClick={() => setNoShowStep('idle')}
@@ -912,8 +912,8 @@ export default function SignupLiveStatus() {
                         <span className="text-base font-semibold" style={{ color: 'var(--text)' }}>{formatTimeRange(slot.start_time, slot.end_time, page.timezone)}</span>
                         <span className="text-xs font-medium px-2 py-0.5 rounded-full flex-shrink-0"
                           style={{
-                            background: slot.claimed_at ? 'rgba(99,102,241,0.1)' : 'var(--bg-subtle)',
-                            color: slot.claimed_at ? '#6366f1' : 'var(--text-muted)',
+                            background: slot.claimed_at ? 'rgba(var(--tint, 99,102,241),0.1)' : 'var(--bg-subtle)',
+                            color: slot.claimed_at ? 'var(--ink-accent, #6366f1)' : 'var(--text-muted)',
                           }}>
                           {slot.claimed_at ? 'Claimed' : 'Open'}
                         </span>
@@ -931,7 +931,7 @@ export default function SignupLiveStatus() {
                           )}
                         </div>
                       ) : isRegisterable && (
-                        <p className="text-xs mt-1.5 font-medium" style={{ color: '#6366f1' }}>Tap to register a walk-up</p>
+                        <p className="text-xs mt-1.5 font-medium" style={{ color: 'var(--ink-accent, #6366f1)' }}>Tap to register a walk-up</p>
                       )}
                     </div>
                     {slot.claimed_at && <ChevronRight size={16} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />}

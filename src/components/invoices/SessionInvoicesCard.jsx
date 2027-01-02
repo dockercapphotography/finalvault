@@ -29,7 +29,7 @@ function statusPill(inv) {
 }
 
 function paymentPill(inv) {
-  if (inv.is_overdue) return <Pill label={`Overdue · ${formatMoney(inv.balance_due)} due`} color="#ef4444" />
+  if (inv.is_overdue) return <Pill label={`Overdue · ${formatMoney(inv.balance_due)} due`} color="var(--ink-red, #ef4444)" />
   if (inv.payment_status === 'paid') return <Pill label="Paid" color={PAYMENT_STATUS_STYLES.paid.color} />
   if (inv.payment_status === 'partial') return <Pill label={`Partial · ${formatMoney(inv.amount_paid)} of ${formatMoney(inv.total)}`} color={PAYMENT_STATUS_STYLES.partial.color} />
   return <Pill label={`${formatMoney(inv.balance_due)} due`} color={PAYMENT_STATUS_STYLES.unpaid.color} />
