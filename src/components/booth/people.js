@@ -11,7 +11,7 @@
 // showing: the person whose code is on the monitor
 // draft:   the picking going on now: { person, off, view, at, set, hidden,
 //          zoom, undo, look, laid }. view: all, one or some. at: the photo that the
-//          keys work on. set: the photos side by side in "some". look: only showing
+//          keys work on. set: the photos side by side in "some", or none yet. look: only showing
 //          saved picks, nothing changes. laid: the photos that have a place in
 //          the overview. One that is turned off leaves its place empty, so
 //          nothing moves until the overview is opened again.
@@ -99,45 +99,56 @@ function after(draft, ids, from, by, skip = []) {
   return null
 }
 
-// One that is already side by side with others stays there.
-export function show(draft, id) {
-  return draft.view === 'some' && draft.set.includes(id) ? { ...draft, at: id } : { ...draft, at: id, view: 'one' }
+const inSet = (draft, ids, id) => ids.filter(x => x === id || draft.set.includes(x))
+
+// Takes one away from the photos side by side. Without any, the monitor shows all.
+function away(draft, id) {
+  const set = draft.set.filter(x => x !== id)
+  return { ...draft, set, at: id === draft.at && set.length ? set.at(-1) : draft.at }
 }
 
-// Puts a photo next to what is on the monitor, or takes it away from there.
-export function add(draft, ids, id) {
-  if (draft.off.includes(id)) return draft
-  const now = draft.view === 'some' ? draft.set.filter(x => !draft.off.includes(x)) : draft.view === 'one' && !draft.off.includes(draft.at) ? [draft.at] : []
-  const gone = now.includes(id)
-  const set = ids.filter(x => (x === id ? !gone : now.includes(x)))
-  if (!set.length) return draft
-  const at = gone ? (set.includes(draft.at) ? draft.at : set.at(-1)) : id
-  return set.length === 1 ? { ...draft, view: 'one', at: set[0] } : { ...draft, view: 'some', set, at }
+// A click on a photo, or its number. Normally that photo is shown alone. While
+// comparing it joins the others. One that is there already becomes the one the
+// keys work on, and the next click takes it away.
+export function show(draft, ids, id) {
+  if (draft.view !== 'some') return { ...draft, at: id, view: 'one' }
+  if (draft.set.includes(id)) return id === draft.at ? away(draft, id) : { ...draft, at: id }
+  // One that is turned off can only be brought back.
+  return { ...draft, at: id, set: draft.off.includes(id) ? draft.set : inSet(draft, ids, id) }
 }
+
+// Ctrl and a click: starts comparing with that photo, or takes it away at once.
+export function add(draft, ids, id) {
+  const d = setView(draft, ids, 'some')
+  if (!d.set.includes(id)) return show(d, ids, id)
+  return draft.view === 'some' ? away(d, id) : d
+}
+
+// Starts with the photo shown alone, or with none.
+const compare = draft => ({ ...draft, view: 'some', set: draft.view === 'one' && !draft.off.includes(draft.at) ? [draft.at] : [] })
 
 // Side by side, the next photo takes the place of the one the keys work on.
 export function step(draft, ids, by) {
   if (draft.view === 'some') {
     const id = after(draft, ids, draft.at, by, draft.set)
-    return id ? { ...draft, at: id, set: draft.set.map(x => (x === draft.at ? id : x)) } : draft
+    if (!id) return draft
+    return { ...draft, at: id, set: draft.set.includes(draft.at) ? draft.set.map(x => (x === draft.at ? id : x)) : inSet(draft, ids, id) }
   }
   const id = after(draft, ids, draft.at, by)
   return id ? { ...draft, at: id, view: 'one' } : draft
 }
 
 export function setView(draft, ids, view) {
-  const inn = ids.filter(id => !draft.off.includes(id))
-  if (view !== 'some') return { ...draft, view, laid: view === 'all' ? inn : draft.laid, zoom: view === 'all' ? null : draft.zoom }
-  // What is there now, without the places of photos that were turned off. With
-  // nothing to compare, the next one comes along.
-  const now = (draft.view === 'some' ? draft.set : [draft.at]).filter(id => inn.includes(id))
-  while (now.length < 2) {
-    const id = after(draft, ids, now[0] || draft.at, 1, now)
-    if (!id) return draft
-    now.push(id)
-  }
-  return { ...draft, view, set: ids.filter(id => now.includes(id)), at: now.includes(draft.at) && draft.view === 'some' ? draft.at : now.at(-1) }
+  if (view === 'some') return draft.view === 'some' ? draft : compare(draft)
+  if (view === 'all') return { ...draft, view, laid: ids.filter(id => !draft.off.includes(id)), zoom: null }
+  return { ...draft, view }
 }
+
+// C again leaves the comparison.
+export const toggleCompare = (draft, ids) => setView(draft, ids, draft.view === 'some' ? 'one' : 'some')
+
+// Places of photos that were turned off go away, and the rest is laid out again.
+export const closeGaps = (draft, ids) => (draft.view === 'some' ? { ...draft, set: draft.set.filter(id => !draft.off.includes(id)) } : setView(draft, ids, 'all'))
 
 export const zoom = draft => ({ ...draft, view: draft.view === 'all' ? 'one' : draft.view, zoom: draft.zoom ? null : { x: 0.5, y: 0.3 } })
 
@@ -147,12 +158,11 @@ export const zoom = draft => ({ ...draft, view: draft.view === 'all' ? 'one' : d
 export function flip(draft, ids, id = draft.at) {
   if (draft.look) return draft
   const undo = { off: draft.off, at: draft.at, set: draft.set, view: draft.view, id }
-  if (draft.off.includes(id)) return { ...draft, off: draft.off.filter(x => x !== id), undo }
+  if (draft.off.includes(id)) return { ...draft, off: draft.off.filter(x => x !== id), set: draft.view === 'some' ? inSet(draft, ids, id) : draft.set, undo }
   const d = { ...draft, off: [...draft.off, id], undo }
-  if (d.view !== 'some') d.at = after(d, ids, id, 1) || id
-  else if (d.set.every(x => d.off.includes(x))) {
-    d.view = 'one'
+  if (d.view !== 'some' || d.set.every(x => d.off.includes(x))) {
     d.at = after(d, ids, id, 1) || id
+    if (d.view === 'some' && d.set.length) d.set = [d.at]
   }
   if (d.off.length === ids.length) { d.view = 'all'; d.zoom = null }
   return d

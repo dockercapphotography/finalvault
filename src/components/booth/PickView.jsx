@@ -22,7 +22,7 @@ const many = (n, word = 'photo') => `${n} ${word}${n === 1 ? '' : 's'}`
 // The key that does the same as the button it is on.
 const Key = ({ children, on }) => <kbd aria-hidden="true" className="fv-pick-key inline-flex items-center justify-center rounded text-xs font-semibold" style={{ minWidth: 22, height: 21, padding: '0 6px', boxSizing: 'border-box', background: on ? 'rgba(255,255,255,0.2)' : 'var(--surface-raised)', color: on ? 'inherit' : 'var(--text-secondary)', border: on ? 'none' : '1px solid var(--border-strong)' }}>{children}</kbd>
 const withKey = (text, k) => <span className="inline-flex items-center gap-2">{text}<Key>{k}</Key></span>
-const MOD = /Mac/.test(navigator.userAgent) ? 'Command' : 'Ctrl'
+const MOD = /Mac/.test(navigator.userAgent) ? 'Ctrl or Command' : 'Ctrl'
 const numbersText = list => `${list.length === 1 ? 'Number' : 'Numbers'} ${list.join(', ')}`
 
 function Person({ person, photos, on, state, first, onOpen, flat }) {
@@ -66,8 +66,8 @@ function OnMonitor({ pick, booth, gaps }) {
       {!booth.screen && <Button variant="secondary" onClick={booth.start}><Monitor size={15} />Open it on the monitor</Button>}
       <Toggle checked={!!draft.zoom} onChange={pick.zoom} label={withKey('Zoom in', 'Z')} testId="pick-zoom" />
       <Toggle checked={draft.hidden} onChange={hidden => pick.edit(d => ({ ...d, hidden }))} label={withKey('Show turned-off photos', 'H')} testId="pick-hidden" />
-      <p className="text-sm" style={muted}>{draft.zoom ? 'Click the picture to move the zoom.' : `Press a number to go to that photo. To show more side by side, hold ${MOD} and click them, or press Shift and their numbers.`}</p>
-      {!draft.look && <div><Button size="sm" variant="secondary" disabled={!gaps} onClick={() => pick.view(draft.view === 'some' ? 'some' : 'all')}><span data-testid="pick-gaps">{withKey('Close the gaps', draft.view === 'some' ? 'C' : 'A')}</span></Button></div>}
+      {draft.zoom && <p className="text-sm" style={muted}>Click the picture to move the zoom.</p>}
+      {!draft.look && <div><Button size="sm" variant="secondary" disabled={!gaps} onClick={pick.closeGaps}><span data-testid="pick-gaps">{draft.view === 'some' ? 'Close the gaps' : withKey('Close the gaps', 'A')}</span></Button></div>}
     </PanelSection>
   )
 }
@@ -225,6 +225,11 @@ export default function PickView({ pick, booth, setup, checking, setChecking }) 
               <div className="flex-1" style={{ minWidth: 110 }}><h2 className="text-lg font-semibold" style={{ margin: 0, color: 'var(--text)' }}data-testid="pick-title">{called(person)}</h2><p className="text-sm" style={muted} data-testid="pick-note">{moving ? 'Select the photos that belong to someone else' : active && draft.look ? 'The customer sees these now' : active ? <>{person.picks && 'Changing the picks. '}<span data-testid="pick-left">{mine.filter(p => !draft.off.includes(p.id)).length} of {mine.length} still in</span></> : person.picks ? `Picked ${person.picks.ids.length} of ${mine.length}. Locked, so nothing changes by accident.` : many(mine.length)}</p></div>
               {active && <div className="rounded-xl" style={{ width: 318, boxShadow: '0 0 0 1px var(--border)' }}><Segmented label="Monitor shows" value={draft.view} onChange={pick.view} options={[['all', withKey('All', 'A')], ['one', withKey('One', 'O')], ['some', withKey('Compare', 'C')]]} /></div>}
             </div>
+            {active && (
+              <p className="shrink-0 px-6 text-sm" style={{ ...muted, paddingTop: 6 }} data-testid="pick-hint">{draft.view === 'some'
+                ? 'Click photos, or press their numbers, to put them side by side. Click a purple number once more to take it away.'
+                : <>Click a photo, or press its number, to show it alone. <b className="font-semibold" style={{ color: 'var(--text)' }}>Hold {MOD}</b> and click to show several.</>}</p>
+            )}
             {active && state.pending.length > 0 && (
               <div role="status" className="mx-6 mt-3 rounded-xl flex flex-wrap items-center gap-2 text-sm" style={{ padding: '9px 9px 9px 16px', background: 'var(--surface)', border: '1px solid var(--accent)', color: 'var(--text)' }} data-testid="pick-pending">
                 <span className="flex-1"><b className="font-semibold">{many(state.pending.length, 'more photo')} came in.</b> Do they belong to this person?</span>
@@ -238,7 +243,7 @@ export default function PickView({ pick, booth, setup, checking, setChecking }) 
                   const off = isOff(p)
                   return moving
                     ? <Tile key={p.id} cell={cell} photo={p} n={i + 1} selected={moving.includes(p.id)} onClick={() => setMoving(m => (m.includes(p.id) ? m.filter(x => x !== p.id) : [...m, p.id]))} />
-                    : <Tile key={p.id} cell={cell} photo={p} n={i + 1} off={off} note={noteFor(p, off)} current={active && (draft.view === 'some' ? draft.set.includes(p.id) : p.id === draft.at)} keys={active && draft.view === 'some' && p.id === draft.at} onClick={e => { if (active) (e.metaKey || e.ctrlKey ? pick.add : pick.show)(p.id) }} onAdd={active ? () => pick.add(p.id) : undefined} />
+                    : <Tile key={p.id} cell={cell} photo={p} n={i + 1} off={off} note={noteFor(p, off)} current={active && (p.id === draft.at || (draft.view === 'some' && draft.set.includes(p.id)))} keys={active && draft.view === 'some' && p.id === draft.at} onClick={e => { if (active) (e.metaKey || e.ctrlKey ? pick.add : pick.show)(p.id) }} onAdd={active ? () => pick.add(p.id) : undefined} />
                 })}
               </div>
             </div>

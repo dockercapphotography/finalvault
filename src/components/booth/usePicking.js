@@ -222,20 +222,19 @@ export function usePicking(userId, screen, setup) {
   const key = useCallback(e => {
     const s = now.current.state
     if (!s?.draft) return false
-    const digit = /^[0-9]$/.test(e.key) ? e.key : e.shiftKey && /^(Digit|Numpad)([0-9])$/.exec(e.code || '')?.[2]
-    if (digit) { // two digits typed quickly are one number. With Shift they add that photo to what is shown.
+    if (/^[0-9]$/.test(e.key)) { // two digits typed quickly are one number
       const n = people.photosOf(s, now.current.photos, s.draft.person).length
-      const two = Number(`${live.typed?.text || ''}${digit}`), quick = Date.now() - (live.typed?.at || 0) < 900
-      const number = quick && two >= 10 && two <= n ? two : Number(digit)
-      const before = number >= 10 ? live.typed.before : s.draft // without what the first digit did
-      live.typed = { text: String(number), at: Date.now(), before }
-      if (number >= 1 && number <= n) edit((d, all) => (e.shiftKey ? people.add({ ...d, view: before.view, set: before.set, at: before.at }, all, all[number - 1]) : people.show(d, all[number - 1])))
+      const two = Number(`${live.typed?.text || ''}${e.key}`), quick = Date.now() - (live.typed?.at || 0) < (s.draft.view === 'some' ? 600 : 900)
+      const number = quick && two >= 10 && two <= n ? two : Number(e.key)
+      const { view, set, at } = number >= 10 ? live.typed.before : s.draft // without what the first digit did
+      live.typed = { text: String(number), at: Date.now(), before: { view, set, at } }
+      if (number >= 1 && number <= n) edit((d, all) => people.show({ ...d, view, set, at }, all, all[number - 1]))
       return true
     }
     const act = {
       ArrowLeft: () => edit((d, all) => people.step(d, all, -1)), ArrowRight: () => edit((d, all) => people.step(d, all, 1)),
       ' ': () => edit((d, all) => people.flip(d, all)),
-      a: () => edit((d, all) => people.setView(d, all, 'all')), o: () => edit((d, all) => people.setView(d, all, 'one')), c: () => edit((d, all) => people.setView(d, all, 'some')),
+      a: () => edit((d, all) => people.setView(d, all, 'all')), o: () => edit((d, all) => people.setView(d, all, 'one')), c: () => edit(people.toggleCompare),
       z: () => edit(people.zoom),
       h: () => edit(d => ({ ...d, hidden: !d.hidden })),
       u: () => edit(people.undo),
@@ -246,7 +245,7 @@ export function usePicking(userId, screen, setup) {
   }, [edit, live])
 
   // Lightroom makes the copy of what is on the monitor first. "-": not picking.
-  const shownIds = !draft ? [] : draft.view === 'all' ? ids.filter(id => !draft.off.includes(id)) : draft.view === 'one' ? [draft.at] : [draft.at, ...draft.set]
+  const shownIds = !draft ? [] : draft.view === 'all' || (draft.view === 'some' && !draft.set.length) ? ids.filter(id => !draft.off.includes(id)) : draft.view === 'one' ? [draft.at] : [draft.at, ...draft.set]
   const order = link === 'on' && state ? (draft ? [...new Set([...shownIds, ...ids])].join() : '-') : null
   useEffect(() => {
     if (order === null || order === live.asked) return undefined
@@ -277,8 +276,10 @@ export function usePicking(userId, screen, setup) {
       return { view: 'code', photos: list, off: [], laid: list.map(p => p.id), code: ready ? code : null, qr: ready ? qr : null, typed: !!setup?.typed, done: done ? { number: done.number, name: (done.name || '').trim().split(/\s+/)[0] } : null }
     }
     if (!draft) return null
+    // Comparing starts with one photo, or with none: then all of them are still there.
+    const { set } = draft, few = draft.view === 'some' && set.length < 2
     return {
-      view: draft.view, laid: draft.laid || [], at: draft.at, set: draft.set, hidden: draft.hidden, zoom: draft.zoom, off: draft.off,
+      view: few ? (set.length ? 'one' : 'all') : draft.view, laid: draft.laid || [], at: few && set.length ? set[0] : draft.at, set, hidden: draft.hidden, zoom: draft.zoom, off: draft.off,
       photos: draftPhotos.map((p, i) => ({ id: p.id, n: i + 1, ver: p.ver, w: p.w, h: p.h })).filter(p => p.ver),
     }
   }, [draft, draftPhotos, showing, state, photos, qr, setup?.typed])
@@ -346,11 +347,12 @@ export function usePicking(userId, screen, setup) {
     link, error, choose, resume, state, photos, draft, draftPhotos, picture, waiting, silent, heard: () => live.heard, problems, numbers, key,
     photosOf: person => people.photosOf(state, photos, person),
     begin, finish, move, edit,
-    show: id => edit(d => people.show(d, id)),
+    show: id => edit((d, all) => people.show(d, all, id)),
     add: id => edit((d, all) => people.add(d, all, id)),
     step: by => edit((d, all) => people.step(d, all, by)),
     flip: id => edit((d, all) => people.flip(d, all, id)),
     view: v => edit((d, all) => people.setView(d, all, v)),
+    closeGaps: () => edit(people.closeGaps),
     undo: () => edit(people.undo),
     zoom: () => edit(people.zoom),
     nextPerson: () => update(s => ({ ...s, next: !s.next })),
