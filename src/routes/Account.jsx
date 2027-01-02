@@ -76,6 +76,8 @@ import { CSS } from '@dnd-kit/utilities'
 import { GripVertical } from 'lucide-react'
 import SetDownloadsToggle from '../components/galleries/SetDownloadsToggle.jsx'
 import { NO_WATERMARK } from '../utils/rewatermark.js'
+import SocialIcon from '../components/ui/SocialIcon.jsx'
+import { PLATFORMS, platformsOf } from '../utils/socials.js'
 
 async function getCroppedImg(imageSrc, croppedAreaPixels) {
   const image = await new Promise((resolve, reject) => {
@@ -1530,7 +1532,8 @@ function EmailTemplatesTab({ onSaveState }) {
 
 // ── Brand Icons ───────────────────────────────────────────────────────────────
 
-const BASE_ICON_URL = 'https://final-vault.app/brand-icons'
+const BASE_ICON_URL = '/brand-icons'
+const brandIcon = (id, label) => <img src={`${BASE_ICON_URL}/${id}.png`} alt={label} width="36" height="36" style={{ borderRadius: 8, display: 'block' }} />
 const BRAND_ICONS = {
   instagram: <img src={`${BASE_ICON_URL}/instagram.png`} alt="Instagram" width="36" height="36" style={{ borderRadius: 8, display: 'block' }} />,
   facebook:  <img src={`${BASE_ICON_URL}/facebook.png`}  alt="Facebook"  width="36" height="36" style={{ borderRadius: 8, display: 'block' }} />,
@@ -1538,6 +1541,10 @@ const BRAND_ICONS = {
   x:         <img src={`${BASE_ICON_URL}/x.png`}         alt="X"         width="36" height="36" style={{ borderRadius: 8, display: 'block' }} />,
   youtube:   <img src={`${BASE_ICON_URL}/youtube.png`}   alt="YouTube"   width="36" height="36" style={{ borderRadius: 8, display: 'block' }} />,
   pinterest: <img src={`${BASE_ICON_URL}/pinterest.png`} alt="Pinterest" width="36" height="36" style={{ borderRadius: 8, display: 'block' }} />,
+  threads:   brandIcon('threads', 'Threads'),
+  bluesky:   brandIcon('bluesky', 'Bluesky'),
+  twitch:    brandIcon('twitch', 'Twitch'),
+  website:   brandIcon('website', 'Website'),
   venmo:     <img src={`${BASE_ICON_URL}/venmo.png`}     alt="Venmo"     width="36" height="36" style={{ borderRadius: 8, display: 'block' }} />,
   paypal:    <img src={`${BASE_ICON_URL}/paypal.png`}    alt="PayPal"    width="36" height="36" style={{ borderRadius: 8, display: 'block' }} />,
   kofi:      <img src={`${BASE_ICON_URL}/kofi.png`}      alt="Ko-Fi"     width="36" height="36" style={{ borderRadius: 8, display: 'block' }} />,
@@ -1550,8 +1557,12 @@ const SOCIAL_PLATFORMS = [
   { id: 'facebook',  label: 'Facebook',  placeholder: 'https://facebook.com/yourpage' },
   { id: 'tiktok',    label: 'TikTok',    placeholder: 'https://tiktok.com/@yourhandle' },
   { id: 'x',         label: 'X',         placeholder: 'https://x.com/yourhandle' },
+  { id: 'threads',   label: 'Threads',   placeholder: 'https://threads.net/@yourhandle' },
+  { id: 'bluesky',   label: 'Bluesky',   placeholder: 'https://bsky.app/profile/yourhandle.bsky.social' },
   { id: 'youtube',   label: 'YouTube',   placeholder: 'https://youtube.com/@yourchannel' },
+  { id: 'twitch',    label: 'Twitch',    placeholder: 'https://twitch.tv/yourchannel' },
   { id: 'pinterest', label: 'Pinterest', placeholder: 'https://pinterest.com/yourhandle' },
+  { id: 'website',   label: 'Website',   placeholder: 'https://yoursite.com' },
 ]
 
 const PAYMENT_PLATFORMS = [
@@ -1583,7 +1594,9 @@ function LinksTab({ platforms, dbColumn, onSaveState, onLinksChange }) {
     })
   }, [dbColumn]) // eslint-disable-line react-hooks/exhaustive-deps -- onLinksChange is a fresh arrow each render
 
-  async function handleSave(platformId, value) {
+  async function handleSave(platformId, typed) {
+    // Emails and websites leave out a link without https://
+    const value = dbColumn === 'social_links' && typed && !/^https?:\/\//i.test(typed) ? `https://${typed}` : typed
     const updated = { ...links, [platformId]: value }
     if (!value.trim()) delete updated[platformId]
     setLinks(updated)
@@ -1739,7 +1752,25 @@ const QUESTION_TYPES = [
   { value: 'single_choice', label: 'Single choice' },
   { value: 'multi_choice',  label: 'Multiple choice' },
   { value: 'date',          label: 'Date' },
+  { value: 'socials',       label: 'Social media' },
 ]
+const SOCIALS_LABEL = 'Where can we tag you?'
+
+// Which platforms a question about social media offers.
+function PlatformChoice({ value, onChange }) {
+  return (
+    <div data-testid="question-platforms">
+      <span className="text-xs font-medium block mb-1.5" style={{ color: 'var(--text-muted)' }}>Platforms they can choose</span>
+      <div className="flex flex-wrap gap-2">
+        {PLATFORMS.map(p => {
+          const on = value.includes(p.id)
+          return <button key={p.id} type="button" aria-pressed={on} disabled={on && value.length === 1} onClick={() => onChange(PLATFORMS.map(x => x.id).filter(id => (id === p.id ? !on : value.includes(id))))} className="inline-flex items-center gap-2 px-3 rounded-lg text-sm" style={{ height: 36, cursor: 'pointer', border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`, background: on ? 'rgba(99,102,241,0.1)' : 'var(--surface)', color: on ? 'var(--text)' : 'var(--text-secondary)' }}><SocialIcon platform={p.id} size={15} />{p.label}</button>
+        })}
+      </div>
+      <p className="text-sm mt-2" style={{ margin: '8px 0 0', color: 'var(--text-secondary)' }}>What they enter is saved on their client page.</p>
+    </div>
+  )
+}
 
 function SortableQuestionCard({ question, onEdit, onDelete, editingId, editData, setEditData, onSaveEdit, onCancelEdit }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: question.id })
@@ -1777,7 +1808,7 @@ function SortableQuestionCard({ question, onEdit, onDelete, editingId, editData,
         <div className="px-4 py-3 space-y-3" style={{ border: '1px solid var(--border)', borderTop: 'none', borderRadius: '0 0 12px 12px', background: 'var(--bg-subtle)' }}>
           <div>
             <label className="text-xs font-medium block mb-1" style={{ color: 'var(--text-muted)' }}>Question type</label>
-            <select value={editData.type} onChange={e => setEditData(d => ({ ...d, type: e.target.value, options: ['single_choice','multi_choice'].includes(e.target.value) ? (d.options?.length ? d.options : ['']) : null }))}
+            <select value={editData.type} onChange={e => setEditData(d => ({ ...d, type: e.target.value, options: e.target.value === 'socials' ? PLATFORMS.map(p => p.id) : d.type === 'socials' && ['single_choice','multi_choice'].includes(e.target.value) ? [''] : ['single_choice','multi_choice'].includes(e.target.value) ? (d.options?.length ? d.options : ['']) : null }))}
               style={{ width: '100%', background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)', borderRadius: 8, padding: '7px 10px', fontSize: 13, outline: 'none', cursor: 'pointer' }}>
               {QUESTION_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
@@ -1790,6 +1821,7 @@ function SortableQuestionCard({ question, onEdit, onDelete, editingId, editData,
               onFocus={e => e.target.style.borderColor = 'var(--border-strong)'}
               onBlur={e => e.target.style.borderColor = 'var(--border)'} />
           </div>
+          {editData.type === 'socials' && <PlatformChoice value={platformsOf(editData.options).map(p => p.id)} onChange={options => setEditData(d => ({ ...d, options }))} />}
           {['single_choice', 'multi_choice'].includes(editData.type) && (
             <div>
               <label className="text-xs font-medium block mb-1.5" style={{ color: 'var(--text-muted)' }}>Options</label>
@@ -1840,7 +1872,7 @@ function AddQuestionForm({ onAdd, onCancel }) {
   async function handleAdd() {
     if (!label.trim()) return
     setSaving(true)
-    await onAdd({ type, label: label.trim(), options: needsOptions ? options.filter(o => o.trim()) : null, required })
+    await onAdd({ type, label: label.trim(), options: type === 'socials' || needsOptions ? options.filter(o => o.trim()) : null, required })
     setSaving(false)
   }
 
@@ -1849,7 +1881,12 @@ function AddQuestionForm({ onAdd, onCancel }) {
       <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: '#6366f1' }}>New Question</p>
       <div>
         <label className="text-xs font-medium block mb-1" style={{ color: 'var(--text-muted)' }}>Type</label>
-        <select value={type} onChange={e => { setType(e.target.value); setOptions(['', '']) }}
+        <select value={type} onChange={e => {
+          const made = e.target.value, social = made === 'socials'
+          setType(made)
+          setOptions(social ? PLATFORMS.map(p => p.id) : ['', ''])
+          setLabel(l => (social && !l.trim() ? SOCIALS_LABEL : !social && l === SOCIALS_LABEL ? '' : l))
+        }}
           style={{ width: '100%', background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)', borderRadius: 8, padding: '7px 10px', fontSize: 13, outline: 'none', cursor: 'pointer' }}>
           {QUESTION_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
         </select>
@@ -1863,6 +1900,7 @@ function AddQuestionForm({ onAdd, onCancel }) {
           onFocus={e => e.target.style.borderColor = 'var(--border-strong)'}
           onBlur={e => e.target.style.borderColor = 'var(--border)'} />
       </div>
+      {type === 'socials' && <PlatformChoice value={options} onChange={setOptions} />}
       {needsOptions && (
         <div>
           <label className="text-xs font-medium block mb-1.5" style={{ color: 'var(--text-muted)' }}>Options</label>
@@ -2223,7 +2261,7 @@ function QuestionnairesTab({ onSaveState }) {
     if (platformId === 'custom') return
     const platform = SOCIAL_PLATFORMS.find(p => p.id === platformId)
     setRedirectUrl(socialLinks[platformId] || '')
-    setRedirectLabel(`Follow us on ${platform.label}`)
+    setRedirectLabel(platformId === 'website' ? 'Visit our website' : `Follow us on ${platform.label}`)
   }
 
   // Local-only, same as every other field here -- nothing hits the API
@@ -2721,7 +2759,7 @@ export default function Account() {
         </div>
       )}
       {activeTab === 'social' && (
-        <SettingsSection title="Social Links" description="Links shown in the footer of gallery emails.">
+        <SettingsSection title="Social Links" description="Shown at the bottom of your emails and on your website.">
           <div className="px-5 py-4" style={{ background: 'var(--surface)' }}>
             <LinksTab platforms={SOCIAL_PLATFORMS} dbColumn="social_links" onSaveState={setSaveState} />
           </div>

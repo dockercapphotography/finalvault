@@ -16,6 +16,10 @@ import { price } from '../../utils/orderApi.js'
 import { getPickCopies } from '../../utils/photoPeopleApi.js'
 import { REVIEW_PILLS, reviewState } from '../../utils/reviewApi.js'
 import { getStatusConfig } from '../../utils/sessionApi.js'
+import SocialLinks from './SocialLinks.jsx'
+import SocialIcon from '../ui/SocialIcon.jsx'
+import { updateClient } from '../../utils/crmApi.js'
+import { platformOf, shownName } from '../../utils/socials.js'
 import { copyText, usePortalUrl } from './portal.js'
 import './clients.css'
 
@@ -114,6 +118,18 @@ function Detail({ icon: Icon, value, href, copy }) {
   )
 }
 
+// A form gave another name than the one saved for that platform (sql/203).
+function SocialAsk({ ask, onUse, onKeep }) {
+  const label = platformOf(ask.platform)?.label || ask.platform
+  return (
+    <div className="px-4 md:px-5 py-3.5 text-sm" data-testid="social-ask" style={{ borderTop: line, background: 'var(--warning-subtle)' }}>
+      <b className="block font-semibold">A different {label} on {ask.event ? `the ${ask.event} form` : 'a form'}</b>
+      <span className="flex items-center gap-2 mt-1 mb-2.5 min-w-0"><SocialIcon platform={ask.platform} size={15} className="shrink-0" /><span className="truncate">{shownName(ask)}</span></span>
+      <div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={onUse}>Use this one</Button><Button variant="ghost" onClick={onKeep}>Keep the old one</Button></div>
+    </div>
+  )
+}
+
 // avatar, portal: drawn by the page, which has the parts for them
 export default function ClientPage({ client, galleries, sessions, contracts, reviews, avatar, portal, onClient, onEdit, onDelete, onAttachGallery, onUnlinkGallery, onContract, onToast }) {
   const navigate = useNavigate()
@@ -152,6 +168,13 @@ export default function ClientPage({ client, galleries, sessions, contracts, rev
     ...events.filter(e => !own.has(e.session_id)).map(e => ({ key: e.id, at: e.sessions?.session_date || e.submitted_at, e })),
   ].sort((a, b) => String(b.at).localeCompare(String(a.at)))
   const address = [client.address, [client.city, [client.state, client.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ')].filter(Boolean).join(', ')
+
+  const socials = client.socials || [], asks = client.social_asks || []
+  function answerAsk(ask, use) {
+    const same = s => s.platform === ask.platform
+    const fields = { social_asks: asks.filter(a => (use ? !same(a) : a !== ask)), ...(use && { socials: socials.some(same) ? socials.flatMap((s, i) => (!same(s) ? [s] : i === socials.findIndex(same) ? [{ platform: ask.platform, name: ask.name }] : [])) : [...socials, { platform: ask.platform, name: ask.name }] }) }
+    updateClient(client.id, { socials: fields.socials, socialAsks: fields.social_asks }).then(() => onClient(fields), () => onToast({ message: 'That didn’t save. Try again.', type: 'error' }))
+  }
 
   // On a phone the conversation has its own screen, made for typing there.
   const message = () => (phone && general.conv ? navigate(`/messages/${general.conv.id}`) : setChat(true))
@@ -260,6 +283,8 @@ export default function ClientPage({ client, galleries, sessions, contracts, rev
               {address && <Detail icon={MapPin} value={address} copy="address" />}
               {!client.email && !client.phone && !address && <p className="text-sm pb-2" style={{ ...muted, margin: 0 }}>No email, phone number or address yet.</p>}
             </div>
+            {socials.length > 0 && <div className="pl-4 md:pl-5 pr-2 py-1.5" style={{ borderTop: line }} data-testid="client-socials"><SocialLinks list={socials} /></div>}
+            {asks.map(a => <SocialAsk key={`${a.platform}:${a.name}`} ask={a} onUse={() => answerAsk(a, true)} onKeep={() => answerAsk(a, false)} />)}
             {client.notes && <div className="px-4 md:px-5 py-3.5 text-sm" style={{ borderTop: line, lineHeight: 1.5 }}><p className="text-[13px] font-medium" style={{ ...muted, margin: '0 0 3px' }}>Notes, only you see these</p><p style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{client.notes}</p></div>}
           </Card>
           {portal(link, copyPortal)}

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { renderMarkdown } from '../../utils/formMarkdown.js'
+import SocialFields from './SocialFields.jsx'
+import { fromAnswer, toAnswer } from '../../utils/socials.js'
 import { ACCENT, BAD, BigButton, BODY, LINE, MUTED, TEXT, TINT, choice, field, label, textButton } from './publicStyle.jsx'
 
 // The parts of a questionnaire, for its own page (SubmitForm.jsx) and for the
@@ -20,6 +22,7 @@ export const firstMissing = (questions, answers) => questions.find(q => q.requir
 function Input({ q, value, onChange, bad }) {
   const id = `q-${q.id}`
   if (q.type === 'long_text') return <textarea id={id} value={value || ''} rows={3} aria-invalid={bad} onChange={e => onChange(e.target.value)} style={{ ...field(bad), height: 'auto', padding: '12px 14px', lineHeight: 1.4, resize: 'vertical' }} />
+  if (q.type === 'socials') return <SocialFields value={fromAnswer(value)} platforms={q.options} labelledBy={`${id}-l`} bad={bad} onChange={list => onChange(toAnswer(list))} />
   if (q.type === 'yes_no') return <div role="group" aria-labelledby={`${id}-l`} className="flex gap-2.5" style={{ marginTop: 8 }}>{['Yes', 'No'].map(o => <button key={o} type="button" aria-pressed={value === o} onClick={() => onChange(o)} style={choice(value === o)}>{o}</button>)}</div>
   if (q.type === 'single_choice' || q.type === 'multi_choice') {
     const many = q.type === 'multi_choice', list = Array.isArray(value) ? value : []

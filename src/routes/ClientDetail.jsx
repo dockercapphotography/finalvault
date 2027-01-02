@@ -28,6 +28,7 @@ import Badge from '../components/ui/Badge.jsx'
 import Toggle from '../components/ui/Toggle.jsx'
 import ClientMessagesCard from '../components/messages/ClientMessagesCard.jsx'
 import Toast from '../components/ui/Toast.jsx'
+import SocialFields from '../components/orders/SocialFields.jsx'
 import ClientPage from '../components/clients/ClientPage.jsx'
 import PortalCard from '../components/clients/PortalCard.jsx'
 import SendContractModal from '../components/SendContractModal.jsx'
@@ -323,7 +324,7 @@ function AvatarChangeControl({ client, avatarUrl, uploadingAvatar, onAvatarUploa
   )
 }
 
-function EditClientModal({ client, avatarUrl, uploadingAvatar, onAvatarUpload, onChooseFromGallery, onClose, onSaved, allTags = [] }) {
+function EditClientModal({ client, avatarUrl, uploadingAvatar, onAvatarUpload, onChooseFromGallery, onClose, onSaved, allTags = [], withSocials }) {
   const [form, setForm] = useState({
     firstName: client.first_name,
     lastName: client.last_name,
@@ -336,6 +337,7 @@ function EditClientModal({ client, avatarUrl, uploadingAvatar, onAvatarUpload, o
     notes: client.notes || '',
     tags: client.tags ?? [],
     pronouns: client.pronouns || '',
+    ...(withSocials && { socials: client.socials || [] }),
   })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
@@ -441,6 +443,11 @@ function EditClientModal({ client, avatarUrl, uploadingAvatar, onAvatarUpload, o
                 <input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} style={inputStyle} onFocus={focus} onBlur={blur} />
               </div>
             </div>
+
+            {withSocials && <div>
+              <span id="edit-socials" className="text-xs font-medium" style={{ color: 'var(--text)' }}>Social media</span>
+              <SocialFields app value={form.socials} labelledBy="edit-socials" onChange={socials => setForm(f => ({ ...f, socials }))} />
+            </div>}
 
             {/* Address */}
             <div className="space-y-1">
@@ -1238,6 +1245,7 @@ export default function ClientDetail() {
           onChooseFromGallery={() => setShowGalleryPicker(true)}
           onClose={() => setShowEdit(false)}
           allTags={allTags}
+          withSocials={newUi}
           onSaved={updated => {
             setClient(updated)
             setShowEdit(false)

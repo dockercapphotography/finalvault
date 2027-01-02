@@ -55,9 +55,9 @@ export default function ClientList({ clients, details, detailsFailed, loading, e
   const groups = [all.filter(c => !c.d.booth), all.filter(c => c.d.booth)]
   const list = groups[booth ? 1 : 0]
   const allTags = [...new Set(groups[0].flatMap(c => c.tags || []))].sort()
-  const q = query.trim().toLowerCase(), digits = q.replace(/\D/g, '')
+  const q = query.trim().toLowerCase().replace(/^@/, ''), digits = q.replace(/\D/g, '')
   const found = list.filter(c => {
-    if (q && ![nameOf(c), c.email, c.d.event, ...(c.tags || [])].some(t => t?.toLowerCase().includes(q)) && !(digits.length > 2 && c.phone?.replace(/\D/g, '').includes(digits))) return false
+    if (q && ![nameOf(c), c.email, c.d.event, ...(c.tags || []), ...(c.socials || []).map(s => s.name)].some(t => t?.toLowerCase().includes(q)) && !(digits.length > 2 && c.phone?.replace(/\D/g, '').includes(digits))) return false
     return booth || (tags.every(t => c.tags?.includes(t)) && (!owing || c.d.owes > 0))
   }).sort((booth ? BOOTH_SORTS[boothSort] : SORTS[sort])[1])
   const pages = Math.ceil(found.length / PAGE), at = Math.min(page, Math.max(0, pages - 1)), shown = found.slice(at * PAGE, (at + 1) * PAGE)

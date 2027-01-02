@@ -10,6 +10,8 @@ import { deleteSubmission } from '../../utils/sessionApi.js'
 import { price } from '../../utils/orderApi.js'
 import { BOTTOM_INSET } from '../../utils/bottomInset.js'
 import { PickDetails } from './BoothPicks.jsx'
+import SocialLinks from '../clients/SocialLinks.jsx'
+import { fromAnswer } from '../../utils/socials.js'
 import { answerText, clientFields, contact } from './formText.js'
 
 // One person's form: their photos and order, then every question with its answer.
@@ -108,7 +110,7 @@ export default function SubmissionPanel({ submission, booth, session, clients, f
             <div className="flex items-baseline gap-3 mb-2.5"><h3 className="text-[15px] font-semibold flex-1" style={{ margin: 0 }}>Their answers</h3>{formName && <span className="text-sm truncate" style={muted}>{formName}</span>}</div>
             <dl style={{ margin: 0 }}>
               {typeof s.under_18 === 'boolean' && <Answer label="Is anyone in these photos under 18?">{s.under_18 ? 'Yes. The name and email are a parent or guardian’s.' : 'No'}</Answer>}
-              {questions.map(q => <Answer key={q.id} label={q.label}>{answerText(answers[q.id])}</Answer>)}
+              {questions.map(q => <Answer key={q.id} label={q.label}>{q.type === 'socials' && answers[q.id]?.length ? <SocialLinks list={fromAnswer(answers[q.id])} /> : answerText(answers[q.id])}</Answer>)}
               {s.agreed_to_terms && <Answer label="Terms">Agreed</Answer>}
             </dl>
             {!questions.length && typeof s.under_18 !== 'boolean' && !s.agreed_to_terms && <p className="text-sm" style={{ ...muted, margin: 0 }}>This form had no questions.</p>}

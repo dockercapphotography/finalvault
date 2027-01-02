@@ -12,6 +12,7 @@ import { formatPhone } from '../utils/formatters.js'
 import Input from '../components/ui/Input.jsx'
 import BottomSheet from '../components/layout/BottomSheet.jsx'
 import Modal from '../components/ui/Modal.jsx'
+import SocialFields from '../components/orders/SocialFields.jsx'
 import ClientList from '../components/clients/ClientList.jsx'
 import { useNewUi } from '../hooks/useNewUi.js'
 import { getClientDetails } from '../utils/clientPageApi.js'
@@ -57,7 +58,7 @@ function ClientFormWrapper({ onClose, children, footer }) {
   )
 }
 
-function ClientFormModal({ onClose, onSaved, existingTags = [] }) {
+function ClientFormModal({ onClose, onSaved, existingTags = [], withSocials }) {
   const [form, setForm] = useState({
     firstName: '', lastName: '', email: '', phone: '',
     address: '', city: '', state: '', zip: '', notes: '', tags: [], pronouns: '',
@@ -156,6 +157,11 @@ function ClientFormModal({ onClose, onSaved, existingTags = [] }) {
                   onBlur={e => e.target.style.borderColor = 'var(--border)'} />
               </div>
             </div>
+
+            {withSocials && <div>
+              <span id="new-socials" className="text-sm font-medium" style={{ color: 'var(--text)' }}>Social media</span>
+              <SocialFields app labelledBy="new-socials" onChange={socials => setForm(f => ({ ...f, socials }))} />
+            </div>}
 
             <div className="space-y-1.5">
               <label className="text-sm font-medium" style={{ color: 'var(--text)' }}>Address</label>
@@ -341,6 +347,7 @@ export default function Clients() {
       {showNewModal && (
         <ClientFormModal
           existingTags={allTags}
+          withSocials={newUi}
           onClose={() => setShowNewModal(false)}
           onSaved={handleClientSaved}
         />

@@ -468,7 +468,7 @@ function AboutCards({ site }) {
 }
 
 const SOCIAL_ICON_BASE = 'https://final-vault.app/brand-icons'
-const SOCIAL_PLATFORM_LABELS = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', x: 'X', youtube: 'YouTube', pinterest: 'Pinterest' }
+const SOCIAL_PLATFORM_LABELS = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', x: 'X', youtube: 'YouTube', pinterest: 'Pinterest', threads: 'Threads', bluesky: 'Bluesky', twitch: 'Twitch', website: 'Website' }
 
 function SocialLinksRow({ socialLinks, circle }) {
   const entries = Object.entries(socialLinks || {}).filter(([, url]) => url)
