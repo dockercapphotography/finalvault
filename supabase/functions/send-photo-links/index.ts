@@ -62,6 +62,12 @@ Deno.serve(async (req) => {
         event_name: gallery.event_name || '', event_date: day(gallery.event_date, true), expiry_date: day(gallery.expires_at),
         my_name: studio?.display_name || sender, business_name: sender, password: '', download_pin: '',
       }
+      const keys = p.previews.slice(0, 3)
+      const { data: sizes } = await supabase.from('gallery_images').select('preview_r2_key, width, height').eq('gallery_id', galleryId).in('preview_r2_key', keys)
+      const photos = keys.map(key => {
+        const size = sizes?.find(s => s.preview_r2_key === key)
+        return { src: `${workerUrl}/preview/${encodeURIComponent(key)}?person=${p.token}`, ratio: size?.width && size?.height ? size.width / size.height : 2 / 3 }
+      })
       const title = prefix + substituteVariables(subject, vars), message = substituteVariables(delivery.message || '', vars).trim()
       const body = JSON.stringify({
         from: `${safeFromName(sender)} <noreply@mail.final-vault.app>`, to: [to], subject: title,
@@ -69,7 +75,7 @@ Deno.serve(async (req) => {
           senderName: sender, logoUrl: logo, galleryTitle: gallery.title, clientName: vars.client_name, eventName: vars.event_name, eventDate: vars.event_date,
           galleryUrl: link, coverImageUrl: null, password: null, downloadPin: null, expiryDate: expiry ? vars.expiry_date || null : null,
           customMessage: message ? renderMarkdownEmail(message) : null, socialLinks: studio?.social_links || {}, paymentLinks: studio?.payment_links || {},
-          photos: p.previews.slice(0, 3).map(key => `${workerUrl}/preview/${encodeURIComponent(key)}?person=${p.token}`),
+          photos,
           button: `View your ${n === 1 ? 'photo' : `${n} photos`}`, note: 'This link is only for you. Anyone who has it can download your photos.',
         }),
       })

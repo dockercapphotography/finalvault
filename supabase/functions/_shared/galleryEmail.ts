@@ -81,6 +81,18 @@ const SOCIAL_META: Record<string, { label: string; color: string; icon: string }
   cashapp:   { label: 'Cash App',  color: '#00D632', icon: '<path d="M23.59 3.474A11.967 11.967 0 0 0 20.526.41C18.59-.125 12 0 12 0S5.41-.125 3.474.41A11.967 11.967 0 0 0 .41 3.474C-.125 5.41 0 12 0 12s-.125 6.59.41 8.526a11.967 11.967 0 0 0 3.064 3.064C5.41 24.125 12 24 12 24s6.59.125 8.526-.41a11.967 11.967 0 0 0 3.064-3.064C24.125 18.59 24 12 24 12s.125-5.41-.41-7.526zm-6.55 10.03c-.206 1.37-1.24 2.424-2.605 2.64-.448.07-.883.103-1.306.103-.609 0-1.196-.066-1.744-.195l-.55 2.138a.43.43 0 0 1-.416.32h-1.69a.214.214 0 0 1-.207-.267l.562-2.183a4.654 4.654 0 0 1-2.3-1.88.214.214 0 0 1 .06-.286l1.394-.985a.43.43 0 0 1 .574.083c.45.558 1.045.899 1.743.996l.804-3.124c-1.427-.44-2.986-1.125-2.668-3.077.197-1.222 1.128-2.198 2.46-2.46.386-.074.78-.111 1.172-.111.553 0 1.093.072 1.604.21l.49-1.9a.43.43 0 0 1 .416-.321h1.69c.139 0 .232.136.196.27l-.5 1.94a4.787 4.787 0 0 1 2.017 1.666.214.214 0 0 1-.053.29l-1.38 1.003a.43.43 0 0 1-.578-.074 2.404 2.404 0 0 0-1.514-.872l-.78 3.032c1.485.462 3.09 1.2 2.757 3.063z"/>' },
 }
 
+export type EmailPhoto = { src: string; ratio: number } // ratio: width / height
+
+// Each photo is as wide as its shape needs, so all of them end up equally high.
+// The gaps are cells of their own: padding would make one photo smaller.
+function photoCells(photos: EmailPhoto[], href: string): string {
+  const gap = 4, room = 560 - gap * (photos.length - 1), all = photos.reduce((n, p) => n + p.ratio, 0)
+  return photos.map(({ src, ratio }) => {
+    const w = Math.round(room * ratio / all)
+    return `<td width="${w}" valign="top" style="width:${w}px;padding:0;"><a href="${href}"><img src="${safeUrl(src)}" alt="Your photo" width="${w}" style="display:block;width:100%;height:auto;${photos.length === 1 ? 'max-height:420px;object-fit:cover;' : ''}border:0;" /></a></td>`
+  }).join(`<td width="${gap}" style="width:${gap}px;padding:0;font-size:0;"></td>`)
+}
+
 export function buildEmailHtml({ senderName, logoUrl, galleryTitle, clientName, eventName, eventDate, galleryUrl, coverImageUrl, password, downloadPin, expiryDate, customMessage, socialLinks, paymentLinks, photos = [], button = 'View Gallery', note = null }: {
   senderName: string
   logoUrl: string | null
@@ -96,7 +108,7 @@ export function buildEmailHtml({ senderName, logoUrl, galleryTitle, clientName, 
   customMessage: string | null
   socialLinks: Record<string, string>
   paymentLinks: Record<string, string>
-  photos?: string[] // up to three, side by side in place of the cover
+  photos?: EmailPhoto[] // up to three, side by side in place of the cover
   button?: string
   note?: string | null // small print under the button
 }) {
@@ -151,8 +163,8 @@ export function buildEmailHtml({ senderName, logoUrl, galleryTitle, clientName, 
         ${photos.length ? `
         <tr>
           <td style="padding:0;line-height:0;">
-            <table width="100%" cellpadding="0" cellspacing="0"><tr>
-              ${photos.slice(0, 3).map((src, i, all) => `<td width="${Math.floor(100 / all.length)}%" style="padding:0 0 0 ${i ? 3 : 0}px;"><a href="${galleryUrl}"><img src="${safeUrl(src)}" alt="Your photo" width="${Math.floor(560 / all.length)}" style="display:block;width:100%;height:auto;max-height:420px;object-fit:cover;border:0;" /></a></td>`).join('')}
+            <table width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;"><tr>
+              ${photoCells(photos.slice(0, 3), galleryUrl)}
             </tr></table>
           </td>
         </tr>` : coverImageUrl ? `
