@@ -1,7 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
 import { X, Trash2, Download, FolderInput, Droplets, CheckSquare } from 'lucide-react'
+import SelectionBar from '../ui/SelectionBar.jsx'
+import { useMediaQuery } from '../../hooks/useMediaQuery.js'
 
-export default function BulkActionBar({ count, onClearSelection, onDeleteSelected, onSelectAll, totalCount, sets, onMoveToSet, onDownloadSelected, onWatermarkSelected, extraActions = [] }) {
+// phoneBar: on a phone, the page's extraActions take the place of the app's
+// own bottom menu (ui/SelectionBar.jsx), instead of floating above it.
+export default function BulkActionBar({ phoneBar = false, count, onClearSelection, onDeleteSelected, onSelectAll, totalCount, sets, onMoveToSet, onDownloadSelected, onWatermarkSelected, extraActions = [] }) {
   const [showMoveMenu, setShowMoveMenu] = useState(false)
   const [showDownloadMenu, setShowDownloadMenu] = useState(false)
   const moveRef = useRef(null)
@@ -38,6 +42,9 @@ export default function BulkActionBar({ count, onClearSelection, onDeleteSelecte
 
   const hoverIn = e => e.currentTarget.style.background = 'rgba(255,255,255,0.08)'
   const hoverOut = e => e.currentTarget.style.background = 'transparent'
+
+  const phone = useMediaQuery('(max-width: 767px)')
+  if (phoneBar && phone) return <SelectionBar count={count} total={totalCount} onAll={onSelectAll} onDone={onClearSelection} actions={extraActions} />
 
   return (
     <div

@@ -1,0 +1,23 @@
+.fv-marks { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px 16px; }
+.fv-marks.galleries { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 24px 20px; }
+.fv-mark { margin: 0; min-width: 0; }
+.fv-mark figcaption { margin-top: 8px; }
+.fv-mark-pic { position: relative; aspect-ratio: 1; }
+.fv-marks.galleries .fv-mark-pic { aspect-ratio: 4 / 3; }
+.fv-mark-pic > button:first-child { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; padding: 0; border: none; border-radius: 12px; overflow: hidden; background: var(--surface-raised); cursor: pointer; -webkit-touch-callout: none; user-select: none; }
+.fv-mark-pic img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; pointer-events: none; }
+.fv-mark[data-on] .fv-mark-pic > button:first-child { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+.fv-mark-check { position: absolute; left: 8px; top: 8px; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: rgba(0, 0, 0, 0.35); color: #fff; cursor: pointer; }
+.fv-mark[data-on] .fv-mark-check { background: var(--accent); }
+.fv-marks:not(.picking) .fv-mark-check { opacity: 0; }
+.fv-marks:not(.picking) .fv-mark-check:focus-visible { opacity: 1; }
+@media (hover: hover) { .fv-mark:hover .fv-mark-check { opacity: 1; } }
+@media (hover: none) { .fv-marks:not(.picking) .fv-mark-check { pointer-events: none; } }
+.fv-mark-saved { position: absolute; right: 10px; top: 10px; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: none; border-radius: 9px; background: rgba(0, 0, 0, 0.55); color: #fff; cursor: pointer; }
+.fv-mark-note { position: fixed; left: 50%; bottom: 24px; z-index: 60; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; width: max-content; max-width: calc(100vw - 32px); padding: 12px 18px; border-radius: 12px; background: #111827; color: #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); }
+.fv-mark-note button { padding: 0; border: none; background: none; color: #a5b4fc; font-weight: 600; cursor: pointer; }
+@media (max-width: 767px) {
+  .fv-marks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
+  .fv-marks.galleries { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }
+  .fv-mark-note { bottom: calc(76px + var(--inset, 0px)); }
+}

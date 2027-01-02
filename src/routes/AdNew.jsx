@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Plus } from 'lucide-react'
 import Button from '../components/ui/Button.jsx'
 import { IconButton, Segmented } from '../components/tools/controls.jsx'
@@ -40,6 +40,7 @@ function Picture({ goal, width }) {
 
 export default function AdNew() {
   const navigate = useNavigate()
+  const photos = useLocation().state?.photos || [] // picked on another page
   const phone = useMediaQuery('(max-width: 767px)')
   const [goal, setGoal] = useState(GOALS[0])
   const [format, setFormat] = useState('one')
@@ -72,7 +73,7 @@ export default function AdNew() {
         state.spots = { on: !!goal.spots && got.spots != null, n: got.spots ?? null }
         state.event = logos[chosen.slice(5)] || null
       }
-      navigate(`/tools/ads/${crypto.randomUUID()}`, { state: { isNew: true, start: { name, state } } })
+      navigate(`/tools/ads/${crypto.randomUUID()}`, { state: { isNew: true, start: { name, state }, photos } })
     } catch {
       setError('That couldn’t be loaded. Check your connection, or choose “Nothing”.')
       setBusy(false)
@@ -107,7 +108,7 @@ export default function AdNew() {
             <div className="flex flex-col gap-3">
               <h2 className="text-base font-semibold" style={{ margin: 0, color: 'var(--text)' }}>{goal.title}</h2>
               <Segmented label="Format" options={[['one', 'One image'], ['slides', `${goal.slides.length} slides`]]} value={format} onChange={setFormat} />
-              <p className="text-sm" style={{ margin: 0, color: 'var(--text-secondary)' }}>A matching story and video are made too.</p>
+              <p className="text-sm" style={{ margin: 0, color: 'var(--text-secondary)' }}>A matching story and video are made too.{photos.length > 0 && ` Your ${photos.length === 1 ? 'photo is' : `${photos.length} photos are`} added when it opens.`}</p>
             </div>
             {goal.fill && (
               <fieldset className="flex flex-col gap-2" style={{ border: 'none', padding: 0, margin: 0 }}>

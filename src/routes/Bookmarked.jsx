@@ -7,9 +7,17 @@ import { fetchPreviewObjectUrl } from '../utils/r2.js'
 import { usePreviewRetryKey } from '../hooks/useAuthToken.js'
 import GalleryGrid from '../components/galleries/GalleryGrid.jsx'
 import ImageCard from '../components/images/ImageCard.jsx'
+import BookmarkedPage from '../components/bookmarks/BookmarkedPage.jsx'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
+import { useNewUi } from '../hooks/useNewUi.js'
 
+// With the header's New UI switch on, the redesigned page.
 export default function Bookmarked() {
+  useDocumentTitle('Bookmarked')
+  return useNewUi() ? <BookmarkedPage /> : <CurrentBookmarked />
+}
+
+function CurrentBookmarked() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [tab, setTab] = useState(searchParams.get('tab') || 'galleries')
@@ -18,7 +26,6 @@ export default function Bookmarked() {
   const [previewUrls, setPreviewUrls] = useState({})
   const [loading, setLoading] = useState(true)
   const [lightboxIndex, setLightboxIndex] = useState(null)
-  useDocumentTitle('Bookmarked')
 
   function handleTabChange(t) {
     setTab(t)

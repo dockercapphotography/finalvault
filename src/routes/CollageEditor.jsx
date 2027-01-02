@@ -165,7 +165,9 @@ function OpenCollage({ editor, onReload }) {
 
 export default function CollageEditor({ session }) {
   const { id } = useParams()
-  const isNew = !!useLocation().state?.isNew
+  const { state } = useLocation()
+  const isNew = !!state?.isNew
+  const photos = useRef(state?.photos) // picked on another page
   const userId = session.user.id
   const [editor, setEditor] = useState(null)
   const [opened, setOpened] = useState(0) // counts up to open it again
@@ -175,7 +177,7 @@ export default function CollageEditor({ session }) {
   useEffect(() => {
     const ed = new Editor(userId, id)
     setEditor(ed)
-    ed.open(isNew)
+    ed.open(isNew).then(() => { if (isNew && photos.current?.length) ed.startWith(photos.current) })
     return () => { ed.close() }
   }, [userId, id, isNew, opened])
 

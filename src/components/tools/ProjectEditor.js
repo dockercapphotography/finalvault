@@ -56,6 +56,7 @@ export class ProjectEditor {
   get files() { return [] } // uploaded files that aren't photos: [{ id, key }]
   settle() {}
   afterTravel() {}
+  makeRoom() {}
   applyLogo() {}
 
   subscribe(fn) {
@@ -129,6 +130,21 @@ export class ProjectEditor {
     // Only looking at a project doesn't save it, unless its picture was made
     // before all photos had loaded.
     if (project.draft && !this.closed) this.save()
+  }
+
+  // A new project that was started from photos picked on another page. Does
+  // nothing when it was saved before, for example after reloading the page.
+  async startWith(ids) {
+    if (this.closed || this.status !== 'ready' || this.revision || this.pics.size) return
+    try {
+      const rows = new Map((await getGalleryPhotoRows(ids)).map(r => [r.id, { ...r, gallery_title: r.gallery?.title, gallery_locked: !!r.gallery?.is_locked }]))
+      const found = ids.map(id => rows.get(id)).filter(Boolean)
+      if (this.closed || this.pics.size) return
+      if (found.length) { this.makeRoom(found.length); this.addGalleryPhotos(found) }
+      if (found.length < ids.length) this.say(`${photoCount(ids.length - found.length)} couldn't be added: deleted, or in a gallery that is locked.`, { bad: true })
+    } catch {
+      if (!this.closed) this.say('Your photos couldn\'t be added. Use "Add photos" to choose them again.', { bad: true })
+    }
   }
 
   close() {

@@ -122,6 +122,7 @@ export default function AdEditor({ session }) {
   const { state } = useLocation()
   const isNew = !!state?.isNew
   const start = useRef(state?.start)
+  const photos = useRef(state?.photos) // picked on another page
   const userId = session.user.id
   const [editor, setEditor] = useState(null)
   const [opened, setOpened] = useState(0) // counts up to open it again
@@ -130,7 +131,7 @@ export default function AdEditor({ session }) {
   useEffect(() => {
     const ed = new Editor(userId, id, isNew ? start.current : undefined)
     setEditor(ed)
-    ed.open(isNew)
+    ed.open(isNew).then(() => { if (isNew && photos.current?.length) ed.startWith(photos.current) })
     return () => { ed.close() }
   }, [userId, id, isNew, opened])
 

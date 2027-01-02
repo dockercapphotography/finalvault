@@ -1,4 +1,4 @@
-import { Collage, adjustImage, freshState, tidyState, clamp, MAX_COLS, MAX_ROWS, MAX_SLIDES } from './engine.js'
+import { Collage, PRESETS, adjustImage, freshState, tidyState, clamp, MAX_COLS, MAX_ROWS, MAX_SLIDES } from './engine.js'
 import { ProjectEditor, photoCount } from '../tools/ProjectEditor.js'
 import { loadSharp } from './photos.js'
 import * as store from './store.js'
@@ -72,6 +72,12 @@ export class CollageEditor extends ProjectEditor {
     // Saved again once they are sharp, for the picture on the Tools page.
     this.loadPhotos(added).then(() => { if (added.length && !this.closed) this.save() })
     return undefined
+  }
+
+  // The smallest starter layout that holds this many photos.
+  makeRoom(n) {
+    const fits = [...PRESETS].sort((a, b) => a.cells.length - b.cells.length)
+    this.collage.usePreset(fits.find(p => p.cells.length >= n) || fits[fits.length - 1])
   }
 
   placeNew(added, ids, at) {
