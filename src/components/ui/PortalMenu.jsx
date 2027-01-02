@@ -20,6 +20,8 @@
  * on the item with `selected: true`) instead of the tile grid -- for
  * pick-one menus such as a status, where the tiles have no icons.
  *
+ * width: of the menu on a computer. heading: shown above the items there.
+ *
  * Usage (unchanged):
  *   <PortalMenu trigger={<button>•••</button>} items={[
  *     { label: 'Download', icon: <Download size={13} />, onClick: () => {} },
@@ -43,14 +45,14 @@ const ITEM_HEIGHT = 38
 const DIVIDER_HEIGHT = 9
 const PADDING = 8
 
-function calcPosition(triggerRect, itemCount, dividers = 0) {
-  const menuHeight = itemCount * ITEM_HEIGHT + dividers * DIVIDER_HEIGHT + 8
+function calcPosition(triggerRect, itemCount, dividers = 0, width = MENU_WIDTH, extra = 0) {
+  const menuHeight = itemCount * ITEM_HEIGHT + dividers * DIVIDER_HEIGHT + 8 + extra
   const spaceBelow = window.innerHeight - triggerRect.bottom - PADDING
   const spaceRight = window.innerWidth - triggerRect.left - PADDING
 
-  const left = spaceRight >= MENU_WIDTH
+  const left = spaceRight >= width
     ? triggerRect.left
-    : Math.max(PADDING, triggerRect.right - MENU_WIDTH)
+    : Math.max(PADDING, triggerRect.right - width)
 
   const top = spaceBelow >= menuHeight
     ? triggerRect.bottom + 4
@@ -59,7 +61,7 @@ function calcPosition(triggerRect, itemCount, dividers = 0) {
   return { top, left }
 }
 
-export default function PortalMenu({ trigger, items, triggerClassName, triggerStyle, triggerLabel, triggerTestId, mobileList = false }) {
+export default function PortalMenu({ trigger, items, triggerClassName, triggerStyle, triggerLabel, triggerTestId, mobileList = false, width = MENU_WIDTH, heading }) {
   const isDesktop = useMediaQuery('(min-width: 768px)')
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState({ top: 0, left: 0 })
@@ -129,10 +131,10 @@ export default function PortalMenu({ trigger, items, triggerClassName, triggerSt
     const rect = triggerRef.current.getBoundingClientRect()
     const itemCount = items.filter(i => i.type !== 'divider').length
     const dividers = items.filter(i => i.type === 'divider').length
-    const menuLeft = calcPosition(rect, itemCount, dividers).left
+    const menuLeft = calcPosition(rect, itemCount, dividers, width, heading ? 54 : 0).left
     // Determine if submenus should open left (not enough space on right)
-    setSubmenuLeft(menuLeft + MENU_WIDTH * 2 > window.innerWidth - PADDING)
-    setPos(calcPosition(rect, itemCount, dividers))
+    setSubmenuLeft(menuLeft + width * 2 > window.innerWidth - PADDING)
+    setPos(calcPosition(rect, itemCount, dividers, width, heading ? 54 : 0))
     setOpen(true)
   }
 
@@ -276,6 +278,7 @@ export default function PortalMenu({ trigger, items, triggerClassName, triggerSt
             </div>
           ) : mobileList ? (
             <div role="menu" style={{ padding: '0 12px 16px' }}>
+              {heading && <div style={{ padding: '0 12px 8px' }}>{heading}</div>}
               {gridItems.map(item => (
                 <button
                   key={item.label}
@@ -350,7 +353,7 @@ export default function PortalMenu({ trigger, items, triggerClassName, triggerSt
             position: 'fixed',
             top: pos.top,
             left: pos.left,
-            width: confirmingItem ? 240 : MENU_WIDTH,
+            width: confirmingItem ? Math.max(240, width) : width,
             zIndex: 9999,
             background: 'var(--surface)',
             border: '1px solid var(--border)',
@@ -360,6 +363,7 @@ export default function PortalMenu({ trigger, items, triggerClassName, triggerSt
           }}
           onClick={e => e.stopPropagation()}
         >
+          {heading && !confirmingItem && <div style={{ padding: '10px 12px 4px' }}>{heading}</div>}
           {confirmingItem ? (
             confirmLoading ? (
               <div className="flex items-center justify-center" style={{ padding: '20px 14px' }}>
@@ -431,7 +435,7 @@ export default function PortalMenu({ trigger, items, triggerClassName, triggerSt
                       ...(submenuLeft
                         ? { right: '100%', marginRight: 4 }
                         : { left: '100%', marginLeft: 4 }),
-                      width: MENU_WIDTH,
+                      width,
                       background: 'var(--surface)',
                       border: '1px solid var(--border)',
                       borderRadius: 12,

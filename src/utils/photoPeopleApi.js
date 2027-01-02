@@ -39,6 +39,39 @@ export async function getPickCopies(pickIds) {
   return out
 }
 
+// Where a gallery's photos came from and how far sending them is, for the
+// session page and the gallery. One entry per gallery, newest first:
+// { gallery, session, day, photos, matched, open, ready, due, opened }
+//   open: photos nobody looked at yet that have no person
+//   ready, due: people with photos and an email, and those still without theirs
+async function deliveries(column, id) {
+  const rows = checked(await supabase.from('photo_deliveries').select('gallery_id, from_at, created_at, galleries(id, title), sessions(id, name)').eq(column, id).order('created_at', { ascending: false }))
+  return Promise.all(rows.map(async d => {
+    const all = []
+    for (let from = 0; ; from += 1000) {
+      const part = checked(await supabase.from('gallery_images').select('id, people_by_hand').eq('gallery_id', d.gallery_id).is('deleted_at', null).order('id').range(from, from + 999))
+      all.push(...part)
+      if (part.length < 1000) break
+    }
+    const there = new Set(all.map(i => i.id))
+    const people = (await getPeople(d.gallery_id)).map(p => ({ ...p, images: p.images.filter(i => there.has(i)) }))
+    const owned = new Set(people.flatMap(p => p.images)), ready = people.filter(p => p.images.length && p.email)
+    return {
+      gallery: d.galleries, session: d.sessions, day: d.from_at ? dayOf(d.from_at) : null, people,
+      photos: all.length, matched: owned.size, open: all.filter(i => !owned.has(i.id) && !i.people_by_hand).length,
+      ready, due: ready.filter(p => !p.sent_at), opened: ready.filter(p => p.opened_at).length,
+    }
+  }))
+}
+export const getSessionDeliveries = id => deliveries('session_id', id)
+export const getGalleryDelivery = async id => (await deliveries('gallery_id', id))[0] || null
+// invoice id -> { total, paid }
+export async function getOrderTotals(ids) {
+  const out = new Map()
+  for (let i = 0; i < ids.length; i += 100) for (const r of checked(await supabase.from('invoice_totals').select('invoice_id, total, payment_status').in('invoice_id', ids.slice(i, i + 100)))) out.set(r.invoice_id, { total: Number(r.total), paid: r.payment_status === 'paid' })
+  return out
+}
+
 // Photos uploaded before sql/198 don't say when they were taken yet: reads the
 // start of their originals. onProgress(done, total)
 export async function readMissing(images, onProgress) {

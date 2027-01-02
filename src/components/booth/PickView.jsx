@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, Flag, LoaderCircle, Monitor, QrCode, Settings2, SquareArrowOutUpRight, Pencil, Plus, TriangleAlert, Undo2, UserPlus, X } from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Flag, LoaderCircle, Monitor, QrCode, Send, Settings2, SquareArrowOutUpRight, Pencil, Plus, TriangleAlert, Undo2, UserPlus, X } from 'lucide-react'
 import Button from '../ui/Button.jsx'
 import Toggle from '../ui/Toggle.jsx'
+import PortalMenu from '../ui/PortalMenu.jsx'
 import { useMediaQuery } from '../../hooks/useMediaQuery.js'
 import { fieldStyle, PanelSection, Row, Segmented } from '../tools/controls.jsx'
 import PickStage from './PickStage.jsx'
@@ -24,6 +25,22 @@ const Key = ({ children, on }) => <kbd aria-hidden="true" className="fv-pick-key
 const withKey = (text, k) => <span className="inline-flex items-center gap-2">{text}<Key>{k}</Key></span>
 const MOD = /Mac/.test(navigator.userAgent) ? 'Ctrl or Command' : 'Ctrl'
 const numbersText = list => `${list.length === 1 ? 'Number' : 'Numbers'} ${list.join(', ')}`
+
+// The event everyone here belongs to. The session opens in a tab of its own, so
+// that the booth goes on.
+function EventMenu({ setup, people, onSetup }) {
+  const forms = people.filter(p => p.code?.done), orders = forms.filter(p => p.code.done.number).length
+  const go = path => window.open(path, '_blank')
+  return (
+    <PortalMenu mobileList width={250} triggerClassName="min-w-0" heading={<><b className="block text-sm font-semibold" style={{ color: 'var(--text)' }}>{setup.name}</b><span className="block text-sm" style={muted}>{people.filter(p => p.picks).length} picked, {many(forms.length, 'form')}, {many(orders, 'order')}</span></>}
+      trigger={<button type="button" className="fv-ghost w-full inline-flex items-center justify-center gap-2 font-medium rounded-lg text-sm px-4 py-2" style={{ background: 'var(--surface)', border: '1px solid var(--border-strong)', color: 'var(--text)' }} data-testid="pick-event-menu"><CalendarDays size={15} className="shrink-0" /><span className="truncate" style={{ maxWidth: 130 }}>{setup.name}</span><ChevronDown size={14} className="shrink-0" /></button>}
+      items={[
+        { label: 'Open the session', icon: <CalendarDays size={15} />, onClick: () => go(`/sessions/${setup.session}`), testId: 'event-session' },
+        { label: 'Send the edited photos', icon: <Send size={15} />, onClick: () => go(`/sessions/${setup.session}?send=1`), testId: 'event-send' },
+        { label: 'Set up codes', icon: <Settings2 size={15} />, onClick: onSetup, testId: 'pick-event-open' },
+      ]} />
+  )
+}
 
 function Person({ person, photos, on, state, first, onOpen, flat }) {
   const picking = state.draft?.person === person.id && !state.draft.look
@@ -210,7 +227,8 @@ export default function PickView({ pick, booth, setup, checking, setChecking }) 
         </div>
         <div className={`p-2.5 flex gap-2 ${flat ? 'shrink-0 items-center' : 'flex-col'}`}>
           {state.next && <p className="text-sm px-2" style={muted} data-testid="pick-next-note">The next photo starts a new person.</p>}
-          <Button variant={setup?.session || !booth.settings ? 'ghost' : 'secondary'} className="min-w-0" onClick={() => { setChecking(false); setEvent(!event) }}><Settings2 size={15} className="shrink-0" /><span className="truncate" style={{ maxWidth: 150 }} data-testid="pick-event-open">{setup?.name || 'Set up codes'}</span></Button>
+          {setup?.session ? <EventMenu setup={setup} people={people} onSetup={() => { setChecking(false); setEvent(true) }} />
+            : <Button variant={booth.settings ? 'secondary' : 'ghost'} onClick={() => { setChecking(false); setEvent(!event) }}><Settings2 size={15} className="shrink-0" /><span data-testid="pick-event-open">Set up codes</span></Button>}
           <Button variant="secondary" onClick={pick.nextPerson} disabled={!people.length}>{state.next ? <X size={15} /> : <UserPlus size={15} />}<span data-testid="pick-next">{state.next ? 'Never mind' : 'Next person'}</span></Button>
         </div>
       </nav>

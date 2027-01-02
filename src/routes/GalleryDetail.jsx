@@ -1,3 +1,4 @@
+import FromSession from '../components/people/FromSession.jsx'
 import { useState, useEffect, useRef } from 'react'
 import BottomSheet from '../components/layout/BottomSheet.jsx'
 import { useScrollLock } from '../hooks/useScrollLock.js'
@@ -858,6 +859,8 @@ export default function GalleryDetail() {
         </div>
 
         <div style={{ borderTop: '1px solid var(--border)' }} />
+
+        <FromSession galleryId={id} />
 
         <RenameModal
           open={!!editingSet}

@@ -8,18 +8,16 @@ import {
   Briefcase, Ticket, Home, GraduationCap, ScanFace, Baby, Trophy, Heart, BookHeart, SquareUser,
   StickyNote, FileSignature, Star, Send,
 } from 'lucide-react'
-import SendPhotos from '../components/sessions/SendPhotos.jsx'
-import { PickDetails, PickStrip, UnfinishedPicks, useBoothPicks } from '../components/sessions/BoothPicks.jsx'
+import Submissions from '../components/sessions/Submissions.jsx'
 import {
   getSession, updateSession, updateSessionStatus, deleteSession,
   SESSION_TYPES, SESSION_STATUSES,
   getStatusConfig, formatSessionDate, SESSION_TYPE_ICON,
-  getSubmissions, getSessionQuestionnaires, setSessionQuestionnaires,
-  deleteSubmission,
+  getSessionQuestionnaires, setSessionQuestionnaires,
   getSessionGalleries, addSessionGallery, removeSessionGallery,
   getQuestionnaireSends, addSessionQuestionnaire, removeSessionQuestionnaire,
 } from '../utils/sessionApi.js'
-import { getContracts, createClient } from '../utils/crmApi.js'
+import { getContracts } from '../utils/crmApi.js'
 import { getGalleries } from '../utils/galleryApi.js'
 import { getQuestionnaireTemplates } from '../utils/questionnaireApi.js'
 import { getClients } from '../utils/crmApi.js'
@@ -44,7 +42,6 @@ import BottomSheet from '../components/layout/BottomSheet.jsx'
 import GalleryPicker from '../components/ui/GalleryPicker.jsx'
 import ClientPicker from '../components/ui/ClientPicker.jsx'
 import MultiSelectPicker from '../components/ui/MultiSelectPicker.jsx'
-import * as XLSX from 'xlsx'
 import { getPublicBaseUrl } from '../utils/publicBaseUrl.js'
 
 // ── Time options (15-min increments) ─────────────────────────────────────────
@@ -376,474 +373,6 @@ function EditSessionModal({ session, clients, questionnaires, onClose, onSaved }
   )
 }
 
-
-// ── Submissions Section ───────────────────────────────────────────────────────
-
-const PAGE_SIZE = 50
-
-function SubmissionsSection({ sessionId, session, questionnaires = [], clients = [], galleries = [] }) {
-  const booth = useBoothPicks(sessionId)
-  const [sending, setSending] = useState(false)
-  const [submissions, setSubmissions] = useState([])
-  const [deletingSubmissionId, setDeletingSubmissionId] = useState(null)
-  const [confirmDeleteSubmissionId, setConfirmDeleteSubmissionId] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState('')
-  const [page, setPage] = useState(0)
-  const [expandedId, setExpandedId] = useState(null)
-  const [creatingClientId, setCreatingClientId] = useState(null)
-  const [createClientFormId, setCreateClientFormId] = useState(null)
-  const [createClientForm, setCreateClientForm] = useState({ firstName: '', lastName: '', email: '' })
-  const [copiedEmailId, setCopiedEmailId] = useState(null)
-  const [matchedClient, setMatchedClient] = useState(null)
-  const [linkingClientId, setLinkingClientId] = useState(null)
-
-  async function handleCopyEmail(submissionId, email) {
-    try {
-      await navigator.clipboard.writeText(email)
-    } catch {
-      window.prompt('Copy this email:', email)
-    }
-    setCopiedEmailId(submissionId)
-    setTimeout(() => setCopiedEmailId(prev => prev === submissionId ? null : prev), 2000)
-  }
-
-  useEffect(() => {
-    getSubmissions(sessionId).then(data => {
-      setSubmissions(data)
-      setLoading(false)
-    }).catch(() => setLoading(false))
-  }, [sessionId])
-
-  function formatAnswer(value) {
-    if (!value) return '—'
-    if (Array.isArray(value)) return value.join(', ')
-    return String(value)
-  }
-
-  function getContactParts(submission) {
-    // Returns { name, email, fallback }
-    const name = submission.credit_handle || ''
-    const email = submission.email || ''
-    if (name || email) return { name, email, fallback: false }
-    const firstVal = Object.values(submission.answers || {}).find(v => v && String(v).trim())
-    return { name: '', email: '', fallback: firstVal ? formatAnswer(firstVal) : '—' }
-  }
-
-  const filtered = submissions.filter(s => {
-    if (!search.trim()) return true
-    const q = search.toLowerCase()
-    const answerText = [
-      s.credit_handle || '',
-      s.email || '',
-      ...Object.values(s.answers || {}).map(v => formatAnswer(v)),
-    ].join(' ').toLowerCase()
-    return answerText.includes(q)
-  })
-
-  const totalPages = Math.ceil(filtered.length / PAGE_SIZE)
-  const paginated = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
-
-  useEffect(() => { setPage(0) }, [search])
-
-  async function handleExportCSV() {
-    if (!submissions.length) return
-    // Every question anyone answered: a session can have several questionnaires.
-    const questions = [...new Map(submissions.flatMap(s => s.questions || []).map(q => [q.id, q])).values()]
-    const minors = submissions.some(s => s.under_18 !== null && s.under_18 !== undefined)
-    const headers = ['Submitted At', 'Name', 'Email', 'Agreed to Terms', ...(minors ? ['Under 18'] : []), ...questions.map(q => q.label)]
-    const rows = submissions.map(s => {
-      const base = [
-        new Date(s.submitted_at).toLocaleString('en-US'),
-        s.credit_handle || '',
-        s.email || '',
-        s.agreed_to_terms ? 'Yes' : 'No',
-        ...(minors ? [s.under_18 ? 'Yes' : s.under_18 === false ? 'No' : ''] : []),
-      ]
-      const answers = questions.map(q => formatAnswer(s.answers?.[q.id]))
-      return [...base, ...answers]
-    })
-    const ws = XLSX.utils.aoa_to_sheet([headers, ...rows])
-    const wb = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(wb, ws, 'Submissions')
-    XLSX.writeFile(wb, `${session.name} Submissions.xlsx`)
-  }
-
-  async function handleDeleteSubmission(submissionId) {
-    setDeletingSubmissionId(submissionId)
-    try {
-      await deleteSubmission(submissionId)
-      setSubmissions(prev => prev.filter(s => s.id !== submissionId))
-      setConfirmDeleteSubmissionId(null)
-      if (expandedId === submissionId) setExpandedId(null)
-    } catch (err) {
-      console.error(err)
-    } finally {
-      setDeletingSubmissionId(null)
-    }
-  }
-
-  // Best-effort fallback for older submissions or questionnaires that had the
-  // built-in "Collect email"/"Collect name" fields turned off — guesses from
-  // custom question labels. This is intentionally a last resort: it's unreliable
-  // (e.g. a label containing "handle" usually means a social handle, not a name)
-  // and is only used when the structured email/credit_handle columns are empty.
-  function guessContactFromAnswers(submission) {
-    const questions = submission.questions || []
-    const answers = submission.answers || {}
-    let email = '', name = ''
-    for (const q of questions) {
-      const val = answers[q.id] || ''
-      const label = (q.label || '').toLowerCase()
-      if (!email && label.includes('email')) email = val
-      if (!name && label.includes('name')) name = val
-    }
-    return { email, name }
-  }
-
-  function getClientFormDefaults(submission) {
-    let email = submission.email || ''
-    let name = submission.credit_handle || ''
-    if (!email || !name) {
-      const guess = guessContactFromAnswers(submission)
-      if (!email) email = guess.email
-      if (!name) name = guess.name
-    }
-    const parts = name.trim().split(/\s+/).filter(Boolean)
-    const firstName = parts[0] || (email ? email.split('@')[0] : '')
-    const lastName = parts.slice(1).join(' ')
-    return { firstName, lastName, email }
-  }
-
-  function openCreateClientForm(submission) {
-    const defaults = getClientFormDefaults(submission)
-    setCreateClientFormId(submission.id)
-    setCreateClientForm(defaults)
-    // Check for an existing client with the same email before showing the
-    // create-new form -- cheap, case/whitespace-insensitive lookup against
-    // the clients list already loaded for this page. A match doesn't force
-    // anything: it just offers "link to existing" alongside "create new
-    // anyway", since legitimate near-duplicates do happen (e.g. a parent
-    // submitting under a slightly different name).
-    const email = (defaults.email || '').trim().toLowerCase()
-    if (email) {
-      const match = clients.find(c => (c.email || '').trim().toLowerCase() === email)
-      setMatchedClient(match || null)
-    } else {
-      setMatchedClient(null)
-    }
-  }
-
-  async function handleLinkExistingClient(submission, client) {
-    setLinkingClientId(submission.id)
-    try {
-      const { supabase } = await import('../supabaseClient.js')
-      await supabase.from('session_submissions').update({ client_id: client.id }).eq('id', submission.id)
-      setSubmissions(prev => prev.map(s => s.id === submission.id ? { ...s, client_id: client.id } : s))
-      setCreateClientFormId(null)
-      setMatchedClient(null)
-    } catch (err) {
-      console.error(err)
-    } finally {
-      setLinkingClientId(null)
-    }
-  }
-
-  async function handleCreateClient(submission) {
-    setCreatingClientId(submission.id)
-    try {
-      const { firstName, lastName, email } = createClientForm
-      const client = await createClient({
-        firstName: firstName.trim() || 'Unknown',
-        lastName: lastName.trim(),
-        email: email.trim() || null,
-        phone: null, address: null, city: null, state: null, zip: null,
-        notes: `Created from walk-up submission for ${session.name}`,
-        tags: null, pronouns: null,
-      })
-      const { supabase } = await import('../supabaseClient.js')
-      await supabase.from('session_submissions').update({ client_id: client.id }).eq('id', submission.id)
-      setSubmissions(prev => prev.map(s => s.id === submission.id ? { ...s, client_id: client.id } : s))
-      setCreateClientFormId(null)
-    } catch (err) {
-      console.error(err)
-    } finally {
-      setCreatingClientId(null)
-    }
-  }
-
-  return (
-    <SectionCard
-      title={`Submissions${submissions.length > 0 ? ` (${submissions.length})` : ''}`}
-      action={
-        submissions.length > 0 && (
-          <div className="flex items-center gap-2">
-            {(booth.any || session?.mode !== 'private') && (
-              <button onClick={() => setSending(true)} data-testid="submissions-send"
-                className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg font-medium"
-                style={{ background: 'var(--accent)', border: 'none', cursor: 'pointer', color: 'var(--accent-fg)' }}>
-                <Send size={12} />Send photos
-              </button>
-            )}
-            <button onClick={handleExportCSV}
-              className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg font-medium"
-              style={{ background: 'var(--surface-raised)', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}>
-              <Download size={12} />Export CSV
-            </button>
-          </div>
-        )
-      }>
-      {sending && <SendPhotos session={{ id: sessionId, linked: galleries }} onClose={() => setSending(false)} />}
-      <UnfinishedPicks open={booth.open} copies={booth.copies} />
-      {loading ? (
-        <div className="flex items-center justify-center py-8">
-          <div className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin"
-            style={{ borderColor: '#6366f1', borderTopColor: 'transparent' }} />
-        </div>
-      ) : submissions.length === 0 ? (
-        <div className="px-5 py-6 text-center">
-          <Users size={24} className="mx-auto mb-2" style={{ color: 'var(--text-muted)' }} />
-          <p className="text-sm" style={{ color: 'var(--text-muted)' }}>No submissions yet.</p>
-          <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>Share the form link to start collecting responses.</p>
-        </div>
-      ) : (
-        <>
-          <div className="px-4 py-3" style={{ borderBottom: '1px solid var(--border)' }}>
-            <input
-              value={search} onChange={e => setSearch(e.target.value)}
-              placeholder={`Search ${submissions.length} submissions...`}
-              style={{ width: '100%', background: 'var(--bg-subtle)', border: '1px solid var(--border)', color: 'var(--text)', borderRadius: 8, padding: '7px 12px', fontSize: 13, outline: 'none', boxSizing: 'border-box' }}
-              onFocus={e => e.target.style.borderColor = 'var(--border-strong)'}
-              onBlur={e => e.target.style.borderColor = 'var(--border)'} />
-          </div>
-          {filtered.length === 0 ? (
-            <div className="px-5 py-5 text-center">
-              <p className="text-sm" style={{ color: 'var(--text-muted)' }}>No submissions match your search.</p>
-            </div>
-          ) : (() => {
-            // Group by questionnaire_id
-            const groups = []
-            const seen = new Set()
-
-            // First pass: add groups in questionnaire order
-            questionnaires.forEach(sq => {
-              const qid = sq.questionnaire_id
-              const qname = sq.questionnaire_templates?.name || 'Questionnaire'
-              const groupSubs = paginated.filter(s => s.questionnaire_id === qid)
-              if (groupSubs.length > 0) {
-                groups.push({ qid, qname, subs: groupSubs })
-                seen.add(qid)
-              }
-            })
-
-            // Second pass: add ungrouped (no questionnaire_id or unknown)
-            const ungrouped = paginated.filter(s => !s.questionnaire_id || !seen.has(s.questionnaire_id))
-            if (ungrouped.length > 0) {
-              groups.push({ qid: null, qname: 'Other', subs: ungrouped })
-            }
-
-            return (
-              <>
-                {groups.map((group, gi) => (
-                  <div key={group.qid || 'other'}>
-                    {(groups.length > 1) && (
-                      <div className="px-5 py-2 text-xs font-semibold sticky top-0"
-                        style={{ background: 'var(--surface-raised)', color: 'var(--text-muted)', borderTop: gi > 0 ? '1px solid var(--border)' : 'none', borderBottom: '1px solid var(--border)' }}>
-                        {group.qname} · {group.subs.length} {group.subs.length === 1 ? 'response' : 'responses'}
-                      </div>
-                    )}
-                    {group.subs.map((submission, i) => {
-                      const isExpanded = expandedId === submission.id
-                      const questions = submission.questions || []
-                      const answers = submission.answers || {}
-                      const { name, email: subEmail, fallback } = getContactParts(submission)
-                      const time = new Date(submission.submitted_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-                      const qLabel = questionnaires.find(sq => sq.questionnaire_id === submission.questionnaire_id)?.questionnaire_templates?.name || null
-                      return (
-                        <div key={submission.id} style={{ borderTop: i > 0 ? '1px solid var(--border)' : 'none' }}>
-                          <div
-                            role="button"
-                            tabIndex={0}
-                            onClick={() => setExpandedId(isExpanded ? null : submission.id)}
-                            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpandedId(isExpanded ? null : submission.id) } }}
-                            className="w-full flex items-center justify-between px-5 py-3 text-left"
-                            style={{ background: 'none', border: 'none', cursor: 'pointer' }}
-                            onMouseEnter={e => e.currentTarget.style.background = 'var(--surface-raised)'}
-                            onMouseLeave={e => e.currentTarget.style.background = 'none'}>
-                            <div className="flex items-center gap-3 flex-1 min-w-0">
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-baseline gap-2">
-                                  {fallback ? (
-                                    <span className="text-sm font-medium truncate" style={{ color: 'var(--text)' }}>{fallback}</span>
-                                  ) : (
-                                    <>
-                                      {name && <span className="text-sm font-medium shrink-0" style={{ color: 'var(--text)' }}>{name}</span>}
-                                      {subEmail && (
-                                        <span className="flex items-center gap-1 min-w-0">
-                                          <span className="text-xs truncate" style={{ color: 'var(--text-muted)' }}>{subEmail}</span>
-                                          <button
-                                            onClick={e => { e.stopPropagation(); handleCopyEmail(submission.id, subEmail) }}
-                                            title="Copy email"
-                                            className="shrink-0 flex items-center justify-center"
-                                            style={{ background: 'none', border: 'none', cursor: 'pointer', color: copiedEmailId === submission.id ? '#10b981' : 'var(--text-muted)', width: 28, height: 28, marginLeft: -4, marginRight: -4 }}>
-                                            {copiedEmailId === submission.id ? <Check size={13} /> : <Copy size={13} />}
-                                          </button>
-                                        </span>
-                                      )}
-                                    </>
-                                  )}
-                                </div>
-                                {qLabel && (
-                                  <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>{qLabel}</p>
-                                )}
-                              </div>
-                              <PickStrip pick={booth.of(submission.id)} copies={booth.copies} />
-                              <span className="text-xs shrink-0" style={{ color: 'var(--text-muted)' }}>{time}</span>
-                              {submission.under_18 && (
-                                <span className="text-xs px-1.5 py-0.5 rounded shrink-0 font-medium" style={{ background: 'rgba(245,158,11,0.15)', color: 'var(--text)' }}>Under 18</span>
-                              )}
-                              {submission.client_id && (
-                                <span className="text-xs px-1.5 py-0.5 rounded shrink-0" style={{ background: 'rgba(16,185,129,0.1)', color: '#10b981' }}>Client</span>
-                              )}
-                            </div>
-                            <ChevronDown size={13} style={{ color: 'var(--text-muted)', transform: isExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s', flexShrink: 0, marginLeft: 8 }} />
-                          </div>
-                          {isExpanded && (
-                            <div className="px-5 pb-4 space-y-3" style={{ borderTop: '1px solid var(--border)', background: 'var(--bg-subtle)' }}>
-                              <div className="pt-3 space-y-2">
-                                <PickDetails pick={booth.of(submission.id)} copies={booth.copies} />
-                                {typeof submission.under_18 === 'boolean' && (
-                                  <div>
-                                    <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>Is anyone in these photos under 18?</p>
-                                    <p className="text-sm mt-0.5" style={{ color: 'var(--text)' }}>{submission.under_18 ? 'Yes. The name and email are a parent or guardian’s.' : 'No'}</p>
-                                  </div>
-                                )}
-                                {questions.map(q => (
-                                  <div key={q.id}>
-                                    <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>{q.label}</p>
-                                    <p className="text-sm mt-0.5" style={{ color: 'var(--text)', whiteSpace: 'pre-wrap' }}>{formatAnswer(answers[q.id])}</p>
-                                  </div>
-                                ))}
-                              </div>
-                              {!submission.client_id && createClientFormId === submission.id && matchedClient && (
-                                <div className="rounded-lg p-3 mb-2 space-y-2" style={{ background: 'rgba(99,102,241,0.06)', border: '1px solid rgba(99,102,241,0.25)' }}>
-                                  <p className="text-xs" style={{ color: 'var(--text)' }}>
-                                    Found an existing client with this email: <span className="font-medium">{matchedClient.first_name} {matchedClient.last_name}</span>
-                                  </p>
-                                  <div className="flex items-center gap-2">
-                                    <button onClick={() => handleLinkExistingClient(submission, matchedClient)} disabled={linkingClientId === submission.id}
-                                      className="text-xs px-3 py-1.5 rounded-lg font-medium"
-                                      style={{ background: '#6366f1', color: '#fff', border: 'none', cursor: 'pointer' }}>
-                                      {linkingClientId === submission.id ? 'Linking...' : `Link to ${matchedClient.first_name}`}
-                                    </button>
-                                    <button onClick={() => setMatchedClient(null)}
-                                      className="text-xs px-3 py-1.5 rounded-lg font-medium"
-                                      style={{ background: 'var(--surface-raised)', color: 'var(--text)', border: 'none', cursor: 'pointer' }}>
-                                      Create new anyway
-                                    </button>
-                                  </div>
-                                </div>
-                              )}
-                              {!submission.client_id && createClientFormId === submission.id && !matchedClient && (
-                                <div className="rounded-lg p-3 mb-2 space-y-2" style={{ background: 'var(--bg-subtle)', border: '1px solid var(--border)' }}>
-                                  <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>Review before creating client</p>
-                                  <div className="flex gap-2">
-                                    <input value={createClientForm.firstName}
-                                      onChange={e => setCreateClientForm(f => ({ ...f, firstName: e.target.value }))}
-                                      placeholder="First name"
-                                      className="text-sm rounded-lg px-2.5 py-1.5 flex-1"
-                                      style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)', outline: 'none' }} />
-                                    <input value={createClientForm.lastName}
-                                      onChange={e => setCreateClientForm(f => ({ ...f, lastName: e.target.value }))}
-                                      placeholder="Last name"
-                                      className="text-sm rounded-lg px-2.5 py-1.5 flex-1"
-                                      style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)', outline: 'none' }} />
-                                  </div>
-                                  <input value={createClientForm.email}
-                                    onChange={e => setCreateClientForm(f => ({ ...f, email: e.target.value }))}
-                                    placeholder="Email"
-                                    className="w-full text-sm rounded-lg px-2.5 py-1.5"
-                                    style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)', outline: 'none' }} />
-                                  <div className="flex items-center gap-2 pt-1">
-                                    <button onClick={() => handleCreateClient(submission)} disabled={creatingClientId === submission.id}
-                                      className="text-xs px-3 py-1.5 rounded-lg font-medium"
-                                      style={{ background: '#6366f1', color: '#fff', border: 'none', cursor: 'pointer' }}>
-                                      {creatingClientId === submission.id ? 'Creating...' : 'Confirm & create'}
-                                    </button>
-                                    <button onClick={() => setCreateClientFormId(null)}
-                                      className="text-xs px-3 py-1.5 rounded-lg font-medium"
-                                      style={{ background: 'var(--surface-raised)', color: 'var(--text)', border: 'none', cursor: 'pointer' }}>
-                                      Cancel
-                                    </button>
-                                  </div>
-                                </div>
-                              )}
-                              <div className="flex items-center gap-2 flex-wrap">
-                                {!submission.client_id && createClientFormId !== submission.id && (
-                                  <button onClick={() => openCreateClientForm(submission)}
-                                    className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg font-medium"
-                                    style={{ background: 'rgba(99,102,241,0.1)', color: '#6366f1', border: 'none', cursor: 'pointer' }}>
-                                    <UserPlus size={12} />
-                                    Create client record
-                                  </button>
-                                )}
-                                {confirmDeleteSubmissionId === submission.id ? (
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Delete this submission?</span>
-                                    <button onClick={() => handleDeleteSubmission(submission.id)} disabled={deletingSubmissionId === submission.id}
-                                      className="text-xs px-3 py-1.5 rounded-lg font-medium"
-                                      style={{ background: '#ef4444', color: '#fff', border: 'none', cursor: 'pointer' }}>
-                                      {deletingSubmissionId === submission.id ? 'Deleting...' : 'Confirm'}
-                                    </button>
-                                    <button onClick={() => setConfirmDeleteSubmissionId(null)}
-                                      className="text-xs px-3 py-1.5 rounded-lg font-medium"
-                                      style={{ background: 'var(--surface-raised)', color: 'var(--text)', border: 'none', cursor: 'pointer' }}>
-                                      Cancel
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <button onClick={() => setConfirmDeleteSubmissionId(submission.id)}
-                                    className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg font-medium"
-                                    style={{ background: 'rgba(239,68,68,0.1)', color: '#ef4444', border: 'none', cursor: 'pointer' }}>
-                                    <Trash2 size={12} />
-                                    Delete
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
-                ))}
-                {totalPages > 1 && (
-                  <div className="flex items-center justify-between px-5 py-3" style={{ borderTop: '1px solid var(--border)' }}>
-                    <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                      {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, filtered.length)} of {filtered.length}
-                    </span>
-                    <div className="flex gap-2">
-                      <button onClick={() => setPage(p => p - 1)} disabled={page === 0}
-                        className="text-xs px-3 py-1.5 rounded-lg"
-                        style={{ background: 'var(--surface-raised)', border: 'none', cursor: page === 0 ? 'not-allowed' : 'pointer', color: 'var(--text)', opacity: page === 0 ? 0.4 : 1 }}>
-                        ← Prev
-                      </button>
-                      <button onClick={() => setPage(p => p + 1)} disabled={page >= totalPages - 1}
-                        className="text-xs px-3 py-1.5 rounded-lg"
-                        style={{ background: 'var(--surface-raised)', border: 'none', cursor: page >= totalPages - 1 ? 'not-allowed' : 'pointer', color: 'var(--text)', opacity: page >= totalPages - 1 ? 0.4 : 1 }}>
-                        Next →
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </>
-            )
-          })()}
-        </>
-      )}
-    </SectionCard>
-  )
-}
 
 // ── Review (v1.5.17) ──────────────────────────────────────────────────────────
 // One review request per session (sql/086). Private sessions only -- the
@@ -1195,14 +724,18 @@ export default function SessionDetail() {
   const dateString = formatSessionDate(session.session_date, session.start_time, session.end_time)
   const clientName = session.clients ? `${session.clients.first_name} ${session.clients.last_name}` : null
 
+  const event = session.mode !== 'private'
+  const submissions = <Submissions key={id} session={session} questionnaires={sessionQuestionnaires} clients={clients} galleries={sessionGalleries} />
+
   return (
-    <div className={newUi ? 'max-w-5xl mx-auto space-y-4' : 'max-w-2xl space-y-5'}>
+    <div className={event ? 'space-y-4' : newUi ? 'max-w-5xl mx-auto space-y-4' : 'max-w-2xl space-y-5'}>
       <PageBreadcrumb crumbs={[{ label: 'Sessions', to: '/sessions' }, { label: session.name }]} />
 
       {newUi ? (
         <SessionTitleCard session={session} dateString={dateString} clientName={clientName}
           onStatusChange={handleStatusChange} onEdit={() => setShowEdit(true)}
           sections={[
+            ...(event ? [{ id: 'session-submissions', label: 'Submissions' }] : []),
             { id: 'session-overview', label: 'Overview' },
             ...(session.mode === 'private' ? [{ id: 'session-invoices', label: 'Invoices' }] : []),
             { id: 'session-contracts', label: 'Contracts', count: contracts.length || null },
@@ -1300,6 +833,9 @@ export default function SessionDetail() {
       </>
       )}
 
+      {/* At an event the people come first */}
+      {event && submissions}
+
       {/* Overview (the New UI's one Edit button is on the title card) */}
       <SectionCard id="session-overview" icon={StickyNote} title="Overview" startOpen
         summary={[session.location, sessionGalleries.length ? `${sessionGalleries.length} ${sessionGalleries.length === 1 ? 'gallery' : 'galleries'}` : null].filter(Boolean).join(' · ') || 'Details, notes and galleries'}>
@@ -1375,7 +911,7 @@ export default function SessionDetail() {
       {session.mode === 'private' && <SessionInvoicesCard session={session} />}
 
       {/* Contracts */}
-      <div className={newUi ? 'grid gap-4 md:grid-cols-2 items-start' : 'space-y-5'}>
+      <div className={newUi || event ? 'grid gap-4 md:grid-cols-2 items-start' : 'space-y-5'}>
       <SectionCard id="session-contracts" icon={FileSignature} title="Contracts"
         summary={contracts.length === 0 ? 'None yet' : [
     contracts.filter(c => c.status === 'signed').length && `${contracts.filter(c => c.status === 'signed').length} signed`,
@@ -1544,8 +1080,7 @@ export default function SessionDetail() {
         </div>
       )}
 
-      {/* Submissions */}
-      <SubmissionsSection sessionId={id} session={session} questionnaires={sessionQuestionnaires} clients={clients} galleries={sessionGalleries} />
+      {!event && submissions}
 
       {/* Danger zone */}
       <div className="rounded-2xl px-5 py-4" style={{ border: '1px solid var(--danger)', background: 'var(--danger-subtle)' }}>

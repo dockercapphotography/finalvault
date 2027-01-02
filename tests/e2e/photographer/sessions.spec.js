@@ -899,7 +899,7 @@ test.describe('Session submissions — existing client match', () => {
 
     await page.goto(`/sessions/${session.id}`)
     await page.getByText(submission.email).click()
-    await page.getByText('Create client record').click()
+    await page.getByText('Create client', { exact: true }).click()
     await expect(page.getByText(`Found an existing client with this email`)).toBeVisible({ timeout: 5000 })
     await expect(page.getByText(`${existingClient.first_name} ${existingClient.last_name}`)).toBeVisible()
   })
@@ -915,7 +915,7 @@ test.describe('Session submissions — existing client match', () => {
 
     await page.goto(`/sessions/${session.id}`)
     await page.getByText(submission.email.trim()).click()
-    await page.getByText('Create client record').click()
+    await page.getByText('Create client', { exact: true }).click()
     await expect(page.getByText('Found an existing client with this email')).toBeVisible({ timeout: 5000 })
   })
 
@@ -930,7 +930,7 @@ test.describe('Session submissions — existing client match', () => {
 
     await page.goto(`/sessions/${session.id}`)
     await page.getByText(submission.email).click()
-    await page.getByText('Create client record').click()
+    await page.getByText('Create client', { exact: true }).click()
     await expect(page.getByText('Review before creating client')).toBeVisible({ timeout: 5000 })
     await expect(page.getByText('Found an existing client with this email')).not.toBeVisible()
   })
@@ -946,7 +946,7 @@ test.describe('Session submissions — existing client match', () => {
 
     await page.goto(`/sessions/${session.id}`)
     await page.getByText(submission.email).click()
-    await page.getByText('Create client record').click()
+    await page.getByText('Create client', { exact: true }).click()
     await page.getByRole('button', { name: new RegExp(`Link to ${existingClient.first_name}`) }).click()
     await expect(page.getByText('Client', { exact: true })).toBeVisible({ timeout: 5000 })
 
@@ -971,7 +971,7 @@ test.describe('Session submissions — existing client match', () => {
 
     await page.goto(`/sessions/${session.id}`)
     await page.getByText(submission.email).click()
-    await page.getByText('Create client record').click()
+    await page.getByText('Create client', { exact: true }).click()
     await expect(page.getByText('Found an existing client with this email')).toBeVisible({ timeout: 5000 })
     await page.getByText('Create new anyway').click()
     await expect(page.getByText('Review before creating client')).toBeVisible({ timeout: 5000 })
