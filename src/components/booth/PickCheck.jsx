@@ -49,7 +49,7 @@ export default function PickCheck({ pick, onFix, onClose }) {
           <Line title="Waiting for Lightroom" value={count(waiting.length, 'photo', 'photos')}>Goes down by itself. You get a notice if one is stuck.</Line>
           <Line title="Marks in Lightroom" value={`${count(flags, 'flag', 'flags')}, ${photos.filter(p => p.green).length} green`}>Flags are the picks. Green means the form is done.</Line>
         </div>
-        <p className="text-xs py-3" style={{ margin: 0, color: 'var(--text-secondary)' }}>Times are usual ones since this page was opened.</p>
+        <p className="text-sm py-3" style={{ margin: 0, color: 'var(--text-secondary)' }}>Times are usual ones since this page was opened.</p>
       </div>
       <div className="px-5 pb-5 pt-2">
         <Button variant="secondary" size="lg" className="w-full" onClick={() => navigator.clipboard.writeText(text()).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000) }, () => {})}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'Copied' : 'Copy the details'}</Button>

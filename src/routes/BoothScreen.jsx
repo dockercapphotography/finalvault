@@ -99,7 +99,7 @@ function Panel({ booth, onAdd }) {
       </PanelSection>
       <PanelSection title="Slideshow">
         <Segmented label="Layout" value={layout} onChange={to => change({ layout: to })} options={LAYOUTS} />
-        {layout !== 'one' && !booth.tall && photos.some(p => p.w > p.h) && <p className="text-xs" style={muted}>Wide photos always get the screen to themselves.</p>}
+        {layout !== 'one' && !booth.tall && photos.some(p => p.w > p.h) && <p className="text-sm" style={muted}>Wide photos always get the screen to themselves.</p>}
         <RangeRow id="booth-seconds" label="Every" min={3} max={30} value={s.seconds} onChange={seconds => change({ seconds })} format={v => `${v} sec`} />
         <Toggle checked={s.shuffle} onChange={shuffle => change({ shuffle })} label="Shuffle" testId="booth-shuffle" />
       </PanelSection>
@@ -173,15 +173,15 @@ export default function BoothScreen({ session }) {
         {!phone && tabs}
         <span className="mr-auto" />
         {pick.link === 'on' && (!phone || choosing) && (
-          <button type="button" aria-expanded={choosing && checking} onClick={() => { setChecking(!(choosing && checking)); setTab('pick') }} data-testid="pick-lightroom" className="fv-ghost inline-flex items-center gap-2 rounded-lg text-sm font-medium whitespace-nowrap px-3.5 py-2 mr-2"
+          <button type="button" aria-expanded={choosing && checking} onClick={() => { setChecking(!(choosing && checking)); setTab('pick') }} data-testid="pick-lightroom" aria-label={pick.problems.length ? undefined : 'Lightroom connected'} className="fv-ghost inline-flex items-center gap-2 rounded-lg text-sm font-medium whitespace-nowrap px-3.5 py-2 mr-2"
             style={pick.problems.length ? { background: 'var(--warning-subtle)', border: '1px solid var(--warning)', color: 'var(--text)' } : { background: 'var(--surface)', border: '1px solid var(--border-strong)', color: 'var(--text)' }}>
-            <span className="rounded-full" style={{ width: 9, height: 9, background: pick.problems.length ? 'var(--warning)' : '#16a34a' }} />{pick.problems.length ? `Lightroom: ${pick.problems.length === 1 ? '1 problem' : `${pick.problems.length} problems`}` : narrow ? 'Lightroom' : 'Lightroom connected'}
+            <span className="rounded-full" style={{ width: 9, height: 9, background: pick.problems.length ? 'var(--warning)' : '#16a34a' }} />{pick.problems.length ? `${phone ? '' : 'Lightroom: '}${pick.problems.length === 1 ? '1 problem' : `${pick.problems.length} problems`}` : phone ? 'Lr' : narrow ? 'Lightroom' : 'Lightroom connected'}
           </button>
         )}
-        {on && !narrow && <span className="text-sm whitespace-nowrap inline-flex items-center gap-2 mr-2" style={{ color: 'var(--text)' }} data-testid="booth-on"><span className="rounded-full" style={{ width: 9, height: 9, background: '#16a34a' }} />{screen.full ? 'Filling the other screen' : 'Window is open'}</span>}
-        {on && !phone && !screen.full && booth.ownsWindow && <Button variant="secondary" onClick={booth.fill}><Maximize size={15} /><span className="whitespace-nowrap">{narrow ? 'Fill' : 'Fill the screen'}</span></Button>}
+        {on && !narrow && <span className="text-sm whitespace-nowrap inline-flex items-center gap-2 mr-2" style={{ color: 'var(--text)' }} data-testid="booth-on"><span className="rounded-full" style={{ width: 9, height: 9, background: '#16a34a' }} />{screen.full ? 'On the monitor' : 'Monitor window is open'}</span>}
+        {on && !phone && !screen.full && booth.ownsWindow && <Button variant="secondary" onClick={booth.fill}><Maximize size={15} /><span className="whitespace-nowrap">{narrow ? 'Fill' : 'Fill the monitor'}</span></Button>}
         {on ? <Button variant="secondary" onClick={booth.stop}><Square size={14} /><span data-testid="booth-stop">Stop</span></Button>
-          : ((settings?.ids.length > 0 && slides.length > 0) || (choosing && pick.link === 'on')) && <Button onClick={booth.start}><Monitor size={15} /><span data-testid="booth-start">{narrow ? 'Start' : 'Start on the other screen'}</span></Button>}
+          : ((settings?.ids.length > 0 && slides.length > 0) || (choosing && pick.link === 'on')) && <Button onClick={booth.start}><Monitor size={15} /><span data-testid="booth-start">{narrow ? 'Start' : 'Start on the monitor'}</span></Button>}
       </header>
       {phone && pick.link !== 'unsupported' && <div className="shrink-0 px-3 py-2" style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>{tabs}</div>}
 
@@ -192,7 +192,7 @@ export default function BoothScreen({ session }) {
           <div className="m-auto w-full rounded-2xl p-6 md:p-10 text-center flex flex-col items-center gap-3" style={{ maxWidth: 560, background: 'var(--surface)', border: '1px solid var(--border)' }} data-testid="booth-welcome">
             <Monitor size={34} strokeWidth={1.5} style={{ color: 'var(--accent)' }} />
             <h2 className="text-xl font-semibold" style={{ margin: 0, color: 'var(--text)' }}>A slideshow for your booth</h2>
-            <p className="text-sm" style={{ ...muted, maxWidth: 420 }}>Shows your photos, order code and prices on a second screen. Add the photos while you have internet. After that it runs without.</p>
+            <p className="text-sm" style={{ ...muted, maxWidth: 420 }}>Shows your photos, order code and prices on your booth’s monitor. Add the photos while you have internet. After that it runs without.</p>
             <Button onClick={addPhotos} size="lg"><Images size={16} /><span data-testid="booth-first">Choose photos</span></Button>
           </div>
           {taken}
@@ -201,7 +201,7 @@ export default function BoothScreen({ session }) {
         <div className={`relative flex-1 min-h-0 flex ${phone ? 'flex-col overflow-y-auto' : ''}`}>
           <div className={`relative flex flex-col min-w-0 ${phone ? 'shrink-0' : 'flex-1 min-h-0'}`}>
             <div className="flex flex-col gap-4 p-4 md:p-7" style={{ background: 'var(--surface-raised)', ...(phone ? {} : { flex: 1, minHeight: 0 }) }}>
-              <h2 className="text-sm font-semibold shrink-0" style={{ margin: 0, color: 'var(--text)' }}>{pick.picture ? 'A customer is picking photos. The slideshow goes on after that.' : on ? (screen.paused ? 'Paused on the other screen' : 'On the other screen now') : 'Preview'}</h2>
+              <h2 className="text-sm font-semibold shrink-0" style={{ margin: 0, color: 'var(--text)' }}>{pick.picture ? 'A customer is picking photos. The slideshow goes on after that.' : on ? (screen.paused ? 'Paused on the monitor' : 'On the monitor now') : 'Preview'}</h2>
               <Preview booth={booth} phone={phone} />
               <div className="flex flex-wrap items-center justify-center gap-2.5 shrink-0">
                 <Button variant="secondary" size="lg" onClick={() => booth.step(-1)}><ChevronLeft size={16} />Back</Button>

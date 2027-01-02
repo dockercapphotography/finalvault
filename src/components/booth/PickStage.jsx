@@ -10,6 +10,7 @@ import './booth.css'
 // off leaves its place empty, and every view keeps its parts where they are.
 
 const W = 1440, TALL_W = 810, ZOOM = 2.6
+const BIG = 4 // up to this many side by side use the whole file; more would fill up the memory
 const LOW = 430 // height of the part with the code on a tall monitor
 
 function Number({ n, size, family, wide }) {
@@ -67,12 +68,15 @@ function Strip({ pick, area, across, marked, src }) {
   )
 }
 
+// Side by side, in the order of their numbers or of the places they took.
+const sideBySide = pick => pick.view === 'some' && pick.set.map(id => pick.photos.find(p => p.id === id)).filter(Boolean)
+
 // The photos with a place in the overview. One that came back, or is new, gets
 // everything laid out again.
 const laidOut = (pick, inn) => (inn.every(p => pick.laid.includes(p.id)) ? pick.photos.filter(p => pick.laid.includes(p.id)) : inn)
 
-function Big({ n, size, face }) {
-  return <div style={{ fontSize: String(n).length > 1 ? size * 0.72 : size, lineHeight: 0.8, whiteSpace: 'nowrap', ...face.big }}>{n}</div>
+function Big({ n, size, face, off }) {
+  return <div style={{ opacity: off ? 0.25 : 1, fontSize: String(n).length > 1 ? size * 0.72 : size, lineHeight: 0.8, whiteSpace: 'nowrap', ...face.big }}>{n}</div>
 }
 
 const yours = n => (n === 1 ? 'Your photo' : `Your ${n} photos`)
@@ -148,15 +152,16 @@ function Wide({ pick, info, face, height: H, src, onZoom }) {
       </>
     )
   }
-  const one = pick.photos.find(p => p.id === pick.at), two = pick.view === 'two' && pick.photos.find(p => p.id === pick.other)
+  const one = pick.photos.find(p => p.id === pick.at), some = sideBySide(pick), two = some?.length === 2
   if (two) {
     return (
       <>
-        {column(232, <div style={{ display: 'flex', flexDirection: 'column', gap: 36 }}><Big n={one.n} size={210 * k} face={face} /><div style={{ fontSize: 46, lineHeight: 1, fontWeight: 600 }}>or</div><Big n={two.n} size={210 * k} face={face} /></div>)}
-        {[one, two].map((p, i) => <Group key={i} photos={[p]} area={{ x: 232 + i * ((W - 222) / 2), y: 0, w: (W - 242) / 2, h: H }} size={84} src={src} big zoom={pick.zoom} onZoom={onZoom} />)}
+        {column(232, <div style={{ display: 'flex', flexDirection: 'column', gap: 36 }}><Big n={some[0].n} off={pick.off.includes(some[0].id)} size={210 * k} face={face} /><div style={{ fontSize: 46, lineHeight: 1, fontWeight: 600 }}>or</div><Big n={some[1].n} off={pick.off.includes(some[1].id)} size={210 * k} face={face} /></div>)}
+        {some.map((p, i) => <Group key={i} photos={[p]} off={pick.off} area={{ x: 232 + i * ((W - 222) / 2), y: 0, w: (W - 242) / 2, h: H }} size={84} src={src} big zoom={pick.zoom} onZoom={onZoom} />)}
       </>
     )
   }
+  if (some?.length) return <Group photos={some} off={pick.off} area={{ x: 10, y: 10, w: W - 20, h: H - 20 }} size={72} src={src} big={some.length <= BIG} zoom={pick.zoom} onZoom={onZoom} />
   if (!one) return null
   // The same places for wide and tall photos, and as many small ones as needed.
   const strip = pick.photos.length > 14 ? 270 : 180
@@ -196,20 +201,21 @@ function Tall({ pick, info, face, height: H, src, onZoom }) {
       </>
     )
   }
-  const one = pick.photos.find(p => p.id === pick.at), two = pick.view === 'two' && pick.photos.find(p => p.id === pick.other)
+  const one = pick.photos.find(p => p.id === pick.at), some = sideBySide(pick), two = some?.length === 2
   if (two) {
     const h = (H - 10) / 2
-    return [one, two].map((p, i) => {
+    return some.map((p, i) => {
       // Next to a tall photo there is room for a large number.
       const wide = h * shape(p), room = w - wide > 210
       return (
         <div key={i} style={{ position: 'absolute', left: 0, top: i * (h + 10), width: w, height: h, background: room ? s.block : '#000', color: s.block_ink }}>
-          <Group photos={[p]} area={{ x: 0, y: 0, w: room ? wide : w, h }} size={room ? 0 : 84} src={src} big zoom={pick.zoom} onZoom={onZoom} />
-          {room && <div style={{ position: 'absolute', left: wide, right: 0, top: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Big n={p.n} size={Math.min(330, (w - wide) * 0.95) * k} face={face} /></div>}
+          <Group photos={[p]} off={pick.off} area={{ x: 0, y: 0, w: room ? wide : w, h }} size={room ? 0 : 84} src={src} big zoom={pick.zoom} onZoom={onZoom} />
+          {room && <div style={{ position: 'absolute', left: wide, right: 0, top: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Big n={p.n} off={pick.off.includes(p.id)} size={Math.min(330, (w - wide) * 0.95) * k} face={face} /></div>}
         </div>
       )
     })
   }
+  if (some?.length) return <Group photos={some} off={pick.off} area={{ x: 10, y: 10, w: w - 20, h: H - 20 }} size={66} src={src} big={some.length <= BIG} zoom={pick.zoom} onZoom={onZoom} />
   if (!one) return null
   return (
     <>
@@ -243,7 +249,7 @@ export default function PickStage({ pick, info, width, height, src, onZoom }) {
 export function usePictures(pick, channel) {
   const [pics, setPics] = useState(() => ({ store: new Map(), asked: new Map(), n: 0 }))
   const [, draw] = useState(0)
-  const large = pick && (pick.view === 'all' || pick.view === 'code' ? laidOut(pick, pick.photos.filter(p => !pick.off.includes(p.id))).length <= 2 : true)
+  const large = pick && (pick.view === 'all' || pick.view === 'code' ? laidOut(pick, pick.photos.filter(p => !pick.off.includes(p.id))).length <= 2 : pick.view !== 'some' || pick.set.length <= BIG)
   useEffect(() => {
     if (!pick) {
       for (const p of pics.store.values()) URL.revokeObjectURL(p.url)
@@ -251,7 +257,7 @@ export function usePictures(pick, channel) {
       return undefined
     }
     const want = () => {
-      const show = new Set(pick.view === 'all' || pick.view === 'code' ? pick.photos.filter(p => !pick.off.includes(p.id)).map(p => p.id) : [pick.at, pick.view === 'two' && pick.other])
+      const show = new Set(pick.view === 'all' || pick.view === 'code' ? pick.photos.filter(p => !pick.off.includes(p.id)).map(p => p.id) : pick.view === 'some' ? pick.set : [pick.at])
       const need = (p, big) => {
         const k = `${p.id}:${big}`, have = pics.store.get(k)
         if (have?.ver === p.ver || Date.now() - (pics.asked.get(k + p.ver) || 0) < 3000) return

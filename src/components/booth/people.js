@@ -9,8 +9,9 @@
 //          photographer still has to place
 // next:    "Next person" was pressed since the last photo
 // showing: the person whose code is on the monitor
-// draft:   the picking going on now: { person, off, view, at, other, hidden,
-//          zoom, undo, look, laid }. at and other are photo ids. look: only showing
+// draft:   the picking going on now: { person, off, view, at, set, hidden,
+//          zoom, undo, look, laid }. view: all, one or some. at: the photo that the
+//          keys work on. set: the photos side by side in "some". look: only showing
 //          saved picks, nothing changes. laid: the photos that have a place in
 //          the overview. One that is turned off leaves its place empty, so
 //          nothing moves until the overview is opened again.
@@ -18,6 +19,9 @@
 export const GAP = 120 // seconds without a photo: probably the next person
 
 export const emptyState = run => ({ run, people: [], who: {}, pending: [], next: false, last: 0, draft: null, showing: null })
+
+// Their name once the form is filled out, until then the time of their first photo.
+export const called = person => person.code?.done?.name || new Date(person.at * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 
 const sorted = people => [...people].sort((a, b) => a.at - b.at)
 
@@ -66,7 +70,7 @@ export function beginPick(state, photos, person, look = false) {
   const picks = state.people.find(p => p.id === person).picks
   const off = picks ? mine.filter(id => !picks.ids.includes(id)) : []
   const free = state.people.find(p => p.id === person).code?.free
-  return { ...state, showing: null, draft: { person, free, off, laid: mine.filter(id => !off.includes(id)), view: 'all', at: mine.find(id => !off.includes(id)) || mine[0], other: null, hidden: false, zoom: null, undo: null, look } }
+  return { ...state, showing: null, draft: { person, free, off, laid: mine.filter(id => !off.includes(id)), view: 'all', at: mine.find(id => !off.includes(id)) || mine[0], set: [], hidden: false, zoom: null, undo: null, look } }
 }
 
 const codeFor = (code, now, free) => (code?.done ? code : { id: crypto.randomUUID(), ...code, want: now, full: false, ...(free !== undefined && { free }) })
@@ -85,53 +89,77 @@ export function endPick(state, photos, keep, now, code = false) {
   return s
 }
 
-// The next photo that is still in, leaving out one.
-function after(draft, ids, from, by, skip) {
+// The next photo that is still in, leaving out some.
+function after(draft, ids, from, by, skip = []) {
   const n = ids.length, start = ids.indexOf(from)
   for (let k = 1; k <= n; k++) {
     const id = ids[(start + by * k + n * k) % n]
-    if (id !== skip && !draft.off.includes(id)) return id
+    if (!skip.includes(id) && !draft.off.includes(id)) return id
   }
   return null
 }
 
+// One that is already side by side with others stays there.
 export function show(draft, id) {
-  if (draft.view === 'two') return id === draft.at ? draft : { ...draft, other: id }
-  return { ...draft, at: id, view: 'one' }
+  return draft.view === 'some' && draft.set.includes(id) ? { ...draft, at: id } : { ...draft, at: id, view: 'one' }
 }
 
+// Puts a photo next to what is on the monitor, or takes it away from there.
+export function add(draft, ids, id) {
+  if (draft.off.includes(id)) return draft
+  const now = draft.view === 'some' ? draft.set.filter(x => !draft.off.includes(x)) : draft.view === 'one' && !draft.off.includes(draft.at) ? [draft.at] : []
+  const gone = now.includes(id)
+  const set = ids.filter(x => (x === id ? !gone : now.includes(x)))
+  if (!set.length) return draft
+  const at = gone ? (set.includes(draft.at) ? draft.at : set.at(-1)) : id
+  return set.length === 1 ? { ...draft, view: 'one', at: set[0] } : { ...draft, view: 'some', set, at }
+}
+
+// Side by side, the next photo takes the place of the one the keys work on.
 export function step(draft, ids, by) {
-  if (draft.view === 'two') return { ...draft, other: after(draft, ids, draft.other, by, draft.at) || draft.other }
+  if (draft.view === 'some') {
+    const id = after(draft, ids, draft.at, by, draft.set)
+    return id ? { ...draft, at: id, set: draft.set.map(x => (x === draft.at ? id : x)) } : draft
+  }
   const id = after(draft, ids, draft.at, by)
   return id ? { ...draft, at: id, view: 'one' } : draft
 }
 
 export function setView(draft, ids, view) {
-  if (view !== 'two') return { ...draft, view, laid: view === 'all' ? ids.filter(id => !draft.off.includes(id)) : draft.laid, zoom: view === 'all' ? null : draft.zoom }
-  const other = after(draft, ids, draft.at, 1, draft.at)
-  if (!other) return draft
-  // Both have to be in, or the customer compares with one they turned off.
-  return draft.off.includes(draft.at) ? { ...draft, view, at: other, other: after(draft, ids, other, 1, other) || draft.at } : { ...draft, view, other }
+  const inn = ids.filter(id => !draft.off.includes(id))
+  if (view !== 'some') return { ...draft, view, laid: view === 'all' ? inn : draft.laid, zoom: view === 'all' ? null : draft.zoom }
+  // What is there now, without the places of photos that were turned off. With
+  // nothing to compare, the next one comes along.
+  const now = (draft.view === 'some' ? draft.set : [draft.at]).filter(id => inn.includes(id))
+  while (now.length < 2) {
+    const id = after(draft, ids, now[0] || draft.at, 1, now)
+    if (!id) return draft
+    now.push(id)
+  }
+  return { ...draft, view, set: ids.filter(id => now.includes(id)), at: now.includes(draft.at) && draft.view === 'some' ? draft.at : now.at(-1) }
 }
 
-// Turns a photo off or back on. What was turned off leaves the monitor, and
-// the next one comes up in its place.
-export function flip(draft, ids, id = draft.view === 'two' ? draft.other : draft.at) {
+export const zoom = draft => ({ ...draft, view: draft.view === 'all' ? 'one' : draft.view, zoom: draft.zoom ? null : { x: 0.5, y: 0.3 } })
+
+// Turns a photo off or back on. What was turned off leaves the monitor. Alone,
+// the next one comes up in its place. Next to others its place stays empty, so
+// that nothing moves.
+export function flip(draft, ids, id = draft.at) {
   if (draft.look) return draft
-  const undo = { off: draft.off, at: draft.at, other: draft.other, view: draft.view, id }
+  const undo = { off: draft.off, at: draft.at, set: draft.set, view: draft.view, id }
   if (draft.off.includes(id)) return { ...draft, off: draft.off.filter(x => x !== id), undo }
   const d = { ...draft, off: [...draft.off, id], undo }
-  if (d.view === 'two') {
-    if (id === d.at) d.at = d.other
-    d.other = after(d, ids, id, 1, d.at)
-    if (!d.other) d.view = 'one'
-  } else d.at = after(d, ids, id, 1) || id
+  if (d.view !== 'some') d.at = after(d, ids, id, 1) || id
+  else if (d.set.every(x => d.off.includes(x))) {
+    d.view = 'one'
+    d.at = after(d, ids, id, 1) || id
+  }
   if (d.off.length === ids.length) { d.view = 'all'; d.zoom = null }
   return d
 }
 
 export function undo(draft) {
   if (!draft.undo || draft.look) return draft
-  const { off, at, other, view } = draft.undo
-  return { ...draft, off, at, other, view, undo: null }
+  const { off, at, set, view } = draft.undo
+  return { ...draft, off, at, set, view, undo: null }
 }

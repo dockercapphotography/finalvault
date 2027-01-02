@@ -18,6 +18,8 @@ export const savePicks = async p => checked(await supabase.rpc('save_booth_picks
   p_id: p.id, p_session: p.session, p_questionnaire: p.form || null, p_free: p.free, p_extra: p.extra || null, p_photos: p.photos, p_images: p.images,
 }))
 export const getDonePicks = async ids => checked(await supabase.from('booth_picks').select('id, kept, order_number, invoice_id, done_at, submission:session_submissions(credit_handle)').in('id', ids).not('done_at', 'is', null))
+// Which of these invoices are paid.
+export const getPaid = async ids => checked(await supabase.from('invoice_totals').select('invoice_id').in('invoice_id', ids).eq('payment_status', 'paid')).map(r => r.invoice_id)
 
 export const picksUrl = token => `${window.location.origin}/picks/${token}`
 // A copy that runs on the photographer's computer: phones can't open its codes.

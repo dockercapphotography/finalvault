@@ -11,7 +11,6 @@ const SMALL = 900 // long edge in the overviews; one large photo uses the whole 
 const SILENT = 20 // seconds without a word from Lightroom
 const STUCK = 90
 
-const clock = t => new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 const middle = list => { const s = [...list].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null }
 
 // setup: { session, form, free, extra, studio }: what a customer's code leads to.
@@ -149,6 +148,8 @@ export function usePicking(userId, screen, setup) {
         live.since.clear()
         setPhotos([])
         const next = saved?.userId === userId && saved.state.run === s.run ? saved.state : people.emptyState(s.run)
+        // Saved before several photos could be side by side.
+        if (next.draft && !next.draft.set) next.draft = { ...next.draft, view: 'all', set: [], undo: null }
         now.current.state = next
         setState(next)
       }
@@ -221,19 +222,21 @@ export function usePicking(userId, screen, setup) {
   const key = useCallback(e => {
     const s = now.current.state
     if (!s?.draft) return false
-    if (/^[0-9]$/.test(e.key)) { // two digits typed quickly are one number
+    const digit = /^[0-9]$/.test(e.key) ? e.key : e.shiftKey && /^(Digit|Numpad)([0-9])$/.exec(e.code || '')?.[2]
+    if (digit) { // two digits typed quickly are one number. With Shift they add that photo to what is shown.
       const n = people.photosOf(s, now.current.photos, s.draft.person).length
-      const two = Number(`${live.typed?.text || ''}${e.key}`), quick = Date.now() - (live.typed?.at || 0) < 900
-      const number = quick && two >= 10 && two <= n ? two : Number(e.key)
-      live.typed = { text: String(number), at: Date.now() }
-      if (number >= 1 && number <= n) edit((d, all) => people.show(d, all[number - 1]))
+      const two = Number(`${live.typed?.text || ''}${digit}`), quick = Date.now() - (live.typed?.at || 0) < 900
+      const number = quick && two >= 10 && two <= n ? two : Number(digit)
+      const before = number >= 10 ? live.typed.before : s.draft // without what the first digit did
+      live.typed = { text: String(number), at: Date.now(), before }
+      if (number >= 1 && number <= n) edit((d, all) => (e.shiftKey ? people.add({ ...d, view: before.view, set: before.set, at: before.at }, all, all[number - 1]) : people.show(d, all[number - 1])))
       return true
     }
     const act = {
       ArrowLeft: () => edit((d, all) => people.step(d, all, -1)), ArrowRight: () => edit((d, all) => people.step(d, all, 1)),
       ' ': () => edit((d, all) => people.flip(d, all)),
-      a: () => edit((d, all) => people.setView(d, all, 'all')), o: () => edit((d, all) => people.setView(d, all, 'one')), c: () => edit((d, all) => people.setView(d, all, 'two')),
-      z: () => edit(d => ({ ...d, view: d.view === 'all' ? 'one' : d.view, zoom: d.zoom ? null : { x: 0.5, y: 0.3 } })),
+      a: () => edit((d, all) => people.setView(d, all, 'all')), o: () => edit((d, all) => people.setView(d, all, 'one')), c: () => edit((d, all) => people.setView(d, all, 'some')),
+      z: () => edit(people.zoom),
       h: () => edit(d => ({ ...d, hidden: !d.hidden })),
       u: () => edit(people.undo),
     }[e.key.length === 1 ? e.key.toLowerCase() : e.key]
@@ -243,7 +246,7 @@ export function usePicking(userId, screen, setup) {
   }, [edit, live])
 
   // Lightroom makes the copy of what is on the monitor first. "-": not picking.
-  const shownIds = !draft ? [] : draft.view === 'all' ? ids.filter(id => !draft.off.includes(id)) : draft.view === 'one' ? [draft.at] : [draft.at, draft.other]
+  const shownIds = !draft ? [] : draft.view === 'all' ? ids.filter(id => !draft.off.includes(id)) : draft.view === 'one' ? [draft.at] : [draft.at, ...draft.set]
   const order = link === 'on' && state ? (draft ? [...new Set([...shownIds, ...ids])].join() : '-') : null
   useEffect(() => {
     if (order === null || order === live.asked) return undefined
@@ -275,7 +278,7 @@ export function usePicking(userId, screen, setup) {
     }
     if (!draft) return null
     return {
-      view: draft.view, laid: draft.laid || [], at: draft.at, other: draft.other, hidden: draft.hidden, zoom: draft.zoom, off: draft.off,
+      view: draft.view, laid: draft.laid || [], at: draft.at, set: draft.set, hidden: draft.hidden, zoom: draft.zoom, off: draft.off,
       photos: draftPhotos.map((p, i) => ({ id: p.id, n: i + 1, ver: p.ver, w: p.w, h: p.h })).filter(p => p.ver),
     }
   }, [draft, draftPhotos, showing, state, photos, qr, setup?.typed])
@@ -325,14 +328,14 @@ export function usePicking(userId, screen, setup) {
     else if (silent) list.push({ id: 'silent', title: 'Lightroom isn’t sending photos', text: 'In Lightroom, choose File, Plug-in Extras, Start sending new photos. Then choose Go on, so nothing is lost.' })
     for (const p of photos.filter(x => x.error)) {
       const person = state?.people.find(x => x.id === state.who[p.id])
-      list.push({ id: `copy:${p.id}:${p.version}`, photo: p.id, person: person?.id, title: `Lightroom couldn’t copy number ${numberOf(p.id)}${person ? ` of ${clock(person.at)}` : ''}`, text: `${p.name}. ${p.file ? 'It can still be picked, but shows an earlier or smaller version.' : 'It can’t be shown yet.'}`, action: 'again', label: 'Try again' })
+      list.push({ id: `copy:${p.id}:${p.version}`, photo: p.id, person: person?.id, title: `Lightroom couldn’t copy number ${numberOf(p.id)}${person ? ` of ${people.called(person)}` : ''}`, text: `${p.name}. ${p.file ? 'It can still be picked, but shows an earlier or smaller version.' : 'It can’t be shown yet.'}`, action: 'again', label: 'Try again' })
     }
     const long = stuck.filter(id => photos.some(p => p.id === id && !p.error))
     if (!silent && !unread && long.length) list.push({ id: 'stuck', title: long.length === 1 ? 'One photo is taking very long' : `${long.length} photos are taking very long`, text: 'Lightroom may be busy, or may be showing a message that needs an answer. Have a look there.' })
     if (lostScreen) list.push({ id: 'screen', title: 'The monitor window was closed', text: 'The customer can’t see the photos now.', action: 'screen', label: 'Open it again' })
     if (codes.trouble && state?.people.some(p => p.code && p.code.want !== p.code.sent && !p.code.done)) {
       list.push(codes.trouble === 'offline' ? { id: 'code-offline', title: 'No connection for the code', text: 'The picks are saved here. The code shows up on the monitor once you’re online.' }
-        : { id: 'code', title: 'The code couldn’t be made', text: `${codes.trouble} Check the event and codes.`, action: 'event', label: 'Event and codes' })
+        : { id: 'code', title: 'The code couldn’t be made', text: `${codes.trouble} Check the setup of your codes.`, action: 'event', label: 'Set up codes' })
     }
     if (unsaved) list.push({ id: 'unsaved', title: 'This browser isn’t saving the picks', text: 'They would be gone if this page is closed. Private windows and a full disk can cause it. The flags in Lightroom are not affected.' })
     return list
@@ -344,10 +347,12 @@ export function usePicking(userId, screen, setup) {
     photosOf: person => people.photosOf(state, photos, person),
     begin, finish, move, edit,
     show: id => edit(d => people.show(d, id)),
+    add: id => edit((d, all) => people.add(d, all, id)),
     step: by => edit((d, all) => people.step(d, all, by)),
     flip: id => edit((d, all) => people.flip(d, all, id)),
     view: v => edit((d, all) => people.setView(d, all, v)),
     undo: () => edit(people.undo),
+    zoom: () => edit(people.zoom),
     nextPerson: () => update(s => ({ ...s, next: !s.next })),
     again: id => ask('again', [id]),
   }

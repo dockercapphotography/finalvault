@@ -67,7 +67,7 @@ export default function Tools() {
         </div>
         <div className="flex flex-col items-start justify-center gap-1 p-5 sm:p-7">
           <h2 className="text-base font-semibold" style={{ margin: 0, color: 'var(--text)' }}>Booth screen</h2>
-          <p className="text-sm" style={{ margin: '0 0 14px', color: 'var(--text-secondary)' }}>A slideshow for a second screen, with your order code and prices. Customers can pick their photos on it too, straight from Lightroom.</p>
+          <p className="text-sm" style={{ margin: '0 0 14px', color: 'var(--text-secondary)' }}>A slideshow for your booth’s monitor, with your order code and prices. Customers can pick their photos on it too, straight from Lightroom.</p>
           <Button onClick={() => navigate('/tools/booth')}><Monitor size={15} /><span data-testid="booth-open">Open</span></Button>
         </div>
       </section>

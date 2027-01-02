@@ -135,7 +135,7 @@ export default function BoothShow() {
     const onKey = e => {
       if (e.metaKey || e.ctrlKey || e.altKey) return
       if (now.current.pick && e.key !== 'f') { // the controls decide what it does
-        if (/^([0-9aoczhu ]|Arrow(Left|Right))$/i.test(e.key)) { e.preventDefault(); channel.current?.postMessage({ type: 'pickKey', key: e.key, repeat: e.repeat }) }
+        if (/^([0-9aoczhu ]|Arrow(Left|Right))$/i.test(e.key) || (e.shiftKey && /^Digit/.test(e.code))) { e.preventDefault(); channel.current?.postMessage({ type: 'pickKey', key: e.key, code: e.code, shiftKey: e.shiftKey, repeat: e.repeat }) }
         return
       }
       const act = { ArrowRight: () => step(1), ArrowLeft: () => step(-1), ' ': () => setPaused(p => !p), f: fill }[e.key]
