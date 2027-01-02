@@ -1,5 +1,6 @@
 import { supabase } from '../../supabaseClient.js'
 import { poseUnlockHeaders } from '../../utils/poseUnlockStore.js'
+import { logoAddress } from '../../utils/logoFile.js'
 
 // Collage maker: getting photos in.
 //
@@ -126,7 +127,7 @@ export async function loadLogos() {
   if (error) throw error
   const open = async key => {
     if (!key) return null
-    const resp = await fetch(`${WORKER_URL}/logo/${encodeURIComponent(key)}`)
+    const resp = await fetch(logoAddress(key))
     if (!resp.ok) return null
     const im = await decodeImage(await resp.blob())
     return { cv: shrink(im, 2000), w: im.width, h: im.height, key }

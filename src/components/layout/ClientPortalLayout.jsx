@@ -4,6 +4,7 @@ import { getPhotographerBranding } from '../../utils/clientApi.js'
 import { usePortalMessagesUnread } from '../../hooks/usePortalMessagesUnread.js'
 import { usePortalTheme } from '../../hooks/usePortalTheme.js'
 import { useAppHeight, APP_HEIGHT } from '../../hooks/useAppHeight.js'
+import { logoAddress } from '../../utils/logoFile.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -43,8 +44,8 @@ export default function ClientPortalLayout({ token, photographerId, pendingContr
     getPhotographerBranding(photographerId).then(({ name, logoR2Key, logoDarkR2Key, avatarR2Key }) => {
       const result = {
         name,
-        logoUrl: logoR2Key ? `${WORKER_URL}/logo/${encodeURIComponent(logoR2Key)}` : null,
-        logoDarkUrl: logoDarkR2Key ? `${WORKER_URL}/logo/${encodeURIComponent(logoDarkR2Key)}` : null,
+        logoUrl: logoAddress(logoR2Key),
+        logoDarkUrl: logoAddress(logoDarkR2Key),
         avatarR2Key: avatarR2Key || null,
       }
       brandingCache.set(photographerId, result)

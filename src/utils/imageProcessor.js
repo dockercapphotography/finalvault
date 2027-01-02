@@ -82,14 +82,28 @@ export async function getImageDimensions(file) {
   return { width, height }
 }
 
-async function compositeWatermark(ctx, watermark, canvasWidth, canvasHeight) {
-  const resp = await fetch(watermark.url)
-  const blob = await resp.blob()
-  const wmBitmap = await createImageBitmap(blob)
+// Light or dark under the watermark? Decides the color of an automatic one.
+function lightUnder(ctx, x, y, w, h) {
+  const { data } = ctx.getImageData(Math.max(0, x), Math.max(0, y), Math.max(1, w), Math.max(1, h))
+  const step = 4 * Math.max(1, Math.floor(data.length / 4 / 4000))
+  let sum = 0, n = 0
+  for (let i = 0; i < data.length; i += step, n++) sum += 0.3 * data[i] + 0.59 * data[i + 1] + 0.11 * data[i + 2]
+  return sum / n > 150
+}
+
+// watermark: { url, darkUrl, opacity, position, scale }. darkUrl: the black
+// version of an automatic one, used where the photo is light.
+export async function compositeWatermark(ctx, watermark, canvasWidth, canvasHeight) {
+  const open = async url => createImageBitmap(await (await fetch(url)).blob())
+  let wmBitmap = await open(watermark.url)
   const wmWidth = Math.round(canvasWidth * (watermark.scale ?? 0.15))
   const wmHeight = Math.round((wmBitmap.height / wmBitmap.width) * wmWidth)
   const PADDING = 8
   const { x, y } = getWatermarkPosition(watermark.position, canvasWidth, canvasHeight, wmWidth, wmHeight, PADDING)
+  if (watermark.darkUrl && lightUnder(ctx, Math.round(x), Math.round(y), wmWidth, wmHeight)) {
+    wmBitmap.close()
+    wmBitmap = await open(watermark.darkUrl)
+  }
   ctx.save()
   ctx.globalAlpha = watermark.opacity ?? 0.3
   ctx.drawImage(wmBitmap, x, y, wmWidth, wmHeight)

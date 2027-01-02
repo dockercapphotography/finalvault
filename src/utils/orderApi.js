@@ -1,3 +1,4 @@
+import { logoAddress } from './logoFile.js'
 import { supabase } from '../supabaseClient.js'
 import { INVOICE_PLATFORMS } from './invoiceApi.js'
 import { deleteFiles } from './fileCleanup.js'
@@ -15,7 +16,7 @@ export const ORDER_METHODS = [...INVOICE_PLATFORMS.map(({ id, label }) => ({ id,
 export const methodLabel = id => ORDER_METHODS.find(m => m.id === id)?.label || id
 // A tip without an order has no number.
 export const orderTitle = number => (number == null ? 'Tip' : `Order ${number}`)
-export const orderImage = key => (key ? `${WORKER_URL}/logo/${encodeURIComponent(key)}` : null)
+export const orderImage = logoAddress
 // For the code and the sign: always the live address, so one printed from a
 // test copy still works.
 export const printedOrderUrl = slug => `https://final-vault.app/order/${slug}`

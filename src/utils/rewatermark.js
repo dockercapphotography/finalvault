@@ -2,6 +2,7 @@ import { supabase } from '../supabaseClient.js'
 import { generatePreview, generateWebJpeg } from './imageProcessor.js'
 import { uploadToR2, bustPreviewCache } from './r2.js'
 import { updateImageWatermark } from './imageApi.js'
+import { darkTwin } from './watermarkApi.js'
 import { poseUnlockHeaders } from './poseUnlockStore.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
@@ -31,15 +32,19 @@ export async function rewatermarkImages({ images, watermark, onProgress, onImage
 
   let wm = null
   let wmBlobUrl = null
+  let wmDarkUrl = null
   if (watermark) {
     // The watermark is fetched with the login header and drawn from a blob
     // URL (the canvas can't send auth headers itself).
-    const resp = await fetch(`${WORKER_URL}/watermark/${encodeURIComponent(watermark.r2_key)}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-    if (!resp.ok) throw new Error('Could not load the watermark')
-    wmBlobUrl = URL.createObjectURL(await resp.blob())
-    wm = { url: wmBlobUrl, opacity: watermark.opacity, position: watermark.position, scale: watermark.scale ?? 0.15 }
+    const open = async key => {
+      const resp = await fetch(`${WORKER_URL}/watermark/${encodeURIComponent(key)}`, { headers: { Authorization: `Bearer ${token}` } })
+      if (!resp.ok) throw new Error('Could not load the watermark')
+      return URL.createObjectURL(await resp.blob())
+    }
+    wmBlobUrl = await open(watermark.r2_key)
+    const dark = darkTwin(watermark.r2_key)
+    if (dark) wmDarkUrl = await open(dark)
+    wm = { url: wmBlobUrl, darkUrl: wmDarkUrl, opacity: watermark.opacity, position: watermark.position, scale: watermark.scale ?? 0.15 }
   }
 
   let updated = 0
@@ -75,6 +80,7 @@ export async function rewatermarkImages({ images, watermark, onProgress, onImage
     }
   } finally {
     if (wmBlobUrl) URL.revokeObjectURL(wmBlobUrl)
+    if (wmDarkUrl) URL.revokeObjectURL(wmDarkUrl)
   }
   return { updated, failed }
 }

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Upload, Trash2, Globe } from 'lucide-react'
 import SettingsSection from '../ui/SettingsSection.jsx'
 import { supabase } from '../../supabaseClient.js'
+import { retireLogos } from '../../utils/brandFiles.js'
+import { logoAddress as logoUrl } from '../../utils/logoFile.js'
 
 // ── Logo on invoices (v1.6.0) ────────────────────────────────────────────
 // The account logo is the one meant for dark backgrounds (often white), so
@@ -14,21 +16,20 @@ import { supabase } from '../../supabaseClient.js'
 // uploaded, else the main logo; 'main' = main logo; 'none' = name only.
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
-const logoUrl = key => `${WORKER_URL}/logo/${encodeURIComponent(key)}`
 
 const MAX_W = 1200
 const MAX_H = 400
 
 // Any image the browser can show (PNG, JPEG, WebP, SVG) -> PNG blob, scaled
 // down to at most 1200x400.
-function toPng(src) {
+function toPng(src, grow = false) {
   return new Promise((resolve, reject) => {
     const img = new Image()
     img.crossOrigin = 'anonymous'
     img.onload = () => {
       const w0 = img.naturalWidth || 600
       const h0 = img.naturalHeight || 200
-      const scale = Math.min(MAX_W / w0, MAX_H / h0, 1)
+      const scale = Math.min(MAX_W / w0, MAX_H / h0, grow ? Infinity : 1) // an SVG has no size of its own
       const canvas = document.createElement('canvas')
       canvas.width = Math.max(1, Math.round(w0 * scale))
       canvas.height = Math.max(1, Math.round(h0 * scale))
@@ -38,13 +39,6 @@ function toPng(src) {
     img.onerror = () => reject(new Error("That file couldn't be read as an image."))
     img.src = src
   })
-}
-
-async function deleteFromR2(key, accessToken) {
-  if (!key) return
-  await fetch(`${WORKER_URL}/delete/${encodeURIComponent(key)}`, {
-    method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` },
-  }).catch(() => {})
 }
 
 function LogoPreview({ logoKey, name }) {
@@ -140,7 +134,7 @@ export default function InvoiceLogoSection({ onSaveState }) {
     if (!result.ok) throw new Error(result.error || 'Upload failed.')
     const previous = state.invoiceKey
     await update({ invoice_logo_r2_key: key, invoice_logo_mode: null }, { invoiceKey: key, mode: null })
-    await deleteFromR2(previous, session.access_token)
+    await retireLogos(state.userId, [previous])
   }
 
   async function run(fn) {
@@ -163,7 +157,7 @@ export default function InvoiceLogoSection({ onSaveState }) {
     run(async () => {
       const url = URL.createObjectURL(file)
       try {
-        await storePng(await toPng(url))
+        await storePng(await toPng(url, file.type === 'image/svg+xml'))
       } finally {
         URL.revokeObjectURL(url)
       }
@@ -186,10 +180,9 @@ export default function InvoiceLogoSection({ onSaveState }) {
 
   function removeInvoiceLogo() {
     run(async () => {
-      const { data: { session } } = await supabase.auth.getSession()
       const previous = state.invoiceKey
       await update({ invoice_logo_r2_key: null }, { invoiceKey: null })
-      await deleteFromR2(previous, session.access_token)
+      await retireLogos(state.userId, [previous])
     })
   }
 
@@ -235,7 +228,7 @@ export default function InvoiceLogoSection({ onSaveState }) {
         </Option>
 
         <Option checked={state.mode === 'main'} onSelect={() => chooseMode('main')} testId="invoice-logo-main"
-          title="My main logo" hint={state.mainKey ? 'The logo from your Profile.' : 'No main logo yet; your business name is shown instead.'} />
+          title="My main logo" hint={state.mainKey ? 'Your logo for dark backgrounds.' : 'No main logo yet; your business name is shown instead.'} />
 
         <Option checked={state.mode === 'none'} onSelect={() => chooseMode('none')} testId="invoice-logo-none"
           title="No logo" hint="Just your business name in large type." />

@@ -80,6 +80,8 @@ import SocialIcon from '../components/ui/SocialIcon.jsx'
 import AccountPage from '../components/account/AccountPage.jsx'
 import TemplateGroup from '../components/account/TemplateGroup.jsx'
 import { useNewAccount } from '../components/account/newAccount.js'
+import LogosPage from '../components/account/LogosPage.jsx'
+import { retireLogos } from '../utils/brandFiles.js'
 import { useNewUi } from '../hooks/useNewUi.js'
 import { PLATFORMS, platformsOf } from '../utils/socials.js'
 
@@ -580,7 +582,7 @@ function DeleteConfirmRow({ label, onConfirm, onCancel }) {
 
 // ── Profile Tab ───────────────────────────────────────────────────────────────
 
-// part: for the New UI, one of 'profile', 'business', 'logos', 'storage' or 'signin'.
+// part: for the New UI, one of 'profile', 'business', 'storage' or 'signin'.
 function ProfileTab({ user, onSaveState, part }) {
   const [displayName, setDisplayName] = useState('')
   const [businessName, setBusinessName] = useState('')
@@ -703,7 +705,7 @@ function ProfileTab({ user, onSaveState, part }) {
       img.onload = () => {
         const w = img.naturalWidth || 800
         const h = img.naturalHeight || 400
-        const scale = Math.min(1, 1600 / Math.max(w, h))
+        const scale = 1600 / Math.max(w, h) // small ones too: an SVG has no size of its own
         const canvas = document.createElement('canvas')
         canvas.width = Math.round(w * scale)
         canvas.height = Math.round(h * scale)
@@ -733,11 +735,6 @@ function ProfileTab({ user, onSaveState, part }) {
       }
       const { data: { session } } = await supabase.auth.getSession()
       const { data: existing } = await supabase.from('photographers').select('logo_r2_key').eq('id', user.id).single()
-      if (existing?.logo_r2_key) {
-        await fetch(`${WORKER_URL}/delete/${encodeURIComponent(existing.logo_r2_key)}`, {
-          method: 'DELETE', headers: { Authorization: `Bearer ${session.access_token}` }
-        }).catch(() => {})
-      }
       const ext = uploadFile.name.split('.').pop()
       const r2Key = `photographers/${user.id}/logos/logo-${crypto.randomUUID()}.${ext}`
       const formData = new FormData()
@@ -747,6 +744,7 @@ function ProfileTab({ user, onSaveState, part }) {
       const result = await resp.json()
       if (!result.ok) throw new Error(result.error || 'Upload failed')
       await supabase.from('photographers').update({ logo_r2_key: r2Key, updated_at: new Date().toISOString() }).eq('id', user.id)
+      await retireLogos(user.id, [existing?.logo_r2_key])
       setLogoUrl(URL.createObjectURL(uploadFile))
       onSaveState('saved')
     } catch (err) {
@@ -768,11 +766,6 @@ function ProfileTab({ user, onSaveState, part }) {
       }
       const { data: { session } } = await supabase.auth.getSession()
       const { data: existing } = await supabase.from('photographers').select('logo_dark_r2_key').eq('id', user.id).single()
-      if (existing?.logo_dark_r2_key) {
-        await fetch(`${WORKER_URL}/delete/${encodeURIComponent(existing.logo_dark_r2_key)}`, {
-          method: 'DELETE', headers: { Authorization: `Bearer ${session.access_token}` }
-        }).catch(() => {})
-      }
       const ext = uploadFile.name.split('.').pop()
       const r2Key = `photographers/${user.id}/logos/logo-dark-${crypto.randomUUID()}.${ext}`
       const formData = new FormData()
@@ -782,6 +775,7 @@ function ProfileTab({ user, onSaveState, part }) {
       const result = await resp.json()
       if (!result.ok) throw new Error(result.error || 'Upload failed')
       await supabase.from('photographers').update({ logo_dark_r2_key: r2Key, updated_at: new Date().toISOString() }).eq('id', user.id)
+      await retireLogos(user.id, [existing?.logo_dark_r2_key])
       setDarkLogoUrl(URL.createObjectURL(uploadFile))
       onSaveState('saved')
     } catch (err) {
@@ -793,14 +787,9 @@ function ProfileTab({ user, onSaveState, part }) {
   async function handleDarkLogoRemove() {
     setUploadingDarkLogo(true)
     try {
-      const { data: { session } } = await supabase.auth.getSession()
       const { data: existing } = await supabase.from('photographers').select('logo_dark_r2_key').eq('id', user.id).single()
-      if (existing?.logo_dark_r2_key) {
-        await fetch(`${WORKER_URL}/delete/${encodeURIComponent(existing.logo_dark_r2_key)}`, {
-          method: 'DELETE', headers: { Authorization: `Bearer ${session.access_token}` }
-        }).catch(() => {})
-      }
       await supabase.from('photographers').update({ logo_dark_r2_key: null, updated_at: new Date().toISOString() }).eq('id', user.id)
+      await retireLogos(user.id, [existing?.logo_dark_r2_key])
       setDarkLogoUrl(null)
       onSaveState('saved')
     } catch { onSaveState('error') }
@@ -810,14 +799,9 @@ function ProfileTab({ user, onSaveState, part }) {
   async function handleLogoRemove() {
     setUploadingLogo(true)
     try {
-      const { data: { session } } = await supabase.auth.getSession()
       const { data: existing } = await supabase.from('photographers').select('logo_r2_key').eq('id', user.id).single()
-      if (existing?.logo_r2_key) {
-        await fetch(`${WORKER_URL}/delete/${encodeURIComponent(existing.logo_r2_key)}`, {
-          method: 'DELETE', headers: { Authorization: `Bearer ${session.access_token}` }
-        }).catch(() => {})
-      }
       await supabase.from('photographers').update({ logo_r2_key: null, updated_at: new Date().toISOString() }).eq('id', user.id)
+      await retireLogos(user.id, [existing?.logo_r2_key])
       setLogoUrl(null)
       onSaveState('saved')
     } catch { onSaveState('error') }
@@ -1073,7 +1057,7 @@ function ProfileTab({ user, onSaveState, part }) {
 
   if (part) {
     const card = fields => <section className="rounded-2xl p-5 space-y-5" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>{fields}</section>
-    return { profile: card(<>{avatarField}{nameField}{accountEmail}</>), business: card(<>{businessNameField}{contactFields}</>), logos: card(logoFields), storage: storageSection, signin: <>{securitySection}<PosePinSection /></> }[part]
+    return { profile: card(<>{avatarField}{nameField}{accountEmail}</>), business: card(<>{businessNameField}{contactFields}</>), storage: storageSection, signin: <>{securitySection}<PosePinSection /></> }[part]
   }
 
   return (
@@ -2793,7 +2777,7 @@ function QuestionnairesTab({ onSaveState }) {
 
 // The sections as the New UI's Account page uses them.
 const PARTS = {
-  Person: ProfileTab, Watermarks: WatermarksTab, Tags: TagsTab, Admin, Catalog: InvoiceCatalogSection,
+  Person: ProfileTab, Logos: LogosPage, Tags: TagsTab, Admin, Catalog: InvoiceCatalogSection,
   Emails: EmailTemplatesTab, Reviews: ReviewRequestTemplatesTab, ShotLists: ShotListEmailTemplatesTab, InvoiceEmails: InvoiceEmailTemplatesSection,
   Questionnaires: QuestionnairesTab, Contracts: ContractTemplatesTab, Galleries: GalleryTemplatesTab, Invoices: InvoiceTemplatesSection,
   Social: ({ onSaveState }) => <LinksTab platforms={SOCIAL_PLATFORMS} dbColumn="social_links" onSaveState={onSaveState} />,

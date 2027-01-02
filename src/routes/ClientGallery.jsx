@@ -6,6 +6,7 @@ import {
   getPhotographerBranding, getOrCreateViewer, getViewerFromSession
 } from '../utils/clientApi.js'
 import { supabaseAnon } from '../supabaseClientAnon.js'
+import { logoAddress } from '../utils/logoFile.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -176,7 +177,7 @@ export default function ClientGallery() {
       if (g.photographer_id) {
         getPhotographerBranding(g.photographer_id).then(({ name, logoR2Key }) => {
           if (name) setPhotographerName(name)
-          if (logoR2Key) setLogoUrl(`${WORKER_URL}/logo/${encodeURIComponent(logoR2Key)}`)
+          if (logoR2Key) setLogoUrl(logoAddress(logoR2Key))
         })
       }
 

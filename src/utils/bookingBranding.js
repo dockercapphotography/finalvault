@@ -11,6 +11,7 @@ import {
   DISPLAY_FONT_OPTIONS, BODY_FONT_OPTIONS, DEFAULT_CUSTOM_DISPLAY, DEFAULT_CUSTOM_BODY,
 } from './micrositeThemeOptions.js'
 import { hexToRgb, getAccentButtonTextColor } from './accentColor.js'
+import { logoAddress, svgTwin } from './logoFile.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -26,6 +27,7 @@ const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 // without an enabled microsite is possible later, but that's a Worker
 // deploy, a separate change from anything in this file.
 export function brandingLogoUrl(key) {
+  if (svgTwin(key)) return logoAddress(key)
   return `${WORKER_URL}/preview/${encodeURIComponent(key)}?microsite=1`
 }
 

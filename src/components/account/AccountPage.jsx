@@ -65,11 +65,11 @@ export default function AccountPage({ user, isAdmin, onSaveState, parts }) {
   const page = pages.find(p => p[0] === asked)?.[0] || (wide ? 'profile' : null)
   const title = pages.find(p => p[0] === page)?.[1]
   const open = id => setParams(id ? { tab: id } : {})
-  const { Person, Social, Payments, Catalog, Tags, Website, Watermarks, Maintenance, Admin } = parts
+  const { Person, Social, Payments, Catalog, Tags, Website, Logos, Maintenance, Admin } = parts
   const common = { user, onSaveState }
   const body = {
     profile: () => <Person part="profile" {...common} />, business: () => <Person part="business" {...common} />, signin: () => <Person part="signin" {...common} />, storage: () => <Person part="storage" {...common} />,
-    logos: () => <><Person part="logos" {...common} /><Watermarks {...common} /></>, notifications: () => <NotificationsTable {...common} />,
+    logos: () => <Logos {...common} />, notifications: () => <NotificationsTable {...common} />,
     social: () => <Social {...common} />, website: () => <Website {...common} />, templates: () => <Templates parts={parts} onSaveState={onSaveState} />,
     payments: () => <Payments {...common} />, catalog: () => <Catalog {...common} />, tags: () => <Tags {...common} />,
     maintenance: () => <Maintenance {...common} />, admin: () => <Admin />,
@@ -82,15 +82,16 @@ export default function AccountPage({ user, isAdmin, onSaveState, parts }) {
   ))
   const group = { margin: 0, color: 'var(--text-secondary)', fontSize: 13, fontWeight: 500 }
 
+  // The watermark editor has its own way back.
   const content = page && (
     <div className="min-w-0 space-y-4" data-testid={`account-page-${page}`}>
-      <div>
+      {(wide || !params.get('wm')) && <div>
         <div className="flex items-center gap-1">
           {!wide && <button type="button" onClick={() => open(null)} aria-label="Back to Account" className="w-11 h-11 -ml-3 flex items-center justify-center shrink-0" style={{ background: 'none', border: 'none', color: 'var(--text)', cursor: 'pointer' }}><ChevronLeft size={22} /></button>}
           <h2 className="text-lg font-semibold" style={{ margin: 0, color: 'var(--text)' }}>{title}</h2>
         </div>
         {ABOUT[page] && <p className="text-sm" style={{ margin: '2px 0 0', color: 'var(--text-secondary)' }}>{ABOUT[page]}</p>}
-      </div>
+      </div>}
       {body()}
     </div>
   )

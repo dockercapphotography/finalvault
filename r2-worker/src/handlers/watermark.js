@@ -132,6 +132,7 @@ export async function handleWatermarkServe(request, env, corsHeaders) {
         ...corsHeaders,
         'Content-Type': obj.httpMetadata?.contentType || 'image/png',
         'Cache-Control': 'private, max-age=3600',
+        ...svgHeaders(obj),
       }
     })
   } catch (err) {
@@ -171,12 +172,20 @@ export async function handleLogoServe(request, env, corsHeaders) {
         ...corsHeaders,
         'Content-Type': obj.httpMetadata?.contentType || 'image/png',
         'Cache-Control': 'public, max-age=86400',
+        ...svgHeaders(obj),
       }
     })
   } catch (err) {
     console.error('R2 logo serve error:', err)
     return jsonResponse({ ok: false, error: 'Failed to serve logo' }, 500, corsHeaders)
   }
+}
+
+// An SVG is a document: opened by itself, it could run scripts. In an <img> it
+// never can, and these headers stop it everywhere else.
+function svgHeaders(obj) {
+  if (!/svg/i.test(obj.httpMetadata?.contentType || '')) return {}
+  return { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox", 'X-Content-Type-Options': 'nosniff' }
 }
 
 function jsonResponse(body, status, corsHeaders) {

@@ -8,6 +8,7 @@ import PendingReviewsPanel, { TestimonialPhotoField } from '../components/micros
 import { fetchAuthedBlob } from '../utils/authedPreview.js'
 import GalleryPickThumb from '../components/microsite/GalleryPickThumb.jsx'
 import { compressForUpload } from '../utils/imageProcessor.js'
+import { deleteFiles, readArt, saveVersions } from '../utils/brandFiles.js'
 import { callManageCustomDomain } from '../components/account/CustomDomainSection.jsx'
 import { getGalleries } from '../utils/galleryApi.js'
 import { supabase } from '../supabaseClient.js'
@@ -1311,10 +1312,10 @@ export default function MicrositeEditor() {
       const { data: { session } } = await supabase.auth.getSession()
       const { data: { user } } = await supabase.auth.getUser()
       // Clean up the previous override file, if any, before uploading the new one.
-      if (site.logo_r2_key) {
-        await fetch(`${WORKER_URL}/delete/${encodeURIComponent(site.logo_r2_key)}`, {
-          method: 'DELETE', headers: { Authorization: `Bearer ${session.access_token}` }
-        }).catch(() => {})
+      if (site.logo_r2_key) await deleteFiles([site.logo_r2_key])
+      if (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name)) {
+        patch({ logo_r2_key: (await saveVersions(user.id, 'logo', await readArt(file, file.name), [])).original })
+        return
       }
       const compressedBlob = await compressForUpload(file)
       const r2Key = `photographers/${user.id}/logos/microsite-logo-${crypto.randomUUID()}.webp`
@@ -1338,10 +1339,7 @@ export default function MicrositeEditor() {
     if (!site.logo_r2_key) return
     setUploadingLogo(true)
     try {
-      const { data: { session } } = await supabase.auth.getSession()
-      await fetch(`${WORKER_URL}/delete/${encodeURIComponent(site.logo_r2_key)}`, {
-        method: 'DELETE', headers: { Authorization: `Bearer ${session.access_token}` }
-      }).catch(() => {})
+      await deleteFiles([site.logo_r2_key])
       patch({ logo_r2_key: null })
     } finally {
       setUploadingLogo(false)
@@ -1708,7 +1706,7 @@ export default function MicrositeEditor() {
                   Remove override
                 </button>
               )}
-              <input ref={logoInputRef} type="file" accept="image/png,image/jpeg,image/webp" style={{ display: 'none' }} onChange={handleLogoSelect} />
+              <input ref={logoInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" style={{ display: 'none' }} onChange={handleLogoSelect} />
             </div>
           </div>
           {site.logo_dark_r2_key && (

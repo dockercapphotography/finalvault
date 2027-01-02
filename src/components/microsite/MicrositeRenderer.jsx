@@ -9,6 +9,7 @@ import {
   THEME_OPTIONS, DEFAULT_THEME, MOBILE_MENU_VARIANT_OPTIONS, FOOTER_VARIANT_OPTIONS,
 } from '../../utils/micrositeThemeOptions.js'
 import './MicrositeRenderer.css'
+import { logoAddress, svgTwin } from '../../utils/logoFile.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -60,6 +61,7 @@ function getAccentTextColor(accentHex, isDarkTheme) {
 }
 
 function previewUrl(key) {
+  if (svgTwin(key)) return logoAddress(key)
   if (_previewAuthToken) {
     // Authenticated editor/preview context: the existing JWT ?token=
     // path (preview.js) scopes access to the caller's own

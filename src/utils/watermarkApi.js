@@ -1,4 +1,5 @@
 import { supabase } from '../supabaseClient.js'
+import { deleteFiles } from './brandFiles.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
@@ -106,18 +107,12 @@ export async function deleteWatermark(id) {
   const { error } = await supabase.from('watermarks').delete().eq('id', id)
   if (error) throw error
   // Clean up R2 after DB delete succeeds
-  if (wm?.r2_key) {
-    const { data: { session } } = await supabase.auth.getSession()
-    const token = session?.access_token
-    if (token) {
-      const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
-      await fetch(`${WORKER_URL}/delete/${encodeURIComponent(wm.r2_key)}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` }
-      }).catch(() => {})
-    }
-  }
+  if (wm?.r2_key) await deleteFiles([wm.r2_key])
 }
+
+// An automatic watermark is white, with a black twin for light photos
+// (brandFiles.js). The twin's key, or null.
+export const darkTwin = key => (/\/wm-[0-9a-f-]{36}-auto\.png$/.test(key || '') ? key.replace(/-auto\.png$/, '-black.png') : null)
 
 /**
  * Get an authenticated URL to preview a watermark image.

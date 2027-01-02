@@ -32,7 +32,7 @@ import { formatDate } from '../utils/formatters.js'
 import CoverPickerModal from '../components/galleries/CoverPickerModal.jsx'
 import QuickEditGalleryModal from '../components/galleries/QuickEditGalleryModal.jsx'
 import ShareButton from '../components/galleries/ShareButton.jsx'
-import { getActiveWatermark, getWatermarkUrl, getWatermarks } from '../utils/watermarkApi.js'
+import { darkTwin, getActiveWatermark, getWatermarkUrl, getWatermarks } from '../utils/watermarkApi.js'
 import { getSets, createSet, updateSet, deleteSet, saveSetOrder, moveImageToSet, moveImagesToSet } from '../utils/gallerySetApi.js'
 import PageBreadcrumb from '../components/ui/PageBreadcrumb.jsx'
 import { poseUnlockHeaders } from '../utils/poseUnlockStore.js'
@@ -175,7 +175,9 @@ export default function GalleryDetail() {
       if (wm) {
         const url = `${workerUrl}/watermark/${encodeURIComponent(wm.r2_key)}?token=${session.access_token}`
         // Include id so useImageUpload can save it to gallery_images.watermark_id
-        setActiveWatermark({ id: wm.id, url, opacity: wm.opacity, position: wm.position, scale: wm.scale ?? 0.15 })
+        const dark = darkTwin(wm.r2_key)
+        const darkUrl = dark && `${workerUrl}/watermark/${encodeURIComponent(dark)}?token=${session.access_token}`
+        setActiveWatermark({ id: wm.id, url, darkUrl, opacity: wm.opacity, position: wm.position, scale: wm.scale ?? 0.15 })
       }
     } catch (err) {
       console.warn('Could not load watermark:', err)

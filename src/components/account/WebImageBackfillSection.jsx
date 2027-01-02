@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { AlertTriangle, Play } from 'lucide-react'
 import { supabase } from '../../supabaseClient.js'
 import { generateWebJpeg } from '../../utils/imageProcessor.js'
+import { darkTwin } from '../../utils/watermarkApi.js'
 import { uploadToR2, buildWebKey } from '../../utils/r2.js'
 import SettingsSection from '../ui/SettingsSection.jsx'
 import { poseUnlockHeaders } from '../../utils/poseUnlockStore.js'
@@ -85,6 +86,7 @@ export default function WebImageBackfillSection({ user }) {
         if (wm) {
           watermark = {
             url: `${WORKER_URL}/watermark/${encodeURIComponent(wm.r2_key)}?token=${token}`,
+            darkUrl: darkTwin(wm.r2_key) && `${WORKER_URL}/watermark/${encodeURIComponent(darkTwin(wm.r2_key))}?token=${token}`,
             opacity: wm.opacity,
             position: wm.position,
             scale: wm.scale,
