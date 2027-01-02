@@ -65,7 +65,7 @@ function OnMonitor({ pick, booth, gaps }) {
       </div>
       {!booth.screen && <Button variant="secondary" onClick={booth.start}><Monitor size={15} />Open it on the monitor</Button>}
       <Toggle checked={!!draft.zoom} onChange={pick.zoom} label={withKey('Zoom in', 'Z')} testId="pick-zoom" />
-      <Toggle checked={draft.hidden} onChange={hidden => pick.edit(d => ({ ...d, hidden }))} label={withKey('Show turned-off photos', 'H')} testId="pick-hidden" />
+      <Toggle checked={draft.hidden} disabled={picture?.view === 'some'} onChange={hidden => pick.edit(d => ({ ...d, hidden }))} label={withKey('Show turned-off photos', 'H')} testId="pick-hidden" />
       {draft.zoom && <p className="text-sm" style={muted}>Click the picture to move the zoom.</p>}
       {!draft.look && <div><Button size="sm" variant="secondary" disabled={!gaps} onClick={pick.closeGaps}><span data-testid="pick-gaps">{draft.view === 'some' ? 'Close the gaps' : withKey('Close the gaps', 'A')}</span></Button></div>}
     </PanelSection>

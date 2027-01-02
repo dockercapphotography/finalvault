@@ -18,7 +18,7 @@ function Number({ n, size, family, wide }) {
 }
 
 // src: (photo, big) => url. The large picture replaces the small one when it is there.
-function Frame({ photo, box, size, src, big, zoom, mark, onZoom }) {
+function Frame({ photo, box, size, src, big, zoom, mark, dim, onZoom }) {
   const url = src(photo, big)
   // Puts the place that was clicked in the middle, as far as the photo goes.
   const aim = zoom && onZoom && (e => {
@@ -29,7 +29,7 @@ function Frame({ photo, box, size, src, big, zoom, mark, onZoom }) {
   return (
     <div data-photo={photo.n} onClick={aim || undefined} style={{ cursor: aim ? 'crosshair' : undefined, position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h, boxShadow: mark ? '0 0 0 4px #000, 0 0 0 9px #fff' : 'none', zIndex: mark ? 1 : 0 }}>
       <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#1a1a1a' }}>
-        {url && <img src={url} alt={`Photo ${photo.n}`} draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform 250ms ease', transformOrigin: `${(zoom?.x ?? 0.5) * 100}% ${(zoom?.y ?? 0.5) * 100}%`, transform: zoom ? `scale(${ZOOM})` : 'none' }} />}
+        {url && <img src={url} alt={`Photo ${photo.n}`} draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', opacity: dim ? 0.35 : 1, filter: dim ? 'grayscale(1)' : 'none', transition: 'transform 250ms ease', transformOrigin: `${(zoom?.x ?? 0.5) * 100}% ${(zoom?.y ?? 0.5) * 100}%`, transform: zoom ? `scale(${ZOOM})` : 'none' }} />}
       </div>
       {size > 0 && <Number n={photo.n} size={size} family="inherit" wide />}
     </div>
@@ -44,7 +44,7 @@ function Group({ photos, area, sizes, off, ...rest }) {
   return <div style={{ position: 'absolute', left: area.x, top: area.y, width: area.w, height: area.h }}>{photos.map((p, i) => boxes[i] && !off?.includes(p.id) && <Frame key={p.id} photo={p} box={boxes[i]} {...rest} />)}</div>
 }
 
-// The photos that are still in, small and in one line, or more when there are
+// The photos that are still in (or all, with turned-off ones gray), small and in one line, or more when there are
 // many. Their size comes from how many there were, so it never changes.
 function Strip({ pick, area, across, marked, src }) {
   const n = pick.photos.length, gap = 14
@@ -59,10 +59,10 @@ function Strip({ pick, area, across, marked, src }) {
   const side = (deep - lines * size - (lines - 1) * gap) / 2
   return (
     <div style={{ position: 'absolute', left: area.x, top: area.y, width: area.w, height: area.h }}>
-      {pick.photos.filter(p => !pick.off.includes(p.id)).map((p, i) => {
+      {pick.photos.filter(p => pick.hidden || !pick.off.includes(p.id)).map((p, i) => {
         const a = shape(p), w = a > 1 ? size : size * a, h = a > 1 ? size / a : size
         const far = (i % along) * (size + gap), off = side + Math.floor(i / along) * (size + gap)
-        return <Frame key={p.id} photo={p} size={Math.max(18, size * 0.25)} src={src} mark={p.id === marked} box={{ x: (across ? far : off) + (size - w) / 2, y: (across ? off : far) + (size - h) / 2, w, h }} />
+        return <Frame key={p.id} photo={p} size={Math.max(18, size * 0.25)} src={src} mark={p.id === marked} dim={pick.off.includes(p.id)} box={{ x: (across ? far : off) + (size - w) / 2, y: (across ? off : far) + (size - h) / 2, w, h }} />
       })}
     </div>
   )
