@@ -56,7 +56,8 @@ function Note({ children, testId }) {
   return <p data-testid={testId} style={{ margin: 0, padding: '16px 20px', fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{children}</p>
 }
 
-export function CardChat({ conv, firstName, avatarKey, onChanged }) {
+// fill: takes the height of what it is in, instead of its own
+export function CardChat({ conv, firstName, avatarKey, onChanged, fill }) {
   const id = conv.id
   const closed = !!conv.closed_at
   // The client's photo, when they have one (the Messages page does the same).
@@ -111,8 +112,8 @@ export function CardChat({ conv, firstName, avatarKey, onChanged }) {
 
   const chat = (messages || []).map(m => ({ ...m, from_photographer: false }))
   return (
-    <div data-testid="session-messages-chat" style={{ ...CHAT_VARS, color: 'var(--text)' }}>
-      <div style={{ padding: '14px 16px' }}>
+    <div data-testid="session-messages-chat" style={{ ...CHAT_VARS, color: 'var(--text)', ...(fill && { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }) }}>
+      <div style={{ padding: '14px 16px', ...(fill && { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }) }}>
         {error && <p role="alert" style={{ margin: '0 0 8px', fontSize: 12, color: '#b91c1c' }}>{error}</p>}
         {messages === null && !error ? (
           <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>Loading...</p>
@@ -120,7 +121,7 @@ export function CardChat({ conv, firstName, avatarKey, onChanged }) {
           <Chat testId="session-messages-thread" itemTestId="session-messages-message" comments={chat}
             canComment={!closed} onPost={handlePost} placeholder="Write a reply..."
             emptyText={`No messages yet. Say hello to ${firstName || 'your client'}.`} studioName="You"
-            avatarUrl={() => (avatarKey ? avatarSrc : null)} maxHeight={360} />
+            avatarUrl={() => (avatarKey ? avatarSrc : null)} {...(fill ? { fill: true } : { maxHeight: 360 })} />
         )}
       </div>
       <div style={{ padding: '10px 16px', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, fontSize: 12, color: 'var(--text-muted)' }}>

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 
-// The "New UI" switch (v1.7.0, Dec 15): lets Nick try the redesigned
-// Session page (layout A) against the current one with real data. Kept per
+// The "New UI" switch (v1.7.0, Dec 15): shows the redesigned
+// pages instead of the current ones: the Session page (layout A) and, since
+// January 2027, the Clients list and a client's page. Photographers can try
+// them and go back while we collect what they think. Kept per
 // browser in localStorage; ?layout=new / ?layout=old in the address also
 // sets it. Every component using the hook follows a change straight away.
 // Remove once a layout is chosen.

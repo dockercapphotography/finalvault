@@ -28,6 +28,10 @@ import Badge from '../components/ui/Badge.jsx'
 import Toggle from '../components/ui/Toggle.jsx'
 import ClientMessagesCard from '../components/messages/ClientMessagesCard.jsx'
 import Toast from '../components/ui/Toast.jsx'
+import ClientPage from '../components/clients/ClientPage.jsx'
+import PortalCard from '../components/clients/PortalCard.jsx'
+import SendContractModal from '../components/SendContractModal.jsx'
+import { useNewUi } from '../hooks/useNewUi.js'
 import PageBreadcrumb from '../components/ui/PageBreadcrumb.jsx'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
@@ -242,7 +246,7 @@ function AvatarGalleryPickerModal({ galleries, onSelect, onClose }) {
   )
 }
 
-function AvatarChangeControl({ client, avatarUrl, uploadingAvatar, onAvatarUpload, onChooseFromGallery }) {
+function AvatarChangeControl({ client, avatarUrl, uploadingAvatar, onAvatarUpload, onChooseFromGallery, size = 40 }) {
   const [open, setOpen] = useState(false)
   const [menuStyle, setMenuStyle] = useState({})
   const ref = useRef(null)
@@ -279,14 +283,14 @@ function AvatarChangeControl({ client, avatarUrl, uploadingAvatar, onAvatarUploa
       <input ref={fileInputRef} type="file" accept="image/*" className="hidden"
         onChange={e => { setOpen(false); onAvatarUpload(e) }} disabled={uploadingAvatar} />
       <button ref={buttonRef} onClick={handleOpen} disabled={uploadingAvatar} aria-label="Change photo"
-        className="relative w-10 h-10 rounded-full group"
-        style={{ display: 'block', border: 'none', padding: 0, background: 'none', cursor: uploadingAvatar ? 'not-allowed' : 'pointer' }}>
+        className="relative rounded-full group"
+        style={{ width: size, height: size, display: 'block', border: 'none', padding: 0, background: 'none', cursor: uploadingAvatar ? 'not-allowed' : 'pointer' }}>
         {avatarUrl ? (
-          <img src={avatarUrl} alt={client.first_name} className="w-10 h-10 rounded-full object-cover" />
+          <img src={avatarUrl} alt={client.first_name} className="w-full h-full rounded-full object-cover" />
         ) : (
-          <div className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold"
-            style={{ background: 'var(--accent)', color: 'var(--accent-fg)' }}>
-            {client.first_name[0]}{client.last_name[0]}
+          <div className="w-full h-full rounded-full flex items-center justify-center font-bold"
+            style={{ fontSize: Math.max(14, Math.round(size * 0.34)), background: 'var(--accent)', color: 'var(--accent-fg)' }}>
+            {client.first_name?.[0]}{client.last_name?.[0]}
           </div>
         )}
         <div className="absolute inset-0 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
@@ -740,7 +744,8 @@ function AttachGalleryModal({ clientId, onClose, onAttached }) {
   )
 }
 
-function PortalPasswordSection({ client, onToast }) {
+// compact: the New UI's narrow card, which explains less until it is opened
+function PortalPasswordSection({ client, onToast, compact }) {
   const [hasPassword, setHasPassword] = useState(!!client.portal_password_hash)
   const [lockedUntil, setLockedUntil] = useState(client.portal_password_locked_until)
   const [showForm, setShowForm] = useState(false)
@@ -808,18 +813,18 @@ function PortalPasswordSection({ client, onToast }) {
   }
 
   return (
-    <div className="px-5 py-4" style={{ borderTop: '1px solid var(--border)', background: 'var(--surface)' }}>
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 mb-1">
+    <div className={compact ? 'px-4 md:px-5 py-2.5' : 'px-5 py-4'} style={{ borderTop: '1px solid var(--border)', background: 'var(--surface)' }}>
+      <div className={compact ? 'flex items-center justify-between gap-3' : 'flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 mb-1'}>
         <div className="flex items-center gap-2 min-w-0">
           {hasPassword ? <Lock size={14} style={{ color: 'var(--text-muted)', flexShrink: 0 }} /> : <Unlock size={14} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />}
-          <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>
-            {hasPassword ? 'Portal password protection enabled' : 'No portal password set'}
+          <p className={compact ? 'text-sm' : 'text-sm font-medium'} style={{ color: 'var(--text)' }}>
+            {compact ? (hasPassword ? 'Password on' : 'No password') : hasPassword ? 'Portal password protection enabled' : 'No portal password set'}
           </p>
         </div>
         {!showForm && !confirmRemove && (
           <div className="flex items-center gap-2 shrink-0">
             <Button variant="secondary" size="sm" onClick={openForm} className="flex-1 sm:flex-none">
-              {hasPassword ? 'Change password' : 'Add password'}
+              {compact ? (hasPassword ? 'Change' : 'Add one') : hasPassword ? 'Change password' : 'Add password'}
             </Button>
             {hasPassword && (
               <Button variant="secondary" size="sm" onClick={() => setConfirmRemove(true)} className="flex-1 sm:flex-none">Remove</Button>
@@ -827,9 +832,9 @@ function PortalPasswordSection({ client, onToast }) {
           </div>
         )}
       </div>
-      <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+      {(!compact || showForm) && <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
         When set, the client must enter this password before viewing anything in their portal — including gallery access codes and contracts.
-      </p>
+      </p>}
 
       {isLocked && (
         <div className="flex items-center gap-3 px-4 py-3 rounded-xl mt-3"
@@ -1093,6 +1098,8 @@ export default function ClientDetail() {
   const [toast, setToast] = useState(null)
   const [showAttachGallery, setShowAttachGallery] = useState(false)
   const [showGalleryPicker, setShowGalleryPicker] = useState(false)
+  const [showContract, setShowContract] = useState(false) // New UI
+  const newUi = useNewUi()
 
   useEffect(() => {
     load()
@@ -1218,6 +1225,75 @@ export default function ClientDetail() {
 
   const fullName = `${client.first_name} ${client.last_name}`
   const location = [client.city, client.state].filter(Boolean).join(', ')
+
+  const patch = fields => setClient(prev => ({ ...prev, ...fields }))
+  const dialogs = (
+    <>
+      {showEdit && (
+        <EditClientModal
+          client={client}
+          avatarUrl={avatarUrl}
+          uploadingAvatar={uploadingAvatar}
+          onAvatarUpload={handleAvatarUpload}
+          onChooseFromGallery={() => setShowGalleryPicker(true)}
+          onClose={() => setShowEdit(false)}
+          allTags={allTags}
+          onSaved={updated => {
+            setClient(updated)
+            setShowEdit(false)
+            setToast({ message: 'Client updated', type: 'success' })
+          }}
+        />
+      )}
+
+      {cropSrc && (
+        <ClientAvatarCropModal
+          imageSrc={cropSrc}
+          onSave={handleCropSave}
+          onCancel={() => setCropSrc(null)}
+          saving={uploadingAvatar}
+        />
+      )}
+
+      {showGalleryPicker && (
+        <AvatarGalleryPickerModal
+          galleries={galleries}
+          onSelect={handlePickFromGallery}
+          onClose={() => setShowGalleryPicker(false)}
+        />
+      )}
+
+      {showAttachGallery && (
+        <AttachGalleryModal
+          clientId={id}
+          onClose={() => setShowAttachGallery(false)}
+          onAttached={handleAttachGallery}
+        />
+      )}
+
+      {toast && (
+        <div className="fixed bottom-6 right-6 z-50">
+          <Toast message={toast.message} type={toast.type} onDismiss={() => setToast(null)} />
+        </div>
+      )}
+    </>
+  )
+
+  if (newUi) {
+    const photo = { client, avatarUrl, uploadingAvatar, onAvatarUpload: handleAvatarUpload, onChooseFromGallery: () => setShowGalleryPicker(true) }
+    return (
+      <>
+        <ClientPage client={client} galleries={galleries} sessions={sessions} contracts={contracts} reviews={reviews}
+          avatar={size => <AvatarChangeControl {...photo} size={size} />}
+          portal={(link, copy) => <PortalCard client={client} link={link} onCopy={copy} onToast={setToast} password={<PortalPasswordSection compact client={client} onToast={setToast} />}
+            onChat={on => updateClient(client.id, { chatEnabled: on }).then(() => patch({ chat_enabled: on }), err => setToast({ message: err.message, type: 'error' }))} />}
+          onClient={patch} onEdit={() => setShowEdit(true)} onDelete={handleDelete} onAttachGallery={() => setShowAttachGallery(true)} onUnlinkGallery={handleUnlinkGallery}
+          onContract={() => setShowContract(true)} onToast={setToast} />
+        {dialogs}
+        {showContract && <SendContractModal client={client} galleries={galleries} onClose={() => setShowContract(false)} onSent={c => { setContracts(prev => [c, ...prev]); setShowContract(false) }} />}
+      </>
+    )
+  }
 
   return (
     <div className="max-w-3xl space-y-4">
@@ -1494,55 +1570,7 @@ export default function ClientDetail() {
         </div>
       </div>
 
-      {showEdit && (
-        <EditClientModal
-          client={client}
-          avatarUrl={avatarUrl}
-          uploadingAvatar={uploadingAvatar}
-          onAvatarUpload={handleAvatarUpload}
-          onChooseFromGallery={() => setShowGalleryPicker(true)}
-          onClose={() => setShowEdit(false)}
-          allTags={allTags}
-          onSaved={updated => {
-            setClient(updated)
-            setShowEdit(false)
-            setToast({ message: 'Client updated', type: 'success' })
-          }}
-        />
-      )}
-
-
-
-      {cropSrc && (
-        <ClientAvatarCropModal
-          imageSrc={cropSrc}
-          onSave={handleCropSave}
-          onCancel={() => setCropSrc(null)}
-          saving={uploadingAvatar}
-        />
-      )}
-
-      {showGalleryPicker && (
-        <AvatarGalleryPickerModal
-          galleries={galleries}
-          onSelect={handlePickFromGallery}
-          onClose={() => setShowGalleryPicker(false)}
-        />
-      )}
-
-      {showAttachGallery && (
-        <AttachGalleryModal
-          clientId={id}
-          onClose={() => setShowAttachGallery(false)}
-          onAttached={handleAttachGallery}
-        />
-      )}
-
-      {toast && (
-        <div className="fixed bottom-6 right-6 z-50">
-          <Toast message={toast.message} type={toast.type} onDismiss={() => setToast(null)} />
-        </div>
-      )}
+      {dialogs}
     </div>
   )
 }

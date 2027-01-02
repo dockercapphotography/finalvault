@@ -19,38 +19,55 @@ function Note({ children, testId }) {
   return <p data-testid={testId} style={{ margin: 0, padding: '16px 20px', fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{children}</p>
 }
 
-export default function ClientMessagesCard({ client, onToast }) {
-  const [conv, setConv] = useState(undefined) // undefined = looking, null = none yet
-  const [busy, setBusy] = useState(false)
+// The client's General conversation, kept up to date: conv is undefined while
+// looking, null when there is none yet.
+export function useGeneralConversation(client) {
+  const [conv, setConv] = useState(undefined)
   const clientId = client.id
   const hasPortal = !!client.portal_token
-  const chatOn = client.chat_enabled !== false
-  const active = hasPortal
-  const firstName = client.first_name || ''
 
   const loadConv = useCallback(async () => {
     try {
-      setConv(await getGeneralConversation(clientId))
+      const found = await getGeneralConversation(clientId)
+      setConv(found)
+      return found
     } catch {
       setConv(prev => (prev === undefined ? null : prev))
+      return null
     }
   }, [clientId])
 
   const topic = usePhotographerTopic()
-  const live = useLiveTopic(active ? topic : null, loadConv)
+  const live = useLiveTopic(hasPortal ? topic : null, loadConv)
   useEffect(() => {
-    if (!active) return undefined
+    if (!hasPortal) return undefined
     loadConv()
     const t = setInterval(() => { if (document.visibilityState === 'visible') loadConv() }, live ? LIVE_POLL_MS : POLL_MS)
     window.addEventListener(MESSAGES_CHANGED, loadConv)
     return () => { clearInterval(t); window.removeEventListener(MESSAGES_CHANGED, loadConv) }
-  }, [active, loadConv, live])
+  }, [hasPortal, loadConv, live])
+
+  const unread = conv && isUnread(conv) ? Math.max(conv.unread_count || 0, 1) : 0
+  return { conv, reload: loadConv, unread }
+}
+
+// What is in it. panel: in the New UI's side panel, where it fills the height.
+// noPortal: shown with the note when there is no portal link yet.
+// onStarted(id): after a first conversation was made.
+export function GeneralMessages({ client, general, onToast, panel, noPortal, onStarted }) {
+  const { conv, reload: loadConv } = general
+  const [busy, setBusy] = useState(false)
+  const clientId = client.id
+  const hasPortal = !!client.portal_token
+  const chatOn = client.chat_enabled !== false
+  const firstName = client.first_name || ''
 
   async function start() {
     setBusy(true)
     try {
       await startGeneralConversation(clientId)
-      await loadConv()
+      const made = await loadConv()
+      if (made) onStarted?.(made.id)
     } catch (e) {
       onToast?.({ message: e.message || 'Could not start the conversation', type: 'error' })
     } finally {
@@ -58,22 +75,15 @@ export default function ClientMessagesCard({ client, onToast }) {
     }
   }
 
-  const unread = conv && isUnread(conv) ? Math.max(conv.unread_count || 0, 1) : 0
-  let summary = `General conversation with ${firstName || 'this client'}`
-  if (!hasPortal) summary = 'Needs the portal link'
-  else if (!chatOn && !conv) summary = 'Messages off'
-  else if (conv?.last_message_preview) summary = `${conv.last_message_from_photographer ? 'You: ' : ''}${conv.last_message_preview}`
-  else if (conv !== undefined) summary = 'No messages yet'
-
-  let body
   if (!hasPortal) {
-    body = <Note testId="client-messages-no-portal">Create this client's portal link below first. Messages show up in their portal as General.</Note>
+    return panel ? <div className="p-5 md:px-6 flex flex-col items-start gap-3"><p data-testid="client-messages-no-portal" className="text-sm" style={{ margin: 0, color: 'var(--text-secondary)' }}>{firstName || 'This client'} needs a portal link first. Your messages show up there.</p>{noPortal}</div>
+      : <Note testId="client-messages-no-portal">Create this client's portal link below first. Messages show up in their portal as General.</Note>
   } else if (conv === undefined) {
-    body = <Note>Loading...</Note>
+    return <Note>Loading...</Note>
   } else if (!conv && !chatOn) {
-    body = <Note testId="client-messages-off">Messages are off for this client{firstName ? `, so ${firstName} doesn't see General in their portal` : ''}. Turn Messages on in the Client portal card below to bring it back.</Note>
+    return <Note testId="client-messages-off">Messages are off for this client{firstName ? `, so ${firstName} doesn't see General in their portal` : ''}. Turn Messages on in the Client portal card {panel ? '' : 'below '}to bring it back.</Note>
   } else if (!conv) {
-    body = (
+    return (
       <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'flex-start' }}>
         <p data-testid="client-messages-empty" style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
           No messages yet. {firstName ? `${firstName} can write to you from their portal, or you can write first.` : 'You can write first.'}
@@ -84,9 +94,22 @@ export default function ClientMessagesCard({ client, onToast }) {
         </button>
       </div>
     )
-  } else {
-    body = <CardChat conv={conv} firstName={firstName} avatarKey={client.avatar_r2_key || null} onChanged={loadConv} />
   }
+  return <CardChat fill={panel} conv={conv} firstName={firstName} avatarKey={client.avatar_r2_key || null} onChanged={loadConv} />
+}
+
+export default function ClientMessagesCard({ client, onToast }) {
+  const general = useGeneralConversation(client)
+  const { conv, unread } = general
+  const hasPortal = !!client.portal_token
+  const chatOn = client.chat_enabled !== false
+  const firstName = client.first_name || ''
+
+  let summary = `General conversation with ${firstName || 'this client'}`
+  if (!hasPortal) summary = 'Needs the portal link'
+  else if (!chatOn && !conv) summary = 'Messages off'
+  else if (conv?.last_message_preview) summary = `${conv.last_message_from_photographer ? 'You: ' : ''}${conv.last_message_preview}`
+  else if (conv !== undefined) summary = 'No messages yet'
 
   return (
     <div className="rounded-2xl overflow-hidden" style={{ border: '1px solid var(--border)' }} data-testid="client-messages-card">
@@ -102,7 +125,7 @@ export default function ClientMessagesCard({ client, onToast }) {
           <p className="text-xs mt-0.5 truncate" data-testid="client-messages-summary" style={{ color: 'var(--text-muted)', margin: 0 }}>{summary}</p>
         </div>
       </div>
-      <div style={{ background: 'var(--surface)' }}>{body}</div>
+      <div style={{ background: 'var(--surface)' }}><GeneralMessages client={client} general={general} onToast={onToast} /></div>
     </div>
   )
 }

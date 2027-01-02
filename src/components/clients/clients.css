@@ -1,0 +1,14 @@
+.fv-clients { --cl-owes: #b45309; }
+.fv-client { background: none; border: none; border-top: 1px solid var(--border); color: var(--text); }
+.fv-client:hover { background: var(--surface-raised); }
+.fv-client-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) 80px 100px minmax(0, 0.9fr) 16px; gap: 16px; align-items: center; }
+.fv-client-row.booth { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) 180px 96px 110px 16px; }
+@media (max-width: 1023px) {
+  .fv-client-row { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) 72px 84px 16px; gap: 12px; }
+  .fv-client-row:not(.booth) > :nth-child(5) { display: none; }
+  .fv-client-row.booth { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 150px 84px 96px 16px; }
+}
+.fv-client-cols { display: grid; gap: 16px; align-items: start; }
+@media (min-width: 1100px) { .fv-client-cols { grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; } }
+.fv-client-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 14px; }
+@media (max-width: 767px) { .fv-client-shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

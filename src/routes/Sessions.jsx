@@ -4,7 +4,7 @@ import RescheduleModal from '../components/signup/RescheduleModal.jsx'
 import MultiSelectPicker from '../components/ui/MultiSelectPicker.jsx'
 import { SlotActionsModal, SlotActionsSheet } from './SignupLiveStatus.jsx'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
-import { useNavigate, Link as RouterLink } from 'react-router-dom'
+import { useNavigate, useSearchParams, Link as RouterLink } from 'react-router-dom'
 import { Plus, CalendarDays, X, LayoutList, Columns, Link2, Copy, Check, Trash2, MapPin, Ticket as TicketIcon, Camera,
   Users, Briefcase, Ticket, Home, GraduationCap, ScanFace, Baby, User, Trophy, Heart, BookHeart, SquareUser, CalendarClock, Search, Crosshair, MoreVertical, Eye, EyeOff, Pencil, ChevronDown, ChevronRight, AlertCircle, Archive } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
@@ -233,7 +233,7 @@ function NewSessionWrapper({ onClose, stepper, children, footer }) {
   )
 }
 
-function NewSessionModal({ onClose, onCreated }) {
+function NewSessionModal({ forClient = '', onClose, onCreated }) {
   const [step, setStep] = useState(1)
   const [saving, setSaving] = useState(false)
   const [name, setName] = useState('')
@@ -245,7 +245,7 @@ function NewSessionModal({ onClose, onCreated }) {
   const [location, setLocation] = useState('')
   const [description, setDescription] = useState('')
   const [internalNotes, setInternalNotes] = useState('')
-  const [clientId, setClientId] = useState('')
+  const [clientId, setClientId] = useState(forClient)
   const [questionnaireIds, setQuestionnaireIds] = useState([])
   const [clients, setClients] = useState([])
   const [questionnaires, setQuestionnaires] = useState([])
@@ -2149,7 +2149,11 @@ export default function Sessions() {
   const [tab, setTab] = useState('current')
   const [onlyOld, setOnlyOld] = useState(false) // chip: only undelivered sessions 30+ days old
   const [drag, setDrag] = useState({ dragging: false, over: null }) // a board card is being dragged
-  const [showNew, setShowNew] = useState(false)
+  // ?new=<client id>: from a client's page, with that client chosen
+  const [params, setParams] = useSearchParams()
+  const [forClient, setForClient] = useState(() => params.get('new') || '')
+  const [showNew, setShowNew] = useState(() => !!forClient)
+  useEffect(() => { if (params.has('new')) setParams(p => { p.delete('new'); return p }, { replace: true }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [view, setView] = useState(() => window.innerWidth >= 768 ? 'kanban' : 'list')
   const [signupPages, setSignupPages] = useState([])
   const [loadingSignups, setLoadingSignups] = useState(false)
@@ -2549,7 +2553,7 @@ export default function Sessions() {
         </div>
       )}
 
-      {showNew && <NewSessionModal onClose={() => setShowNew(false)} onCreated={handleCreated} />}
+      {showNew && <NewSessionModal forClient={forClient} onClose={() => { setShowNew(false); setForClient('') }} onCreated={handleCreated} />}
       {showNewSignup && (
         <NewSignupPageModal
           onClose={() => setShowNewSignup(false)}

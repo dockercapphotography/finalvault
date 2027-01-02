@@ -29,8 +29,9 @@ const avatarUrlCache = new Map()
 // Renders an uploaded client photo if one exists and loads successfully,
 // otherwise falls back to a colored-initials circle. Fetches its own auth
 // session internally so callers don't need to plumb a sessionToken prop
-// through -- just pass the client object.
-export default function ClientAvatarCircle({ client, size = 24 }) {
+// through -- just pass the client object. soft: one quiet color for everyone,
+// for long lists.
+export default function ClientAvatarCircle({ client, size = 24, soft = false }) {
   const [url, setUrl] = useState(() => avatarUrlCache.get(client.avatar_r2_key) || null)
 
   useEffect(() => {
@@ -51,7 +52,7 @@ export default function ClientAvatarCircle({ client, size = 24 }) {
     return () => { cancelled = true }
   }, [client.avatar_r2_key])
 
-  const color = avatarColor(client.email || `${client.first_name} ${client.last_name}`)
+  const color = soft ? { bg: 'rgba(99,102,241,0.12)', color: '#4338ca' } : avatarColor(client.email || `${client.first_name} ${client.last_name}`)
 
   if (url) {
     return (
@@ -65,7 +66,7 @@ export default function ClientAvatarCircle({ client, size = 24 }) {
     <span style={{
       width: size, height: size, borderRadius: '50%',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
-      fontSize: size <= 20 ? 9 : 10, fontWeight: 700, flexShrink: 0,
+      fontSize: soft ? Math.round(size * 0.35) : size <= 20 ? 9 : 10, fontWeight: 700, flexShrink: 0,
       background: color.bg, color: color.color,
     }}>
       {client.first_name?.[0]}{client.last_name?.[0]}

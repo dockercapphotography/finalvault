@@ -12,6 +12,9 @@ import { formatPhone } from '../utils/formatters.js'
 import Input from '../components/ui/Input.jsx'
 import BottomSheet from '../components/layout/BottomSheet.jsx'
 import Modal from '../components/ui/Modal.jsx'
+import ClientList from '../components/clients/ClientList.jsx'
+import { useNewUi } from '../hooks/useNewUi.js'
+import { getClientDetails } from '../utils/clientPageApi.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 
 const CONTRACT_STATUS_BADGE = {
@@ -250,6 +253,18 @@ export default function Clients() {
   const [showNewModal, setShowNewModal] = useState(false)
   const [toast, setToast] = useState(null)
 
+  // New UI: what goes next to each name. It follows the list, which the
+  // realtime channel below keeps fresh.
+  const newUi = useNewUi()
+  const [details, setDetails] = useState(null)
+  const [detailsFailed, setDetailsFailed] = useState(false)
+  useEffect(() => {
+    if (!newUi || loading) return undefined
+    let gone = false
+    getClientDetails().then(d => { if (!gone) { setDetails(d); setDetailsFailed(false) } }, err => { console.error(err); if (!gone) setDetailsFailed(true) })
+    return () => { gone = true }
+  }, [newUi, loading, clients])
+
   const [photographerId, setPhotographerId] = useState(null)
 
   useEffect(() => {
@@ -320,6 +335,33 @@ export default function Clients() {
         return `${a.last_name} ${a.first_name}`.localeCompare(`${b.last_name} ${b.first_name}`)
     }
   })
+
+  const dialogs = (
+    <>
+      {showNewModal && (
+        <ClientFormModal
+          existingTags={allTags}
+          onClose={() => setShowNewModal(false)}
+          onSaved={handleClientSaved}
+        />
+      )}
+
+      {toast && (
+        <div className="fixed bottom-6 right-6 z-50">
+          <Toast message={toast.message} type={toast.type} onDismiss={() => setToast(null)} />
+        </div>
+      )}
+    </>
+  )
+
+  if (newUi) {
+    return (
+      <>
+        <ClientList clients={clients} details={details} detailsFailed={detailsFailed} loading={loading || (!details && !detailsFailed && !error)} error={error} onRetry={() => load()} onNew={() => setShowNewModal(true)} />
+        {dialogs}
+      </>
+    )
+  }
 
   return (
     <div className="space-y-5">
@@ -454,19 +496,7 @@ export default function Clients() {
         </div>
       )}
 
-      {showNewModal && (
-        <ClientFormModal
-          existingTags={allTags}
-          onClose={() => setShowNewModal(false)}
-          onSaved={handleClientSaved}
-        />
-      )}
-
-      {toast && (
-        <div className="fixed bottom-6 right-6 z-50">
-          <Toast message={toast.message} type={toast.type} onDismiss={() => setToast(null)} />
-        </div>
-      )}
+      {dialogs}
     </div>
   )
 }
