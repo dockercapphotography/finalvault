@@ -3,8 +3,9 @@ import { useState, useEffect, useRef } from 'react'
 import BottomSheet from '../components/layout/BottomSheet.jsx'
 import { useScrollLock } from '../hooks/useScrollLock.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
+import { useNewUi } from '../hooks/useNewUi.js'
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
-import {ArrowLeft, BarChart2, Check, ChevronLeft, ChevronRight, Copy, Download, Droplets, ExternalLink, ImageIcon, LayoutGrid, Link as LinkIcon, Lock, Mail, MoreVertical, Pencil, Plus, QrCode, Settings, SlidersHorizontal, Trash2, Upload, Users, X} from 'lucide-react'
+import {ArrowLeft, BarChart2, Check, ChevronLeft, ChevronRight, Copy, Download, Droplets, ExternalLink, ImageIcon, LayoutGrid, LayoutDashboard, Link as LinkIcon, Lock, LockOpen, Mail, Megaphone, MoreVertical, Pencil, Plus, QrCode, Settings, SlidersHorizontal, Trash2, Upload, Users, X} from 'lucide-react'
 import PortalMenu from '../components/ui/PortalMenu.jsx'
 import RenameModal from '../components/ui/RenameModal.jsx'
 import { getGallery, updateGallery, getFolderAncestors, buildGalleryCrumbs, queueZipAsPhotographer, shouldQueueZip } from '../utils/galleryApi.js'
@@ -23,6 +24,7 @@ import UploadProgress from '../components/images/UploadProgress.jsx'
 import BulkActionBar from '../components/images/BulkActionBar.jsx'
 import SortDropdown, { sortImages } from '../components/images/SortDropdown.jsx'
 import Button from '../components/ui/Button.jsx'
+import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import Badge from '../components/ui/Badge.jsx'
 import Toast from '../components/ui/Toast.jsx'
 import { UnlockBar, LockedGalleryScreen } from '../components/poses/PoseUnlock.jsx'
@@ -104,6 +106,8 @@ export default function GalleryDetail() {
   function closeSheet() { setShowActionSheet(false) }
   const [shareModal, setShareModal] = useState(null)
 
+  const newUi = useNewUi()
+  const [confirmDelete, setConfirmDelete] = useState(false) // the selected photos
   const anyModalOpen = showWatermark || showCoverPicker || showQuickEdit || showActionSheet || !!confirmDeleteSetId || lightboxIndex !== null
   useScrollLock(anyModalOpen)
 
@@ -699,6 +703,16 @@ export default function GalleryDetail() {
   function handleSelectAll() { setSelectedIds(new Set(images.map(i => i.id))) }
   function handleClearSelection() { setSelectedIds(new Set()) }
 
+  // New UI. One switch for all selected photos: as soon as one of them has
+  // downloads off it reads "Allow", so a mix always ends up the same.
+  const picked = [...selectedIds]
+  const anyOff = images.some(i => selectedIds.has(i.id) && i.allow_downloads === false)
+  const moreActions = [
+    { key: 'collage', label: 'Make a collage', icon: LayoutDashboard, onClick: () => navigate(`/tools/collage/${crypto.randomUUID()}`, { state: { isNew: true, photos: picked } }) },
+    { key: 'ad', label: 'Make an ad', icon: Megaphone, onClick: () => navigate('/tools/ads/new', { state: { photos: picked } }) },
+    ...(activeSetDownloadsOff ? [] : [{ key: 'downloads', label: anyOff ? 'Allow downloads' : 'Turn off downloads', icon: anyOff ? LockOpen : Lock, onClick: () => { handleClearSelection(); handleImagesDownloads(picked, anyOff) } }]),
+  ]
+
   async function handleDeleteSelected() {
     const toDelete = [...selectedIds]
     const deleted = new Set()
@@ -716,7 +730,7 @@ export default function GalleryDetail() {
     setImages(prev => prev.filter(i => !deleted.has(i.id)))
     setSelectedIds(new Set())
     setToast({
-      message: errors > 0 ? `Deleted with ${errors} error(s)` : `${toDelete.length} images deleted`,
+      message: errors > 0 ? `Deleted with ${errors} error(s)` : `${toDelete.length} ${toDelete.length === 1 ? 'photo' : 'photos'} deleted`,
       type: errors > 0 ? 'error' : 'success'
     })
     await deleteFiles(fileKeys)
@@ -1113,11 +1127,13 @@ export default function GalleryDetail() {
           totalCount={activeSetImages.length}
           onClearSelection={handleClearSelection}
           onSelectAll={() => setSelectedIds(new Set(activeSetImages.map(i => i.id)))}
-          onDeleteSelected={handleDeleteSelected}
+          onDeleteSelected={() => setConfirmDelete(true)}
           sets={sets.filter(s => s.id !== activeSetId)}
           onMoveToSet={handleMoveSelected}
           onWatermarkSelected={() => { setWatermarkTarget('bulk'); handleOpenWatermark('bulk') }}
-          extraActions={activeSetDownloadsOff ? [] : [{
+          phoneBar={newUi}
+          moreActions={newUi ? moreActions : []}
+          extraActions={newUi || activeSetDownloadsOff ? [] : [{
             key: 'downloads', label: 'Downloads', icon: Lock,
             menu: [
               { key: 'downloads-off', label: 'Turn off downloads', onClick: () => { const ids = [...selectedIds]; setSelectedIds(new Set()); handleImagesDownloads(ids, false) } },
@@ -1130,6 +1146,12 @@ export default function GalleryDetail() {
             await doPhotographerZipDownload(selected, hires)
           }}
         />
+      )}
+
+      {confirmDelete && (
+        <ConfirmDialog title={`Delete ${selectedIds.size === 1 ? 'this photo' : `${selectedIds.size} photos`}?`}
+          message={`${selectedIds.size === 1 ? 'It is' : 'They are'} removed from the gallery for you and your client. This cannot be undone.`} confirmLabel="Delete" busyLabel="Deleting…"
+          onConfirm={handleDeleteSelected} onClose={() => setConfirmDelete(false)} />
       )}
 
       {showQuickEdit && (

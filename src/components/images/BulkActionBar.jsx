@@ -1,11 +1,13 @@
 import { useState, useRef, useEffect } from 'react'
-import { X, Trash2, Download, FolderInput, Droplets, CheckSquare } from 'lucide-react'
+import { X, Trash2, Download, FolderInput, Droplets, CheckSquare, MoreHorizontal } from 'lucide-react'
 import SelectionBar from '../ui/SelectionBar.jsx'
 import { useMediaQuery } from '../../hooks/useMediaQuery.js'
 
-// phoneBar: on a phone, the page's extraActions take the place of the app's
-// own bottom menu (ui/SelectionBar.jsx), instead of floating above it.
-export default function BulkActionBar({ phoneBar = false, count, onClearSelection, onDeleteSelected, onSelectAll, totalCount, sets, onMoveToSet, onDownloadSelected, onWatermarkSelected, extraActions = [] }) {
+// phoneBar: on a phone, the actions take the place of the app's own bottom
+// menu (ui/SelectionBar.jsx), instead of floating above it.
+// moreActions: [{ key, label, icon, onClick }], together under a More button.
+// On a phone Delete is the last one there.
+export default function BulkActionBar({ phoneBar = false, count, onClearSelection, onDeleteSelected, onSelectAll, totalCount, sets, onMoveToSet, onDownloadSelected, onWatermarkSelected, extraActions: pageActions = [], moreActions = [] }) {
   const [showMoveMenu, setShowMoveMenu] = useState(false)
   const [showDownloadMenu, setShowDownloadMenu] = useState(false)
   const moveRef = useRef(null)
@@ -44,7 +46,22 @@ export default function BulkActionBar({ phoneBar = false, count, onClearSelectio
   const hoverOut = e => e.currentTarget.style.background = 'transparent'
 
   const phone = useMediaQuery('(max-width: 767px)')
-  if (phoneBar && phone) return <SelectionBar count={count} total={totalCount} onAll={onSelectAll} onDone={onClearSelection} actions={extraActions} />
+  const photos = `${count} ${count === 1 ? 'photo' : 'photos'}`
+  if (phoneBar && phone) {
+    const more = [...moreActions, ...(onDeleteSelected ? [{ key: 'delete', label: 'Delete', icon: Trash2, danger: true, onClick: onDeleteSelected }] : [])]
+    const actions = [
+      ...(onDownloadSelected ? [{ key: 'download', label: 'Download', title: `Download ${photos}`, icon: Download, menu: [
+        { key: 'web', label: 'Web size', icon: Download, onClick: () => onDownloadSelected(false) },
+        { key: 'originals', label: count === 1 ? 'Original' : 'Originals', icon: Download, onClick: () => onDownloadSelected(true) },
+      ] }] : []),
+      ...(sets?.length > 0 && onMoveToSet ? [{ key: 'move', label: 'Move', title: `Move ${photos} to`, icon: FolderInput, menu: sets.map(s => ({ key: s.id, label: s.name, icon: FolderInput, onClick: () => onMoveToSet(s.id) })) }] : []),
+      ...(onWatermarkSelected ? [{ key: 'watermark', label: 'Watermark', icon: Droplets, onClick: onWatermarkSelected }] : []),
+      ...pageActions,
+      ...(more.length ? [{ key: 'more', label: 'More', title: photos, icon: MoreHorizontal, menu: more }] : []),
+    ]
+    return <SelectionBar count={count} total={totalCount} onAll={onSelectAll} onDone={onClearSelection} actions={actions} />
+  }
+  const extraActions = moreActions.length ? [...pageActions, { key: 'more', label: 'More', icon: MoreHorizontal, menu: moreActions }] : pageActions
 
   return (
     <div

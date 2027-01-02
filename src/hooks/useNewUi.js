@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 
 // The "New UI" switch (v1.7.0, Dec 15): shows the redesigned
 // pages instead of the current ones: the Session page (layout A) and, since
-// January 2027, the Clients list, a client's page and Bookmarked. Photographers can try
+// January 2027, the Clients list, a client's page, Bookmarked
+// and selecting photos in a gallery. Photographers can try
 // them and go back while we collect what they think. Kept per
 // browser in localStorage; ?layout=new / ?layout=old in the address also
 // sets it. Every component using the hook follows a change straight away.

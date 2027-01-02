@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Bookmark, BookmarkX, Check, Download, Images, LayoutDashboard, Megaphone } from 'lucide-react'
 import Button from '../ui/Button.jsx'
+import ConfirmDialog from '../ui/ConfirmDialog.jsx'
 import PageHeader from '../ui/PageHeader.jsx'
 import UnderlineTabs from '../ui/UnderlineTabs.jsx'
 import BulkActionBar from '../images/BulkActionBar.jsx'
@@ -50,6 +51,7 @@ export default function BookmarkedPage() {
   const [picked, setPicked] = useState([]) // photo ids, in the order they were picked
   const [selecting, setSelecting] = useState(false)
   const [open, setOpen] = useState(null) // photo id in the viewer
+  const [asking, setAsking] = useState(null) // { kind, items }: remove these?
   const [note, setNote] = useState(null) // { text, bad, undo, stay }
   const last = useRef(null)
   const held = useRef(null)
@@ -137,7 +139,7 @@ export default function BookmarkedPage() {
       { key: 'web', label: 'Web size', icon: Download, onClick: () => download(chosen, false) },
       { key: 'originals', label: chosen.length > 1 ? 'Originals' : 'Original', icon: Download, onClick: () => download(chosen, true) },
     ] },
-    { key: 'remove', label: 'Remove', icon: BookmarkX, danger: true, onClick: () => remove('photos', chosen) },
+    { key: 'remove', label: 'Remove', icon: BookmarkX, danger: true, onClick: () => setAsking({ kind: 'photos', items: chosen }) },
   ]
 
   const list = tab === 'photos' ? photos : galleries, found = tab === 'photos' ? shown : cards
@@ -193,7 +195,7 @@ export default function BookmarkedPage() {
                     <button type="button" aria-label={`Open ${g.title}`} onClick={() => navigate(`/galleries/${g.id}`)}>
                       {g.cover_key && token ? <img src={src({ preview_r2_key: g.cover_key })} alt="" loading="lazy" /> : <Images size={26} style={{ color: 'var(--text-muted)' }} />}
                     </button>
-                    <button type="button" className="fv-mark-saved" aria-label={`Remove ${g.title} from Bookmarked`} title="Remove from Bookmarked" onClick={() => remove('galleries', [g])}><Bookmark size={16} fill="currentColor" /></button>
+                    <button type="button" className="fv-mark-saved" aria-label={`Remove ${g.title} from Bookmarked`} title="Remove from Bookmarked" onClick={() => setAsking({ kind: 'galleries', items: [g] })}><Bookmark size={16} fill="currentColor" /></button>
                   </div>
                   <b className="block font-semibold truncate mt-2.5" style={{ fontSize: 15, color: 'var(--text)' }}>{g.title}</b>
                   <span className="block text-sm truncate" style={muted}>{[g.event_date && formatDate(g.event_date), photosOf(g.photos)].filter(Boolean).join(', ')}</span>
@@ -205,7 +207,12 @@ export default function BookmarkedPage() {
       {tab === 'photos' && (phone ? picking : chosen.length > 0) && (
         <BulkActionBar phoneBar count={chosen.length} totalCount={shown.length} onClearSelection={stop} onSelectAll={() => setPicked([...ids, ...shown.map(p => p.id).filter(id => !ids.includes(id))])} extraActions={actions} />
       )}
-      {at >= 0 && <BookmarkViewer photos={shown} index={at} src={src} onIndex={i => setOpen(shown[i].id)} onClose={() => setOpen(null)} onRemove={p => remove('photos', [p])} onDownload={(p, o) => download([p], o)} onOpenGallery={p => navigate(`/galleries/${p.gallery_id}`, { state: { from: '/bookmarked?tab=photos' } })} />}
+      {at >= 0 && <BookmarkViewer photos={shown} index={at} src={src} onIndex={i => setOpen(shown[i].id)} onClose={() => setOpen(null)} onRemove={p => setAsking({ kind: 'photos', items: [p] })} onDownload={(p, o) => download([p], o)} onOpenGallery={p => navigate(`/galleries/${p.gallery_id}`, { state: { from: '/bookmarked?tab=photos' } })} />}
+      {asking && (
+        <ConfirmDialog title={asking.kind === 'galleries' ? `Remove "${asking.items[0].title}" from Bookmarked?` : `Remove ${asking.items.length === 1 ? 'this photo' : `${asking.items.length} photos`} from Bookmarked?`}
+          message={asking.kind === 'galleries' ? 'The gallery itself stays.' : asking.items.length === 1 ? 'The photo stays in its gallery.' : 'The photos stay in their galleries.'}
+          confirmLabel="Remove" busyLabel="Removing…" onConfirm={() => remove(asking.kind, asking.items)} onClose={() => setAsking(null)} />
+      )}
       {note && (
         <div role={note.bad ? 'alert' : 'status'} data-testid="bookmark-note" className="fv-mark-note text-sm" style={{ '--inset': BOTTOM_INSET }}>
           <span className="min-w-0">{note.text}</span>{note.undo && <button type="button" onClick={note.undo}>Undo</button>}
