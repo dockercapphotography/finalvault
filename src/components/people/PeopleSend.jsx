@@ -1,28 +1,36 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ExternalLink, Send } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 import Button from '../ui/Button.jsx'
 import Toggle from '../ui/Toggle.jsx'
+import TemplatePicker from '../ui/TemplatePicker.jsx'
+import TemplateManager from '../galleries/EmailTemplates.jsx'
+import { useEmailTemplates } from '../../hooks/useEmailTemplates.js'
 import { fieldStyle } from '../tools/controls.jsx'
 import { saveDelivery, sendLinks } from '../../utils/photoPeopleApi.js'
 import Thumb from './Thumb.jsx'
 import { count, personName } from './words.js'
 
 const AT_ONCE = 15 // as in the email function
-const DEFAULT = 'Thanks for stopping by the booth! Your photos are ready to download.'
-const DEFAULT_OTHERS = `${DEFAULT} Feel free to look around at everyone else too.`
+const SUBJECT = 'Your photos from {{gallery_name}} are ready'
+const MESSAGE = 'Hi {{client_name}},\n\nThanks for stopping by the booth! Your photos are ready to download.'
+const LOOK = ' Feel free to look around at everyone else too.'
 const when = at => new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const muted = { color: 'var(--text-secondary)' }
 
 // One message, and a link of their own for everyone.
 export default function PeopleSend({ gallery, delivery, people, images, open, token, setPeople, setDelivery, onBusy }) {
   const [form, setForm] = useState(() => ({
-    subject: delivery.subject ?? `Your photos from ${gallery.title} are ready`, message: delivery.message ?? DEFAULT_OTHERS,
+    subject: delivery.subject ?? SUBJECT, message: delivery.message ?? MESSAGE + (delivery.show_others ? LOOK : ''),
     full_size: delivery.full_size, show_others: delivery.show_others,
   }))
   const [state, setState] = useState(null) // { done, total } while sending
   const [note, setNote] = useState(null) // { text, bad }
   const [asking, setAsking] = useState(false)
   const [query, setQuery] = useState('')
+  const [templates, loadTemplates] = useEmailTemplates()
+  const [managing, setManaging] = useState(false)
+  const [used, setUsed] = useState(null) // the template just put in
+  const [expiry, setExpiry] = useState(false)
   const byId = useMemo(() => new Map(images.map(i => [i.id, i])), [images])
 
   // Typing is saved by itself; the emails use what is saved.
@@ -43,7 +51,7 @@ export default function PeopleSend({ gallery, delivery, people, images, open, to
   useEffect(() => () => { latest.current().catch(() => {}) }, [])
   const change = patch => setForm(f => {
     const next = { ...f, ...patch }
-    if ('show_others' in patch && [DEFAULT, DEFAULT_OTHERS].includes(f.message)) next.message = patch.show_others ? DEFAULT_OTHERS : DEFAULT
+    if ('show_others' in patch && [MESSAGE, MESSAGE + LOOK].includes(f.message)) next.message = MESSAGE + (patch.show_others ? LOOK : '')
     return next
   })
 
@@ -70,7 +78,7 @@ export default function PeopleSend({ gallery, delivery, people, images, open, to
       await save()
       for (let i = 0; i < list.length && !limit; i += AT_ONCE) {
         const ids = list.slice(i, i + AT_ONCE).map(p => p.id)
-        const { results, stopped } = await sendLinks(gallery.id, { people: ids, again })
+        const { results, stopped } = await sendLinks(gallery.id, { people: ids, again, expiry })
         const at = new Date().toISOString(), answers = new Map(results.map(r => [r.id, r]))
         ok += results.filter(r => r.ok).length
         bad += results.filter(r => !r.ok).length
@@ -93,7 +101,7 @@ export default function PeopleSend({ gallery, delivery, people, images, open, to
     setState({ test: true })
     try {
       await save()
-      const r = await sendLinks(gallery.id, { test: true })
+      const r = await sendLinks(gallery.id, { test: true, expiry })
       setNote(r.results[0]?.ok ? { text: `Sent to ${r.to}, with the first person’s photos.` } : { bad: true, text: r.stopped ? 'Today’s emails are used up. Try again tomorrow.' : 'The test couldn’t be sent.' })
     } catch { setNote({ bad: true, text: 'The test couldn’t be sent. Check your connection and try again.' }) }
     setState(null)
@@ -102,37 +110,49 @@ export default function PeopleSend({ gallery, delivery, people, images, open, to
   const q = query.trim().toLowerCase()
   const rank = p => (p.send_error ? 0 : !photosOf(p).length ? 3 : p.sent_at ? 2 : 1)
   const list = people.filter(p => !q || `${p.name} ${p.email}`.toLowerCase().includes(q)).sort((a, b) => rank(a) - rank(b) || personName(a).localeCompare(personName(b)))
-  const label = { display: 'flex', flexDirection: 'column', gap: 6 }
+  const label = { display: 'block', marginBottom: 4, color: 'var(--text-secondary)' }
+  // The same fields as Share by Email.
+  const field = { background: 'var(--bg-subtle)', border: '1px solid var(--border)', color: 'var(--text)' }
 
   return (
     <div className="fv-tool grid gap-6 items-start grid-cols-1 lg:grid-cols-2" style={{ color: 'var(--text)' }} data-testid="people-send">
-      <div className="flex flex-col gap-4 min-w-0">
-        <label className="text-sm font-medium" style={label}>Subject<input value={form.subject} maxLength={200} onChange={e => change({ subject: e.target.value })} style={fieldStyle} data-testid="people-subject" /></label>
-        <label className="text-sm font-medium" style={label}>Message
-          <textarea value={form.message} maxLength={5000} rows={6} onChange={e => change({ message: e.target.value })} style={{ ...fieldStyle, height: 'auto', padding: 10, lineHeight: 1.5, resize: 'vertical' }} data-testid="people-message" />
-          <span className="text-xs font-normal" style={muted}>It starts with &ldquo;Hi&rdquo; and their first name, and ends with the button to their photos.</span>
-        </label>
-        <label className="text-sm font-medium" style={label}>They download
-          <select value={form.full_size ? 'full' : 'web'} onChange={e => change({ full_size: e.target.value === 'full' })} style={fieldStyle} data-testid="people-size"><option value="full">The full-size photo</option><option value="web">The web size, with the gallery’s watermark if it has one</option></select>
-        </label>
-        <Toggle checked={form.show_others} onChange={show_others => change({ show_others })} label="They can look at everyone else’s photos" description="Without downloading them. Photos with someone under 18 never show." testId="people-others" />
-        {open > 0 && <p className="text-sm rounded-lg px-3 py-2.5" style={{ margin: 0, background: 'var(--warning-subtle)', border: '1px solid var(--warning)' }}>{open === 1 ? '1 photo still has no person. It stays' : `${open} photos still have no person. They stay`} hidden.</p>}
-        {note && <p role={note.bad ? 'alert' : 'status'} className="text-sm" data-testid="people-note" style={{ margin: 0, lineHeight: 1.5, color: note.bad ? 'var(--danger)' : 'var(--success)' }}>{note.text}</p>}
-        {closed && <p className="text-sm" role="alert" style={{ margin: 0, color: 'var(--danger)' }}>This gallery is {gallery.is_active ? 'expired' : 'off'}, so the links wouldn&rsquo;t work. Change that in its settings first.</p>}
-        {asking ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg p-3" style={{ border: '1px solid var(--border-strong)' }}>
-            <span className="text-sm font-medium flex-1" style={{ minWidth: 180 }}>Send {count(due.length, 'email')} now?</span>
-            <Button onClick={() => send(due, false)}><span data-testid="people-send-yes">Yes, send</span></Button><Button variant="secondary" onClick={() => setAsking(false)}>Cancel</Button>
-          </div>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setAsking(true)} disabled={!!state || !due.length || closed}><Send size={15} /><span data-testid="people-send-all">{state?.total ? `Sending, ${state.done} of ${state.total}` : due.length ? `Send ${sent ? `the other ${due.length === 1 ? 'one' : due.length}` : count(due.length, 'email')}` : ready.length ? 'Everyone has theirs' : 'Nobody has photos yet'}</span></Button>
-            <Button variant="secondary" onClick={test} disabled={!!state || !ready.length || closed}>{state?.test ? 'Sending…' : 'Send me a test'}</Button>
-          </div>
+      <section className="rounded-2xl min-w-0 flex flex-col" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
+        <h2 className="text-sm font-semibold px-5 sm:px-6 py-4" style={{ margin: 0, borderBottom: '1px solid var(--border)' }}>{managing ? 'Email templates' : 'Email'}</h2>
+        {managing ? <TemplateManager templates={templates} onClose={() => { setManaging(false); setUsed(null); loadTemplates() }} /> : (
+          <>
+            <div className="flex flex-col gap-4 p-5 sm:p-6">
+              <div><label htmlFor="people-subject" className="text-xs font-medium" style={label}>Subject</label>
+                <input id="people-subject" value={form.subject} maxLength={200} onChange={e => change({ subject: e.target.value })} className="w-full text-sm rounded-xl px-3 py-2.5" style={field} data-testid="people-subject" /></div>
+              <div>
+                <div className="flex items-center justify-between gap-3"><label htmlFor="people-message" className="text-xs font-medium" style={label}>Message</label>
+                  <button type="button" onClick={() => setManaging(true)} className="text-xs font-medium" style={{ marginBottom: 4, padding: 0, color: 'var(--accent)', background: 'none', border: 'none' }}>Manage templates</button></div>
+                {templates.length > 0 && <div className="mb-2"><TemplatePicker templates={templates} value={used} placeholder="Insert template..." onChange={t => { setUsed(t.id); change({ subject: t.subject, message: t.body || '' }) }} /></div>}
+                <textarea id="people-message" value={form.message} maxLength={5000} rows={7} onChange={e => change({ message: e.target.value })} className="w-full text-sm rounded-xl px-3 py-2.5 block" style={{ ...field, lineHeight: 1.5, resize: 'vertical' }} data-testid="people-message" />
+                <p className="text-xs" style={{ margin: '6px 0 0', lineHeight: 1.5, ...muted }}>{'{{client_name}} becomes each person’s first name and {{gallery_name}} the gallery’s title. The button to their photos is added below.'}</p>
+              </div>
+              <div><label htmlFor="people-size" className="text-xs font-medium" style={label}>They download</label>
+                <select id="people-size" value={form.full_size ? 'full' : 'web'} onChange={e => change({ full_size: e.target.value === 'full' })} className="w-full text-sm rounded-xl px-3 py-2.5" style={field} data-testid="people-size"><option value="full">The full-size photo</option><option value="web">The web size, with the gallery&rsquo;s watermark if it has one</option></select></div>
+              <Toggle checked={form.show_others} onChange={show_others => change({ show_others })} label="They can look at everyone else’s photos" description="Without downloading them. Photos with someone under 18 never show." testId="people-others" />
+              {gallery.expires_at && <Toggle checked={expiry} onChange={setExpiry} label="Say when the gallery expires" testId="people-expiry" />}
+              {open > 0 && <p className="text-sm rounded-lg px-3 py-2.5" style={{ margin: 0, background: 'var(--warning-subtle)', border: '1px solid var(--warning)' }}>{open === 1 ? '1 photo still has no person. It stays' : `${open} photos still have no person. They stay`} hidden.</p>}
+              {note && <p role={note.bad ? 'alert' : 'status'} className="text-sm rounded-xl px-4 py-3" data-testid="people-note" style={{ margin: 0, lineHeight: 1.5, background: note.bad ? 'var(--danger-subtle)' : 'var(--success-subtle)', color: note.bad ? 'var(--danger)' : 'var(--success)' }}>{note.text}</p>}
+              {closed && <p className="text-sm" role="alert" style={{ margin: 0, color: 'var(--danger)' }}>This gallery is {gallery.is_active ? 'expired' : 'off'}, so the links wouldn&rsquo;t work. Change that in its settings first.</p>}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 px-5 sm:px-6 py-4" style={{ borderTop: '1px solid var(--border)' }}>
+              {asking ? (
+                <><span className="text-sm font-medium flex-1" style={{ minWidth: 160 }}>Send {count(due.length, 'email')} now?</span>
+                  <Button variant="secondary" onClick={() => setAsking(false)}>Cancel</Button><Button onClick={() => send(due, false)}><span data-testid="people-send-yes">Yes, send</span></Button></>
+              ) : (
+                <><span className="text-xs flex-1" style={{ minWidth: 120, ...muted }} data-testid="people-who">{state?.total ? `Sending, ${state.done} of ${state.total}` : due.length ? `Sending to ${sent ? 'the other ' : ''}${due.length === 1 ? '1 person' : `${due.length} people`}` : ready.length ? 'Everyone has theirs' : 'Nobody has photos yet'}</span>
+                  <Button variant="secondary" onClick={test} disabled={!!state || !ready.length || closed}>{state?.test ? 'Sending…' : 'Send me a test'}</Button>
+                  <Button onClick={() => setAsking(true)} disabled={!!state || !due.length || closed}><span data-testid="people-send-all">{state?.total ? 'Sending…' : 'Send'}</span></Button></>
+              )}
+            </div>
+          </>
         )}
-      </div>
+      </section>
 
-      <div className="rounded-xl overflow-hidden min-w-0" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
+      <div className="rounded-2xl overflow-hidden min-w-0" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
         <div className="flex items-center gap-3 px-4 py-3" style={{ borderBottom: '1px solid var(--border)' }}>
           <h2 className="text-sm font-semibold flex-1" style={{ margin: 0 }}>{people.length === 1 ? '1 person' : `${people.length} people`}{sent > 0 && <span className="font-normal" style={muted}>, {sent} sent</span>}</h2>
           <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search" aria-label="Search people" style={{ ...fieldStyle, width: 160 }} />

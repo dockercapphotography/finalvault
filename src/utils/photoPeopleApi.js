@@ -10,7 +10,7 @@ const checked = ({ data, error }) => { if (error) throw error; return data }
 
 // ── Customer ─────────────────────────────────────────────────────────────
 export const getPersonPhotos = async (token, look) => checked(await supabaseAnon.rpc('get_person_photos', { p_token: token, p_look: !!look }))
-export const personPreview = (token, photo) => `${WORKER_URL}/preview/${encodeURIComponent(photo.preview)}?person=${token}&t=${encodeURIComponent(photo.v || '')}`
+export const getPersonComments = async token => checked(await supabaseAnon.rpc('get_person_comments', { p_token: token })) || []
 
 // ── Photographer ─────────────────────────────────────────────────────────
 export const getDelivery = async galleryId => checked(await supabase.from('photo_deliveries').select('*, sessions(id, name)').eq('gallery_id', galleryId).maybeSingle())

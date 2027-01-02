@@ -9,7 +9,21 @@ end $$;
 grant execute on function t_eq(text, anyelement, anyelement) to authenticated, anon, service_role;
 
 -- Columns and tables the live database has and the stub doesn't.
-alter table galleries add column if not exists event_date date;
+alter table galleries add column if not exists event_date date, add column if not exists event_name text, add column if not exists theme_color text default 'light', add column if not exists grid_size text default 'regular',
+  add column if not exists grid_spacing text default 'regular', add column if not exists show_guide boolean default true, add column if not exists allow_favorites boolean default true, add column if not exists allow_comments boolean default true,
+  add column if not exists download_watermarked boolean default false;
+create table if not exists gallery_viewers (id uuid primary key default gen_random_uuid(), gallery_id uuid references galleries(id) on delete cascade, session_id text, display_name text, email text, last_seen_at timestamptz default now());
+create table if not exists gallery_comments (id uuid primary key default gen_random_uuid(), gallery_id uuid, image_id uuid, viewer_id uuid, photographer_id uuid, body text, created_at timestamptz default clock_timestamp(), deleted_at timestamptz);
+-- 101, shortened
+create or replace function viewer_open_gallery_id(p_viewer_id uuid) returns uuid language sql as $$ select gallery_id from gallery_viewers where id = p_viewer_id $$;
+create or replace function get_or_create_gallery_viewer_by_token(p_token text, p_email text default null, p_display_name text default null) returns gallery_viewers language plpgsql security definer set search_path = public as $$
+declare v gallery_viewers; g uuid;
+begin
+  select id into g from galleries where share_token = p_token;
+  select * into v from gallery_viewers where gallery_id = g and lower(email) = lower(p_email) limit 1;
+  if v.id is null then insert into gallery_viewers (gallery_id, email, display_name) values (g, p_email, p_display_name) returning * into v; end if;
+  return v;
+end $$;
 create table if not exists session_galleries (id uuid primary key default gen_random_uuid(), session_id uuid not null references sessions(id) on delete cascade,
   gallery_id uuid not null references galleries(id) on delete cascade, sort_order int default 0, created_at timestamptz default now(), unique (session_id, gallery_id));
 
@@ -55,7 +69,7 @@ create function t_hidden() returns text language sql security definer as $$
   select coalesce(string_agg(sort_order::text, '' order by sort_order), '') from gallery_images where hidden_from_others $$;
 create function t_person(p_name text) returns photo_people language sql security definer as $$ select * from photo_people where name = p_name $$;
 create function t_seen(p_name text, p_key text) returns text language sql security definer as $$
-  select coalesce(string_agg(x ->> 'preview', ',' order by x ->> 'preview'), '') from json_array_elements(get_person_photos((t_person(p_name)).token, true) -> p_key) x $$;
+  select coalesce(string_agg(x ->> 'preview_r2_key', ',' order by x ->> 'preview_r2_key'), '') from json_array_elements(get_person_photos((t_person(p_name)).token, true) -> p_key) x $$;
 grant execute on all functions in schema public to authenticated, service_role;
 grant execute on function t_fails(text) to anon;
 revoke execute on function person_photo_access(text, text, boolean, text), hidden_photo_keys(uuid, text[]), claim_photo_emails(uuid, uuid, integer, uuid[], boolean), fv_refresh_hidden(uuid[]) from authenticated;
@@ -116,6 +130,34 @@ select t_eq('or change anything', t_fails($q$select sync_photo_delivery('0000000
 reset role;
 select get_person_photos(token) is not null from photo_people where name = 'Ann Lee';
 select t_eq('opened', (t_person('Ann Lee')).opened_at is not null, true);
+
+select t_eq('a second visit is the same viewer', (select get_person_photos(token) -> 'viewer' ->> 'id' from photo_people where name = 'Ann Lee'), (select id::text from gallery_viewers where email = 'ann@example.com'));
+select t_eq('looking makes no viewer', (select get_person_photos(token, true) ->> 'viewer' from photo_people where name = 'Dad') is null and not exists (select 1 from gallery_viewers where email = 'dad@example.com'), true);
+
+-- ── Cover (199) ──
+create function t_cover(p_name text) returns text language sql as $$ select get_person_photos((t_person(p_name)).token, true) -> 'gallery' ->> 'cover_r2_key' $$;
+select t_eq('no cover', t_cover('Ann Lee'), null);
+update galleries set cover_image_id = t_id(2) where id = '00000000-0000-0000-0000-0000000000e1';
+select t_eq('a kid''s photo as the cover: not for others', t_cover('Ann Lee'), null);
+select t_eq('for the kid', t_cover('Dad'), 'p2');
+update galleries set cover_r2_key = 'uploaded' where id = '00000000-0000-0000-0000-0000000000e1';
+select t_eq('an uploaded cover', t_cover('Ann Lee'), 'uploaded');
+select t_eq('and its file', person_photo_access((t_person('Ann Lee')).token, 'uploaded') is not null, true);
+select t_eq('not as a download', person_photo_access((t_person('Ann Lee')).token, 'uploaded', true) is null, true);
+
+-- ── Comments (199) ──
+insert into gallery_viewers (id, gallery_id, email, display_name) values ('40000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000e1', 'dad@example.com', 'Dad');
+insert into gallery_comments (gallery_id, image_id, viewer_id, photographer_id, body) values
+  ('00000000-0000-0000-0000-0000000000e1', t_id(1), (select id from gallery_viewers where email = 'ann@example.com'), null, 'mine'),
+  ('00000000-0000-0000-0000-0000000000e1', t_id(1), null, '00000000-0000-0000-0000-0000000000a1', 'answer'),
+  ('00000000-0000-0000-0000-0000000000e1', t_id(2), '40000000-0000-0000-0000-000000000001', null, 'kid'),
+  ('00000000-0000-0000-0000-0000000000e1', t_id(2), null, '00000000-0000-0000-0000-0000000000a1', 'to the kid'),
+  ('00000000-0000-0000-0000-0000000000e1', null, null, '00000000-0000-0000-0000-0000000000a1', 'to everybody');
+create function t_said(p_json json) returns text language sql as $$ select coalesce(string_agg(x ->> 'body', ',' order by n), '') from json_array_elements(p_json) with ordinality e(x, n) $$;
+select t_eq('Ann''s conversations', t_said(get_person_comments((t_person('Ann Lee')).token)), 'mine,answer');
+select t_eq('Dad''s', t_said(get_person_comments((t_person('Dad')).token)), 'kid,to the kid');
+select t_eq('a wrong link', t_said(get_person_comments('nope')), '');
+select t_eq('the gallery''s own link: nothing about the kid', t_said(get_gallery_comment_threads('00000000-0000-0000-0000-0000000000e1', null)), 'answer,to everybody');
 
 -- ── Files ──
 create function t_may(p_name text, p_key text, p_dl boolean default false, p_size text default 'web') returns boolean language sql as $$ select person_photo_access((t_person(p_name)).token, p_key, p_dl, p_size) is not null $$;

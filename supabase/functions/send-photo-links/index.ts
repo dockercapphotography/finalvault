@@ -1,8 +1,9 @@
 // Emails people the link to their own photos in a shared gallery (sql/198).
 //
-// Body: { galleryId, people, again?, test? }
+// Body: { galleryId, people, again?, test?, expiry? }
 //   people  photo_people ids, at most BATCH; the page sends the next ones after
 //   again   also the ones who already got theirs
+//   expiry  say until when the gallery is online
 //   test    one example to the photographer's own address; nothing is marked as sent
 //
 // Answers { results, stopped }. Someone who is being written to by another
@@ -12,7 +13,8 @@
 // Deploy: supabase functions deploy send-photo-links
 
 import { createClient } from 'npm:@supabase/supabase-js@2.118.0'
-import { escapeHtml, safeUrl, safeFromName } from '../_shared/escapeHtml.ts'
+import { safeFromName } from '../_shared/escapeHtml.ts'
+import { buildEmailHtml, renderMarkdownEmail, substituteVariables } from '../_shared/galleryEmail.ts'
 import { getPublicBaseUrl } from '../_shared/getPublicBaseUrl.ts'
 import { resendFetch } from '../_shared/mailGuard.ts'
 
@@ -36,26 +38,40 @@ Deno.serve(async (req) => {
     const { data: { user } } = auth ? await supabase.auth.getUser(auth.replace('Bearer ', '')) : { data: { user: null } }
     if (!user) return answer({ error: 'Unauthorized' }, 401)
 
-    const { galleryId, people, again = false, test = false } = await req.json()
+    const { galleryId, people, again = false, test = false, expiry = false } = await req.json()
     const { data: delivery } = await supabase
       .from('photo_deliveries')
-      .select('subject, message, galleries(title, is_active, expires_at)')
+      .select('subject, message, galleries(title, event_name, event_date, is_active, expires_at)')
       .eq('gallery_id', galleryId).eq('photographer_id', user.id).maybeSingle()
     if (!delivery) return answer({ error: 'Gallery not found' }, 404)
-    const gallery = (Array.isArray(delivery.galleries) ? delivery.galleries[0] : delivery.galleries) as { title: string; is_active: boolean; expires_at: string | null }
+    const gallery = (Array.isArray(delivery.galleries) ? delivery.galleries[0] : delivery.galleries) as { title: string; event_name: string | null; event_date: string | null; is_active: boolean; expires_at: string | null }
     if (!gallery?.is_active || (gallery.expires_at && new Date(gallery.expires_at) < new Date())) return answer({ error: 'closed' }, 409)
 
-    const { data: studio } = await supabase.from('photographers').select('display_name, business_name, logo_r2_key').eq('id', user.id).single()
+    const { data: studio } = await supabase.from('photographers').select('display_name, business_name, logo_r2_key, social_links, payment_links').eq('id', user.id).single()
     const sender = studio?.business_name || studio?.display_name || 'Your Photographer'
     const workerUrl = Deno.env.get('R2_WORKER_URL') || 'https://finalvault-worker.sitranephotography.workers.dev'
     const logo = studio?.logo_r2_key ? `${workerUrl}/logo/${encodeURIComponent(studio.logo_r2_key)}` : null
     const base = await getPublicBaseUrl(supabase, user.id)
-    const subject = delivery.subject?.trim() || `Your photos from ${gallery.title} are ready`
+    const subject = delivery.subject?.trim() || 'Your photos from {{gallery_name}} are ready'
+    const day = (d: string | null, utc = false) => d ? new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', ...(utc && { timeZone: 'UTC' }) }) : ''
 
-    const send = async (to: string, p: Person, title: string) => {
+    const send = async (to: string, p: Person, prefix = '') => {
+      const n = p.previews.length, link = `${base}/photos/${p.token}`
+      const vars: Record<string, string> = {
+        gallery_name: gallery.title, client_name: p.name.trim().split(/\s+/)[0] || 'there', gallery_url: link,
+        event_name: gallery.event_name || '', event_date: day(gallery.event_date, true), expiry_date: day(gallery.expires_at),
+        my_name: studio?.display_name || sender, business_name: sender, password: '', download_pin: '',
+      }
+      const title = prefix + substituteVariables(subject, vars), message = substituteVariables(delivery.message || '', vars).trim()
       const body = JSON.stringify({
         from: `${safeFromName(sender)} <noreply@mail.final-vault.app>`, to: [to], subject: title,
-        html: emailHtml({ p, sender, logo, link: `${base}/photos/${p.token}`, workerUrl, title, message: delivery.message || '' }),
+        html: buildEmailHtml({
+          senderName: sender, logoUrl: logo, galleryTitle: gallery.title, clientName: vars.client_name, eventName: vars.event_name, eventDate: vars.event_date,
+          galleryUrl: link, coverImageUrl: null, password: null, downloadPin: null, expiryDate: expiry ? vars.expiry_date || null : null,
+          customMessage: message ? renderMarkdownEmail(message) : null, socialLinks: studio?.social_links || {}, paymentLinks: studio?.payment_links || {},
+          photos: p.previews.slice(0, 3).map(key => `${workerUrl}/preview/${encodeURIComponent(key)}?person=${p.token}`),
+          button: `View your ${n === 1 ? 'photo' : `${n} photos`}`, note: 'This link is only for you. Anyone who has it can download your photos.',
+        }),
       })
       for (let attempt = 0; ; attempt++) {
         const res = await resendFetch('https://api.resend.com/emails', {
@@ -78,7 +94,7 @@ Deno.serve(async (req) => {
       })) as Person[]
       const example = all.find(p => p.previews.length)
       if (!example) return answer({ error: 'nobody' }, 409)
-      const r = await send(user.email!, example, `Test: ${subject}`)
+      const r = await send(user.email!, example, 'Test: ')
       return answer({ results: [{ ok: r.ok, error: r.error }], stopped: r.limit ? 'limit' : null, to: user.email })
     }
 
@@ -97,7 +113,7 @@ Deno.serve(async (req) => {
       if (stopped) { await mark(p.id, {}); continue } // free again for next time
       if (i) await wait(300)
       let r: { ok: boolean; limit?: boolean; error?: string }
-      try { r = await send(p.email, p, subject) } catch { r = { ok: false, error: 'Could not be sent' } }
+      try { r = await send(p.email, p) } catch { r = { ok: false, error: 'Could not be sent' } }
       if (r.limit) { stopped = 'limit'; await mark(p.id, {}); continue }
       await mark(p.id, r.ok ? { sent_at: new Date().toISOString(), send_error: null } : { send_error: r.error })
       results.push({ id: p.id, ok: r.ok, ...(r.error && { error: r.error }) })
@@ -108,32 +124,3 @@ Deno.serve(async (req) => {
     return answer({ error: 'Internal server error' }, 500)
   }
 })
-
-function emailHtml({ p, sender, logo, link, workerUrl, title, message }: {
-  p: Person; sender: string; logo: string | null; link: string; workerUrl: string; title: string; message: string
-}) {
-  const n = p.previews.length
-  const first = p.name.trim().split(/\s+/)[0]
-  const shown = p.previews.slice(0, 4)
-  const href = safeUrl(link)
-  const text = (html: string, style = '') => `<p style="margin:0 0 16px;color:#111111;font-size:17px;line-height:1.5;${style}">${html}</p>`
-  const thumbs = shown.map(key => `<td width="${Math.floor(100 / shown.length)}%" style="padding:0 3px;"><a href="${href}"><img src="${safeUrl(`${workerUrl}/preview/${encodeURIComponent(key)}?person=${p.token}`)}" alt="Your photo" width="${Math.floor(496 / shown.length) - 6}" style="display:block;width:100%;height:auto;border:0;border-radius:6px;" /></a></td>`).join('')
-  return `<!DOCTYPE html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>${escapeHtml(title)}</title></head>
-<body style="margin:0;padding:0;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 16px;">
-    <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
-      <tr><td style="background:#000000;border-radius:8px;padding:24px;text-align:center;">
-        ${logo ? `<img src="${safeUrl(logo)}" alt="${escapeHtml(sender)}" height="40" style="display:inline-block;max-width:220px;max-height:40px;border:0;" />` : `<span style="color:#ffffff;font-size:18px;font-weight:700;">${escapeHtml(sender)}</span>`}
-      </td></tr>
-      <tr><td style="padding:20px 0 24px;"><table ${shown.length < 3 ? `width="${shown.length * 46}%"` : 'width="100%"'} cellpadding="0" cellspacing="0"><tr>${thumbs}</tr></table></td></tr>
-      <tr><td>
-        ${first ? text(`Hi ${escapeHtml(first)},`) : ''}
-        ${message.trim() ? message.trim().split(/\n{2,}/).map(t => text(escapeHtml(t).replace(/\n/g, '<br>'))).join('') : ''}
-      </td></tr>
-      <tr><td style="padding:8px 0 20px;"><a href="${href}" style="display:block;background:#000000;color:#ffffff;border-radius:8px;padding:17px 24px;text-align:center;font-size:18px;font-weight:700;text-decoration:none;">See your ${n === 1 ? 'photo' : `${n} photos`}</a></td></tr>
-      <tr><td>${text('This link is only for you. Anyone who has it can download your photos.', 'color:#4b5563;font-size:14px;')}</td></tr>
-    </table>
-  </td></tr></table>
-</body></html>`
-}

@@ -35,7 +35,7 @@ export default function GalleryPeople() {
   const [dialog, setDialog] = useState(null)
   const answer = useRef(null)
   const round = useRef(0)
-  useDocumentTitle(gallery ? `People, ${gallery.title}` : 'People')
+  useDocumentTitle(gallery ? `Send to people, ${gallery.title}` : 'Send to people')
   const sending = params.get('step') === 'send'
 
   const load = useCallback(async () => {
@@ -84,7 +84,7 @@ export default function GalleryPeople() {
   const choose = images => new Promise(resolve => { answer.current = resolve; setDialog(images) })
   const closeDialog = ok => { setDialog(null); answer.current?.(ok); answer.current = null }
 
-  const crumbs = [{ label: 'Galleries', to: '/' }, { label: gallery?.title || 'Gallery', to: `/galleries/${id}` }, { label: 'People' }]
+  const crumbs = [{ label: 'Galleries', to: '/' }, { label: gallery?.title || 'Gallery', to: `/galleries/${id}` }, { label: 'Send to people' }]
   if (locked) return <LockedGalleryScreen name={locked.title} onUnlocked={load} />
 
   const { delivery, people = [], images = [], picks = [] } = data || {}

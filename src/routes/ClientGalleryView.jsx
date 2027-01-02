@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useScrollLock } from '../hooks/useScrollLock.js'
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
-import { Heart, Download, X, ChevronLeft, ChevronRight, MessageCircle, Images, Layers, Check, Lock } from 'lucide-react'
+import { Heart, Download, X, ChevronDown, ChevronLeft, ChevronRight, MessageCircle, Images, Layers, Check, Lock } from 'lucide-react'
 import GalleryGuide from '../components/client/GalleryGuide.jsx'
 import GalleryComments from '../components/client/GalleryComments.jsx'
 import PhotoCommentSheet from '../components/client/PhotoCommentSheet.jsx'
@@ -16,16 +16,19 @@ import {
   getGalleryByToken, getClientGalleryContent, getOwnGalleryContent, getStoredGalleryPassword, getViewerFromSession,
   getViewerFavorites, toggleFavorite,
   getPreviewUrl, downloadWebSize, downloadHiRes, downloadZip, verifyDownloadPin, logActivity,
-  queueZip, shouldQueueZip, getGalleryPhotographerEmail
+  queueZip, shouldQueueZip, getGalleryPhotographerEmail, personalAccess
 } from '../utils/clientApi.js'
+import { getPersonPhotos } from '../utils/photoPeopleApi.js'
+import { fetchPhotos, handOver } from '../utils/personDownloads.js'
 import { getTheme } from '../utils/themes.js'
 import { getStoredDownloadPin, clearStoredDownloadPin } from '../utils/portalGalleryAccess.js'
 
 const WORKER_URL = import.meta.env.VITE_R2_WORKER_URL
 
 function noContext(e) { e.preventDefault() }
+const LABELLED = 'h-9 px-3.5 rounded-lg flex items-center justify-center gap-2 text-sm font-medium whitespace-nowrap'
 
-function DownloadMenu({ allowWebSize, allowHires, onDownload, loading }) {
+function DownloadMenu({ allowWebSize, allowHires, onDownload, loading, label }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   const hasBoth = allowWebSize && allowHires
@@ -42,9 +45,9 @@ function DownloadMenu({ allowWebSize, allowHires, onDownload, loading }) {
   if (!hasBoth) {
     return (
       <button onClick={() => onDownload(!!allowHires)} disabled={loading}
-        className="w-9 h-9 rounded-full flex items-center justify-center"
-        style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)', opacity: loading ? 0.5 : 1, cursor: loading ? 'not-allowed' : 'pointer' }}>
-        <Download size={16} />
+        aria-label={label || 'Download'} className={label ? LABELLED : 'w-9 h-9 rounded-full flex items-center justify-center'}
+        style={{ ...(label ? { background: 'var(--accent)', color: '#fff', border: 'none' } : { background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)' }), opacity: loading ? 0.5 : 1, cursor: loading ? 'not-allowed' : 'pointer' }}>
+        <Download size={label ? 15 : 16} />{label}
       </button>
     )
   }
@@ -52,9 +55,9 @@ function DownloadMenu({ allowWebSize, allowHires, onDownload, loading }) {
   return (
     <div ref={ref} className="relative">
       <button onClick={() => setOpen(!open)} disabled={loading}
-        className="w-9 h-9 rounded-full flex items-center justify-center"
-        style={{ background: open ? 'var(--surface-raised)' : 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)', opacity: loading ? 0.5 : 1, cursor: loading ? 'not-allowed' : 'pointer' }}>
-        <Download size={16} />
+        aria-label={label || 'Download'} aria-expanded={open} className={label ? LABELLED : 'w-9 h-9 rounded-full flex items-center justify-center'}
+        style={{ ...(label ? { background: 'var(--accent)', color: '#fff', border: 'none' } : { background: open ? 'var(--surface-raised)' : 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)' }), opacity: loading ? 0.5 : 1, cursor: loading ? 'not-allowed' : 'pointer' }}>
+        <Download size={label ? 15 : 16} />{label}{label && <ChevronDown size={14} />}
       </button>
       {open && (
         <div className="absolute right-0 top-full mt-1 rounded-xl shadow-lg overflow-hidden z-40 w-36"
@@ -256,7 +259,7 @@ function Lightbox({ images, index, onClose, onPrev, onNext, favorites, onToggleF
           style={{ background: isFav ? 'rgba(239,68,68,0.3)' : 'rgba(255,255,255,0.1)', color: isFav ? '#ef4444' : '#fff', cursor: 'pointer' }}>
           <Heart size={16} fill={isFav ? '#ef4444' : 'none'} />
         </button>
-        {allowComments && (
+        {allowComments && !image.look_only && (
           <button onClick={() => onComment(image.id)}
             className="w-9 h-9 rounded-full flex items-center justify-center"
             style={{ background: 'rgba(255,255,255,0.1)', color: '#fff', cursor: 'pointer' }}>
@@ -494,11 +497,14 @@ function ZipProgressModal({ hires, progress, total, bytes, totalBytes, queued, n
   )
 }
 
-export default function ClientGalleryView() {
-  const { token } = useParams()
+// personal: someone's own link to a shared gallery (/photos/:token, sql/198).
+// Their photos are the first tab, everyone else's the second, to look at only.
+export default function ClientGalleryView({ personal = false }) {
+  const { token: linkToken } = useParams()
+  const token = personal ? personalAccess(linkToken) : linkToken
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const isPreview = searchParams.get('preview') === '1'
+  const isPreview = searchParams.get(personal ? 'look' : 'preview') === '1'
 
   const [gallery, setGallery] = useState(null)
   const [images, setImages] = useState([])
@@ -532,13 +538,30 @@ export default function ClientGalleryView() {
   const [sets, setSets] = useState([])
   const [activeSetId, setActiveSetId] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+  const [ready, setReady] = useState(null) // personal: files waiting for one more tap on an iPhone
 
   useEffect(() => { load() }, [token])
   useDocumentTitle(gallery?.title, { suffix: false })
 
+  async function loadPersonal() {
+    const d = await getPersonPhotos(linkToken, isPreview)
+    if (!d) { setError('These photos can’t be found. Check that you opened the whole link from the email.'); return }
+    if (d.closed) { setError(`These photos aren’t online any more. Ask ${d.studio || 'your photographer'} if you still need them.`); return }
+    const all = [...d.mine.map(i => ({ ...i, set_id: 'mine' })), ...d.others.map(i => ({ ...i, set_id: 'others', look_only: true }))]
+    setGallery(d.gallery); setImages(all); setViewer(d.viewer)
+    setSets([{ id: 'mine', name: `Your photos (${d.mine.length})` }, ...(d.others.length ? [{ id: 'others', name: `Everyone else (${d.others.length})` }] : [])])
+    setActiveSetId('mine')
+    const cover = d.gallery.cover_r2_key || d.mine[0]?.preview_r2_key
+    if (cover) setHeroUrl(getPreviewUrl(cover, token))
+    if (!d.viewer) return
+    setFavorites(await getViewerFavorites(d.gallery.id, d.viewer.id).catch(() => new Set()))
+    logActivity(d.gallery.id, d.viewer.id, 'view')
+  }
+
   async function load() {
     try {
       setLoading(true)
+      if (personal) { await loadPersonal(); return }
       const g = await getGalleryByToken(token)
       if (!g || !g.is_active) { navigate(`/g/${token}`, { replace: true }); return }
       const v = getViewerFromSession(g.id)
@@ -596,8 +619,25 @@ export default function ClientGalleryView() {
   function handleDownloadZip(hires = false, which = 'all') {
     const list = which === 'favorites' ? downloadableFavorites : downloadableImages
     if (!gallery.allow_downloads || !list.length) return
-    if (gallery.require_download_pin) requestPin({ type: 'zip', hires, which })
+    if (personal) savePersonal(list, hires)
+    else if (gallery.require_download_pin) requestPin({ type: 'zip', hires, which })
     else doZipDownload(null, hires, which)
+  }
+
+  // Someone's own photos: a handful, so they are fetched one by one. An iPhone
+  // then offers to save them to Photos, other devices get a ZIP.
+  async function savePersonal(list, hires, files = null) {
+    setReady(null)
+    try {
+      if (!files) {
+        setDownloadingZip(true)
+        setZipProgress({ current: 0, total: list.length, hires: false })
+        files = await fetchPhotos(linkToken, list.map(i => ({ file: i.original_r2_key, name: i.file_name })), hires, current => setZipProgress({ current, total: list.length, hires: false }))
+      }
+      if (await handOver(files, `${gallery.title.replace(/[^\p{L}\p{N}]+/gu, '_') || 'photos'}.zip`) === 'tap') setReady({ list, hires, files })
+      else if (!isPreview) logActivity(gallery.id, viewer?.id, 'download_all')
+    } catch { setReady({ list, hires, failed: true }) }
+    finally { setDownloadingZip(false); setZipProgress(null) }
   }
 
   async function doZipDownload(pin = null, hires = false, which = 'all') {
@@ -728,7 +768,7 @@ export default function ClientGalleryView() {
 
   if (error || !gallery) return (
     <div className="min-h-screen flex items-center justify-center px-4" style={{ background: '#fff' }}>
-      <p className="text-sm" style={{ color: '#6b7280' }}>{error || 'Gallery not found.'}</p>
+      <p className="text-sm text-center max-w-sm" style={{ color: '#6b7280' }}>{error || 'Gallery not found.'}</p>
     </div>
   )
 
@@ -745,7 +785,7 @@ export default function ClientGalleryView() {
   const navItems = [
     { label: 'Photos', icon: Images, testId: 'gallery-nav-photos', active: !favoritesOnly && !commentsView && sheet !== 'sets' && sheet !== 'download',
       onClick: () => { setSheet(null); setFavoritesOnly(false); setCommentsView(false) } },
-    ...(sets.length > 1 ? [{ label: 'Sets', icon: Layers, testId: 'gallery-nav-sets', active: sheet === 'sets', onClick: () => setSheet('sets') }] : []),
+    ...(sets.length > 1 && !personal ? [{ label: 'Sets', icon: Layers, testId: 'gallery-nav-sets', active: sheet === 'sets', onClick: () => setSheet('sets') }] : []),
     ...(gallery.allow_favorites ? [{ label: 'Favorites', icon: Heart, testId: 'gallery-nav-favorites', active: favoritesOnly && !commentsView && !sheet,
       badge: favorites.size || null, onClick: () => { setSheet(null); setCommentsView(false); setFavoritesOnly(true) } }] : []),
     ...(gallery.allow_comments ? [{ label: 'Comments', icon: MessageCircle, testId: 'gallery-nav-comments', active: commentsView && !sheet,
@@ -754,8 +794,8 @@ export default function ClientGalleryView() {
   ]
   const showNav = !desktop && navItems.length > 1
   // On phones the Sets sheet replaces the sideways tabs.
-  const showTabs = sets.length >= 1 && !(showNav && sets.length > 1)
-  const viewLabel = commentsView ? 'Comments' : favoritesOnly ? 'My favorites' : (sets.length > 1 && !desktop ? activeSet?.name : null)
+  const showTabs = sets.length >= 1 && (personal || !(showNav && sets.length > 1))
+  const viewLabel = commentsView ? 'Comments' : favoritesOnly ? 'My favorites' : (sets.length > 1 && !desktop && !personal ? activeSet?.name : null)
 
   function chooseSet(id) {
     setActiveSetId(id)
@@ -774,12 +814,12 @@ export default function ClientGalleryView() {
 
       {isPreview && (
         <div style={{ background: '#6366f1', color: '#fff', textAlign: 'center', padding: '8px 16px', fontSize: 13, fontWeight: 500, letterSpacing: '0.01em' }}>
-          Preview Mode — This is how your client sees the gallery
+          {personal ? 'Preview Mode — This is what this person sees' : 'Preview Mode — This is how your client sees the gallery'}
         </div>
       )}
 
       {heroUrl && (
-        <div className="relative w-full overflow-hidden" style={{ height: '100svh', minHeight: 500 }}>
+        <div className="relative w-full overflow-hidden" style={personal ? { height: '58svh', minHeight: 300 } : { height: '100svh', minHeight: 500 }}>
           <img src={heroUrl} alt="" draggable={false} onContextMenu={noContext} className="w-full h-full"
             style={{ objectFit: 'cover', objectPosition: `${(gallery.cover_focus_x ?? 0.5) * 100}% ${(gallery.cover_focus_y ?? 0.5) * 100}%`, userSelect: 'none' }}
           />
@@ -804,7 +844,8 @@ export default function ClientGalleryView() {
         {/* Hidden only when every photo is view only (145). On phones with
             the bottom bar, Download lives there instead. */}
         {gallery.allow_downloads && !(images.length > 0 && downloadableImages.length === 0) && !(showNav && canDownloadAll) && (
-          <DownloadMenu allowWebSize={gallery.download_watermarked} allowHires={gallery.allow_hires_download} onDownload={handleDownloadZip} loading={downloadingZip} />
+          <DownloadMenu allowWebSize={gallery.download_watermarked} allowHires={gallery.allow_hires_download} onDownload={handleDownloadZip} loading={downloadingZip}
+            label={personal ? (downloadableImages.length === 1 ? 'Download your photo' : `Download your ${downloadableImages.length}`) : null} />
         )}
       </div>
 
@@ -865,10 +906,10 @@ export default function ClientGalleryView() {
       )}
 
       {commentsView && (
-        <GalleryComments comments={galleryComments.comments} images={images} token={token} theme={theme}
+        <GalleryComments comments={galleryComments.comments} images={personal ? images.filter(i => !i.look_only) : images} token={token} theme={theme}
           canComment={!!viewer && !isPreview && !!gallery.allow_comments} onPost={galleryComments.post}
           unreadIn={galleryComments.unreadIn} markSeen={galleryComments.markSeen}
-          onBack={() => setCommentsView(false)} />
+          onBack={() => setCommentsView(false)} photosOnly={personal} />
       )}
 
       {/* Favorites view with nothing hearted yet. */}
@@ -895,7 +936,7 @@ export default function ClientGalleryView() {
                     <Heart size={13} fill={favorites.has(image.id) ? '#ef4444' : 'none'} style={{ color: favorites.has(image.id) ? '#ef4444' : '#fff' }} />
                   </button>
                 )}
-                {gallery.allow_comments && (
+                {gallery.allow_comments && !image.look_only && (
                   <button onClick={e => { e.stopPropagation(); setActiveCommentImageId(image.id) }}
                     className="w-7 h-7 rounded-full flex items-center justify-center"
                     style={{ background: 'rgba(0,0,0,0.4)', cursor: 'pointer' }}>
@@ -946,6 +987,19 @@ export default function ClientGalleryView() {
         />
       )}
 
+      {ready && (
+        <div className="fixed inset-0 z-60 flex items-center justify-center px-4" style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)' }}>
+          <div role="dialog" aria-modal="true" aria-label="Download" className="w-full max-w-xs rounded-2xl p-6 flex flex-col gap-4 text-center" style={{ background: '#1e1e1e', border: '1px solid #333' }}>
+            <p className="font-semibold text-sm" style={{ color: '#f0f0f0' }}>{ready.failed ? 'That download didn’t work' : ready.list.length === 1 ? 'Your photo is ready' : `Your ${ready.list.length} photos are ready`}</p>
+            {ready.failed && <p className="text-xs" style={{ color: '#9ca3af' }}>Check your connection and try again.</p>}
+            <div className="flex gap-2">
+              <button onClick={() => savePersonal(ready.list, ready.hires, ready.files)} className="flex-1 py-2.5 rounded-xl font-medium text-sm" style={{ background: '#6366f1', color: '#fff', cursor: 'pointer' }}>{ready.failed ? 'Try again' : 'Save'}</button>
+              <button onClick={() => setReady(null)} className="px-4 py-2.5 rounded-xl text-sm font-medium" style={{ background: '#2a2a2a', color: '#f0f0f0', cursor: 'pointer', border: '1px solid #444' }}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showNav && (
         <MobileBottomNav items={navItems} activeColor={theme.text} inactiveColor={theme.muted}
           navStyle={{ background: theme.bg, borderTop: `1px solid ${theme.border}` }} />
@@ -980,7 +1034,7 @@ export default function ClientGalleryView() {
         <div className="px-5 pb-6" data-testid="gallery-download-sheet">
           <p className="text-sm font-semibold py-2" style={{ color: theme.text }}>Download</p>
           {[
-            { key: 'all', label: 'All photos', count: downloadableImages.length },
+            { key: 'all', label: personal ? 'Your photos' : 'All photos', count: downloadableImages.length },
             ...(gallery.allow_favorites ? [{ key: 'favorites', label: 'My favorites', count: downloadableFavorites.length }] : []),
           ].map(row => (
             <div key={row.key} data-testid={`gallery-download-${row.key}`} className="flex items-center justify-between gap-3 py-3"
@@ -1003,7 +1057,7 @@ export default function ClientGalleryView() {
               </span>
             </div>
           ))}
-          {images.length > downloadableImages.length && (
+          {!personal && images.length > downloadableImages.length && (
             <p className="text-xs pt-3" style={{ color: theme.muted }}>
               {images.length - downloadableImages.length} view-only photo{images.length - downloadableImages.length !== 1 ? 's are' : ' is'} left out.
             </p>

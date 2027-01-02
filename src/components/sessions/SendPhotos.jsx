@@ -16,7 +16,7 @@ export default function SendPhotos({ session, onClose }) {
   return (
     <Modal title="Which gallery are the edited photos in?" onClose={onClose}>
       <div className="flex flex-col gap-3" data-testid="send-photos">
-        <p className="text-sm" style={{ margin: 0, color: 'var(--text-secondary)' }}>Each photo goes to the person in it. Not uploaded yet? <Link to="/galleries/new" style={{ color: 'var(--accent)' }}>Make a gallery</Link> and press People there.</p>
+        <p className="text-sm" style={{ margin: 0, color: 'var(--text-secondary)' }}>Each photo goes to the person in it. Not uploaded yet? <Link to="/galleries/new" style={{ color: 'var(--accent)' }}>Make a gallery</Link> and press Send to people there.</p>
         <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search galleries" aria-label="Search galleries" className="text-sm rounded-lg px-3 py-2" style={{ background: 'var(--bg-subtle)', border: '1px solid var(--border)', color: 'var(--text)' }} />
         {galleries === false && <p role="alert" className="text-sm" style={{ margin: 0, color: 'var(--danger)' }}>Your galleries couldn&rsquo;t be loaded.</p>}
         <div className="overflow-y-auto flex flex-col" style={{ height: 300 }}>

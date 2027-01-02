@@ -845,7 +845,7 @@ export default function GalleryDetail() {
                 <ExternalLink size={14} />Preview
               </Button>
               <Link to={`/galleries/${id}/people`}>
-                <Button variant="secondary"><Users size={14} />People</Button>
+                <Button variant="secondary"><Users size={14} />Send to people</Button>
               </Link>
               <Link to={`/galleries/${id}/activity`} state={{ folderAncestors }}>
                 <Button variant="secondary"><BarChart2 size={14} />Activity</Button>
@@ -1432,7 +1432,7 @@ export default function GalleryDetail() {
                 { icon: QrCode, label: 'QR Code', action: () => { closeSheet(); setTimeout(() => setShareModal('qr'), 300) } },
                 { icon: ImageIcon, label: 'Cover', action: () => { closeSheet(); setTimeout(() => setShowCoverPicker(true), 300) } },
                 { icon: ExternalLink, label: 'Preview', action: () => { closeSheet(); window.open(`/g/${gallery.share_token}?preview=1`, '_blank') } },
-                { icon: Users, label: 'People', action: () => { closeSheet(); setTimeout(() => navigate(`/galleries/${id}/people`), 300) } },
+                { icon: Users, label: 'Send to people', action: () => { closeSheet(); setTimeout(() => navigate(`/galleries/${id}/people`), 300) } },
                 { icon: BarChart2, label: 'Activity', action: () => { closeSheet(); setTimeout(() => navigate(`/galleries/${id}/activity`, { state: { folderAncestors } }), 300) } },
                 { icon: Settings, label: 'Settings', action: () => { closeSheet(); setTimeout(() => navigate(`/galleries/${id}/settings`, { state: { folderAncestors } }), 300) } },
               ].map(({ icon: Icon, label, action }) => (

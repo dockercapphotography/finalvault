@@ -68,7 +68,6 @@ import OrderPlaced from './routes/OrderPlaced.jsx'
 import OrderSetup from './routes/OrderSetup.jsx'
 import BoothScreen from './routes/BoothScreen.jsx'
 import PickedPhotos from './routes/PickedPhotos.jsx'
-import PersonPhotos from './routes/PersonPhotos.jsx'
 import BoothShow from './routes/BoothShow.jsx'
 
 const RECOVERY_KEY = 'fv-password-recovery'
@@ -307,7 +306,7 @@ export default function App() {
       } />
       <Route path="/order/:slug" element={<OrderPage />} />
       <Route path="/picks/:token" element={<PickedPhotos />} />
-      <Route path="/photos/:token" element={<PersonPhotos />} />
+      <Route path="/photos/:token" element={<ClientGalleryView personal />} />
       <Route path="/order/:slug/:token" element={<OrderPlaced />} />
       <Route path="/tools/orders" element={
         <ProtectedRoute session={session}>

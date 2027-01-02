@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getGalleryCommentThreads, addComment } from '../utils/clientApi.js'
+import { getGalleryCommentThreads, addComment, personToken } from '../utils/clientApi.js'
+import { getPersonComments } from '../utils/photoPeopleApi.js'
 
 // v1.7.3: the client's gallery comments, all conversations at once, kept
 // fresh while the page is open (every 8 seconds on the Comments tab, every
@@ -45,10 +46,11 @@ export function useGalleryComments({ galleryId, viewerId, token, enabled, active
   const reload = useCallback(async () => {
     if (!enabled || !galleryId) return
     try {
-      const rows = await getGalleryCommentThreads(galleryId, viewerId)
+      const person = personToken(token)
+      const rows = person ? await getPersonComments(person) : await getGalleryCommentThreads(galleryId, viewerId)
       if (alive.current) { setComments(rows.map(r => toChatComment(r, viewerId))); setLoaded(true) }
     } catch { /* keep what is on screen; the next check tries again */ }
-  }, [enabled, galleryId, viewerId])
+  }, [enabled, galleryId, viewerId, token])
 
   useEffect(() => {
     if (!enabled) return undefined

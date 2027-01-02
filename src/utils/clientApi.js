@@ -334,8 +334,17 @@ export async function addComment(galleryId, imageId, viewerId, body) {
   return data
 }
 
+// Someone's own link (/photos/:token, sql/198) uses the same page and functions
+// as a gallery's link. Its token is passed around marked, so each request
+// shows the image server the right kind.
+const PERSONAL = 'person:'
+export const personalAccess = token => PERSONAL + token
+export const personToken = access => (access?.startsWith(PERSONAL) ? access.slice(PERSONAL.length) : null)
+const accessHeader = access => (personToken(access) ? { 'X-Person-Token': personToken(access) } : { 'X-Share-Token': access })
+
 export function getPreviewUrl(r2Key, shareToken, cacheBust) {
   const base = `${WORKER_URL}/preview/${encodeURIComponent(r2Key)}`
+  if (personToken(shareToken)) return `${base}?person=${personToken(shareToken)}${cacheBust ? `&t=${encodeURIComponent(cacheBust)}` : ''}`
   const bust = cacheBust ? `&t=${encodeURIComponent(cacheBust)}` : ''
   return shareToken
     ? `${base}?share_token=${shareToken}${bust}`
@@ -361,7 +370,7 @@ export async function downloadWebSize(originalR2Key, fileName, shareToken, pinTo
   if (webR2Key) params.set('web_key', encodeURIComponent(webR2Key))
 
   const headers = {}
-  if (shareToken) headers['X-Share-Token'] = shareToken
+  if (shareToken) Object.assign(headers, accessHeader(shareToken))
   if (pinToken) headers['X-Download-Pin'] = pinToken
 
   const resp = await fetch(
@@ -389,7 +398,7 @@ export async function downloadHiRes(originalR2Key, fileName, shareToken = null, 
   const params = new URLSearchParams({ size: 'hires' })
 
   const headers = {}
-  if (shareToken) headers['X-Share-Token'] = shareToken
+  if (shareToken) Object.assign(headers, accessHeader(shareToken))
   if (pinToken) headers['X-Download-Pin'] = pinToken
 
   const resp = await fetch(

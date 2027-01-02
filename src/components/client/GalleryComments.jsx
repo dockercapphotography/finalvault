@@ -20,6 +20,7 @@ import { shotListAvatarUrl } from '../../utils/shotListPublicApi.js'
 //   canComment the viewer can write (not in the photographer's preview)
 //   onPost     (imageId | null, body) => Promise
 //   unreadIn / markSeen   from useGalleryComments
+//   photosOnly no conversation about the whole gallery (a person's own link)
 
 // Height of the phone's bottom nav, which the open chat must stop above.
 const NAV_H = 76
@@ -63,7 +64,7 @@ function Row({ r, active, onClick, token, canComment, studioName }) {
   )
 }
 
-export default function GalleryComments({ comments, images, token, theme, canComment, onPost, unreadIn, markSeen, onBack }) {
+export default function GalleryComments({ comments, images, token, theme, canComment, onPost, unreadIn, markSeen, onBack, photosOnly = false }) {
   const desktop = useMediaQuery('(min-width: 768px)')
   const [openKey, setOpenKey] = useState(null)
   // On a phone the open chat fills the screen from where it starts down to the
@@ -98,14 +99,14 @@ export default function GalleryComments({ comments, images, token, theme, canCom
       people: participants(cs, { studioName, avatarUrl: shotListAvatarUrl }),
     })
     return [
-      make('gallery', 'The whole gallery', null, by.gallery),
+      ...(photosOnly ? [] : [make('gallery', 'The whole gallery', null, by.gallery)]),
       ...Object.keys(by).filter(k => k !== 'gallery')
         .sort((a, b) => latest(by[b]).localeCompare(latest(by[a])))
         .map((k, i) => make(k, `Photo ${images.findIndex(x => x.id === k) + 1}`, imageById.get(k), by[k])),
     ]
-  }, [comments, images, unreadIn, studioName])
+  }, [comments, images, unreadIn, studioName, photosOnly])
 
-  const open = rows.find(r => r.key === openKey) || (desktop ? rows[0] : null)
+  const open = rows.find(r => r.key === openKey) || (desktop && rows[0]) || null
 
   // Reading a conversation clears its badge, and keeps clearing it as new messages arrive while it is open.
   const openLast = open?.comments[open.comments.length - 1]?.created_at
@@ -116,7 +117,7 @@ export default function GalleryComments({ comments, images, token, theme, canCom
       {rows.map(r => (
         <Row key={r.key} r={r} active={desktop && open?.key === r.key} onClick={() => setOpenKey(r.key)} token={token} canComment={canComment} studioName={studioName} />
       ))}
-      {rows.length === 1 && (
+      {rows.length === (photosOnly ? 0 : 1) && (
         <p style={{ fontSize: 13, color: 'var(--bk-muted)', margin: '6px 0 0' }}>To talk about one photo, open it and tap the comment button.</p>
       )}
     </section>
